@@ -33,7 +33,7 @@ def main():
         "CleverLang": YEAR / "cleverlang/build/solution",
     }
     runs = 0
-    with tempfile.TemporaryDirectory(prefix="aoc-2021-", dir="/tmp/opencode") as directory:
+    with tempfile.TemporaryDirectory(prefix="aoc-2021-") as directory:
         path = Path(directory) / "input.txt"
 
         def check(day, part, source, answer=None, invalid=False):
