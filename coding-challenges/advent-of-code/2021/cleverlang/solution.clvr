@@ -1535,6 +1535,7 @@ partial fun day24(s: &String, part: U64): String {
   var zero = Registers(0, 0, 0, 0)
   var model = monad(rows, blocks, part)
   if (model.sizeOf() == 0) {
+    // shortcut: exact non-MONAD state search can be exponential, add pruning for larger custom ALUs.
     var states = Map<Registers, String>()
     var initial = execute(preamble, zero, 0)
     demand((initial != null))

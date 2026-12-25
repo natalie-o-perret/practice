@@ -437,6 +437,7 @@ fn day24(s: str, part: u64) -> str {
     let zero = Registers { w: 0, x: 0, y: 0, z: 0 }
     let model = monad(rows, blocks, part)
     if model.len() == 0 {
+        // shortcut: exact non-MONAD state search can be exponential, add pruning for larger custom ALUs.
         let states = Map.new<Registers, str>()
         let initial = execute(preamble, zero, 0)
         demand(initial.is_some())
