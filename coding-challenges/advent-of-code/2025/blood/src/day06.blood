@@ -1,0 +1,71 @@
+namespace aoc2025.d06
+
+fn calculate(values: Vec<uint.U128>, op: u8) -> uint.U128 fails { std.Malformed, std.Overflow } {
+    aoc2025.demand(!values.is_empty() && (op == 43 || op == 42))?
+    let value = if op == 43 { uint.U128.ZERO } else { uint.U128.ONE }
+    for n in values { value = if op == 43 { value.checked_add(n)? } else { value.checked_mul(n)? } }
+    value
+}
+
+pub fn solve(source: str, part: u64) -> uint.U128 fails { std.Malformed, std.Overflow } {
+    let rows = aoc2025.rows(source)
+    aoc2025.demand(rows.len() >= 2)?
+    let last = rows.len() - 1
+    let width: u64 = 0
+    for i in 0..rows.len() {
+        width = std.num.max(width, rows[i].len())
+        for c in rows[i].chars() {
+            aoc2025.demand(c == 32 || (if i == last { c == 42 || c == 43 } else { c >= 48 && c <= 57 }))?
+        }
+    }
+    let total = uint.U128.ZERO
+    if part == 1 {
+        let ops = aoc2025.words(rows[last])
+        aoc2025.demand(!ops.is_empty())?
+        let numbers: Vec<Vec<str>> = []
+        for i in 0..last {
+            let f = aoc2025.words(rows[i])
+            aoc2025.demand(f.len() == ops.len())?
+            numbers.push(move f)
+        }
+        for col in 0..ops.len() {
+            aoc2025.demand(ops[col].len() == 1)?
+            let values: Vec<uint.U128> = []
+            for row in numbers { values.push(aoc2025.wide(row[col])?) }
+            total = total.checked_add(calculate(values, ops[col].byte(0))?)?
+        }
+        return total
+    }
+    let values: Vec<uint.U128> = []
+    let ops: str = ""
+    let saw = false
+    for x in 0..=width {
+        let digits: str = ""
+        let blank = true
+        for y in 0..rows.len() {
+            let c = if x < rows[y].len() { rows[y].byte(x) } else { 32u8 }
+            if c != 32 {
+                blank = false
+                if y == last { ops.push(rows[y][x..x + 1]) }
+                else { digits.push(rows[y][x..x + 1]) }
+            }
+        }
+        if blank {
+            if !values.is_empty() || !ops.is_empty() {
+                aoc2025.demand(ops.len() == 1)?
+                total = total.checked_add(calculate(values, ops.byte(0))?)?
+                values.clear()
+                ops = ""
+                saw = true
+            }
+        } else if !digits.is_empty() { values.push(aoc2025.wide(digits)?) }
+    }
+    aoc2025.demand(saw)?
+    total
+}
+
+test "worksheet preserves spaces and zero digits" {
+    assert solve(" 12   3\n  4  25\n +   * \n", 1)? == uint.U128.from_u64(91)
+    assert solve(" 12   3\n  4  25\n +   * \n", 2)? == uint.U128.from_u64(95)
+    assert solve("1 0\n2 3\n+ *", 2)? == uint.U128.from_u64(15)
+}

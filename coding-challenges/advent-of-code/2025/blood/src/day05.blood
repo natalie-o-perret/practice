@@ -1,0 +1,39 @@
+namespace aoc2025.d05
+
+pub fn solve(source: str, part: u64) -> uint.U128 fails { std.Malformed, std.Overflow } {
+    let sections = source.replace("\r\n", "\n").trim().split("\n\n")
+    aoc2025.demand(sections.len() == 2)?
+    let ranges: Vec<(u64, u64)> = []
+    for row in aoc2025.rows(sections[0]) {
+        let f = row.split("-")
+        aoc2025.demand(f.len() == 2)?
+        let lo = aoc2025.natural(f[0])?
+        let hi = aoc2025.natural(f[1])?
+        aoc2025.demand(lo <= hi)?
+        ranges.push((lo, hi))
+    }
+    ranges.sort()
+    let count: u64 = 0
+    for row in aoc2025.rows(sections[1]) {
+        let id = aoc2025.natural(row)?
+        let fresh = false
+        for r in ranges { if r.0 <= id && id <= r.1 { fresh = true } }
+        if fresh { count += 1 }
+    }
+    if part == 1 { return uint.U128.from_u64(count) }
+    let end = uint.U128.ZERO
+    let total = uint.U128.ZERO
+    for r in ranges {
+        let lo = std.num.max(uint.U128.from_u64(r.0), end)
+        let after = uint.U128.from_u64(r.1).checked_add(uint.U128.ONE)?
+        if after > lo { total = total.checked_add(after.checked_sub(lo)?)? }
+        end = std.num.max(end, after)
+    }
+    total
+}
+
+test "inclusive unions include zero and the whole u64 range" {
+    assert solve("2-4\n4-6\n9-9\n\n1\n2\n6\n9", 1)? == uint.U128.from_u64(3)
+    assert solve("2-4\n4-6\n9-9\n\n1", 2)? == uint.U128.from_u64(6)
+    assert "${solve("0-18446744073709551615\n\n0", 2)?}" == "18446744073709551616"
+}

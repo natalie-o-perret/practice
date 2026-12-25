@@ -1,0 +1,132 @@
+namespace aoc2025.d09
+
+fn axis(values: Vec<i64>) -> Vec<i64> {
+    let sorted = values.clone()
+    sorted.sort()
+    let out: Vec<i64> = [sorted[0] - 1]
+    for value in sorted {
+        if value == out[out.len() - 1] { continue }
+        if value > out[out.len() - 1] + 1 { out.push(out[out.len() - 1] + 1) }
+        out.push(value)
+    }
+    out.push(sorted[sorted.len() - 1] + 1)
+    out
+}
+
+pub fn solve(source: str, part: u64) -> u64 fails { std.Malformed, std.Overflow } {
+    let points: Vec<(i64, i64)> = []
+    let seen = Set.new<(i64, i64)>()
+    let xv: Vec<i64> = []
+    let yv: Vec<i64> = []
+    for row in aoc2025.rows(source) {
+        let f = row.split(",")
+        aoc2025.demand(f.len() == 2)?
+        let x = aoc2025.natural(f[0])?
+        let y = aoc2025.natural(f[1])?
+        aoc2025.demand(x <= 1000000000 && y <= 1000000000)?
+        let p = (x.to_i64(), y.to_i64())
+        aoc2025.demand(seen.insert(p))?
+        points.push(p)
+        xv.push(p.0)
+        yv.push(p.1)
+    }
+    let n = points.len()
+    aoc2025.demand(n >= 2 && n <= 2000)?
+    let prefix: Vec<u64> = []
+    let xi = Map.new<i64, u64>()
+    let yi = Map.new<i64, u64>()
+    let w: u64 = 0
+    if part == 2 {
+        aoc2025.demand(n >= 4)?
+        for i in 0..n {
+            let a = points[i]
+            let b = points[(i + 1) % n]
+            aoc2025.demand(a.0 == b.0 || a.1 == b.1)?
+            for j in 0..i {
+                let c = points[j]
+                let d = points[(j + 1) % n]
+                let lx = std.num.max(std.num.min(a.0, b.0), std.num.min(c.0, d.0))
+                let hx = std.num.min(std.num.max(a.0, b.0), std.num.max(c.0, d.0))
+                let ly = std.num.max(std.num.min(a.1, b.1), std.num.min(c.1, d.1))
+                let hy = std.num.min(std.num.max(a.1, b.1), std.num.max(c.1, d.1))
+                if lx <= hx && ly <= hy {
+                    aoc2025.demand((i == j + 1 || (j == 0 && i == n - 1)) && lx == hx && ly == hy)?
+                }
+            }
+        }
+        let xs = axis(xv)
+        let ys = axis(yv)
+        w = xs.len()
+        let h = ys.len()
+        // shortcut: coordinate-compressed raster, use a sweep structure above four million cells.
+        aoc2025.demand(w * h <= 4000000)?
+        for x in 0..w { xi.insert(xs[x], x) }
+        for y in 0..h { yi.insert(ys[y], y) }
+        let grid = Vec.filled(w * h, false)
+        for i in 0..n {
+            let a = points[i]
+            let b = points[(i + 1) % n]
+            let x = xi.get(a.0) ?? 0
+            let xx = xi.get(b.0) ?? 0
+            let y = yi.get(a.1) ?? 0
+            let yy = yi.get(b.1) ?? 0
+            for row in std.num.min(y, yy)..=std.num.max(y, yy) {
+                for col in std.num.min(x, xx)..=std.num.max(x, xx) { grid[row * w + col] = true }
+            }
+        }
+        for row in 0..h {
+            let crossings: Vec<u64> = []
+            for i in 0..n {
+                let a = points[i]
+                let b = points[(i + 1) % n]
+                if a.0 == b.0 && std.num.min(a.1, b.1) <= ys[row] && ys[row] < std.num.max(a.1, b.1) {
+                    crossings.push(xi.get(a.0) ?? 0)
+                }
+            }
+            crossings.sort()
+            aoc2025.demand(crossings.len() % 2 == 0)?
+            for pair in 0..crossings.len() / 2 {
+                for col in crossings[pair * 2]..=crossings[pair * 2 + 1] { grid[row * w + col] = true }
+            }
+        }
+        prefix = Vec.filled((w + 1) * (h + 1), 0u64)
+        for y in 0..h {
+            let row_total: u64 = 0
+            for x in 0..w {
+                if !grid[y * w + x] { row_total += 1 }
+                prefix[(y + 1) * (w + 1) + x + 1] = prefix[y * (w + 1) + x + 1] + row_total
+            }
+        }
+    }
+    let best: u64 = 0
+    for i in 0..n {
+        for j in 0..i {
+            let a = points[i]
+            let b = points[j]
+            let dx = std.num.max(a.0, b.0) - std.num.min(a.0, b.0) + 1
+            let dy = std.num.max(a.1, b.1) - std.num.min(a.1, b.1) + 1
+            let area = dx.to_u64() * dy.to_u64()
+            if area <= best { continue }
+            if part == 2 {
+                let left = xi.get(std.num.min(a.0, b.0)) ?? 0
+                let right = (xi.get(std.num.max(a.0, b.0)) ?? 0) + 1
+                let top = yi.get(std.num.min(a.1, b.1)) ?? 0
+                let bottom = (yi.get(std.num.max(a.1, b.1)) ?? 0) + 1
+                let outside = prefix[bottom * (w + 1) + right] + prefix[top * (w + 1) + left]
+                    - prefix[top * (w + 1) + right] - prefix[bottom * (w + 1) + left]
+                if outside > 0 { continue }
+            }
+            best = area
+        }
+    }
+    best
+}
+
+test "filled rectangles preserve thin necks and concave exteriors" {
+    let sample = "7,1\n11,1\n11,7\n9,7\n9,5\n2,5\n2,3\n7,3"
+    assert solve(sample, 1)? == 50
+    assert solve(sample, 2)? == 24
+    assert solve("0,0\n3,0\n3,3\n2,3\n2,1\n1,1\n1,3\n0,3", 2)? == 16
+    assert solve("0,0\n4,0\n4,4\n3,4\n3,1\n1,1\n1,4\n0,4", 2)? == 10
+    assert solve("0,0\n1000000000,0\n1000000000,1000000000\n0,1000000000", 2)? == 1000000002000000001
+}

@@ -1,0 +1,42 @@
+namespace aoc2025.d07
+
+pub fn solve(source: str, part: u64) -> uint.U128 fails { std.Malformed, std.Overflow } {
+    let rows = aoc2025.grid(source, ".^S")?
+    let w = rows[0].len()
+    let starts: u64 = 0
+    let sx: u64 = 0
+    let sy: u64 = 0
+    for y in 0..rows.len() { for x in 0..w { if rows[y].byte(x) == 83 { starts += 1; sx = x; sy = y } } }
+    aoc2025.demand(starts == 1)?
+    let beams = Vec.filled(w, uint.U128.ZERO)
+    beams[sx] = uint.U128.ONE
+    let escaped = uint.U128.ZERO
+    let splits: u64 = 0
+    for y in sy + 1..rows.len() {
+        let next = Vec.filled(w, uint.U128.ZERO)
+        for x in 0..w {
+            let count = beams[x]
+            if count == uint.U128.ZERO { continue }
+            if rows[y].byte(x) != 94 { next[x] = next[x].checked_add(count)? }
+            else {
+                splits += 1
+                if x > 0 { next[x - 1] = next[x - 1].checked_add(count)? }
+                else { escaped = escaped.checked_add(count)? }
+                if x + 1 < w { next[x + 1] = next[x + 1].checked_add(count)? }
+                else { escaped = escaped.checked_add(count)? }
+            }
+        }
+        beams = move next
+    }
+    if part == 1 { return uint.U128.from_u64(splits) }
+    for count in beams { escaped = escaped.checked_add(count)? }
+    escaped
+}
+
+test "beam splitting merges paths and counts escapes" {
+    let sample = "..S..\n.....\n..^..\n.^.^.\n..^..\n....."
+    assert solve(sample, 1)? == uint.U128.from_u64(4)
+    assert solve(sample, 2)? == uint.U128.from_u64(6)
+    assert solve("S\n^\n^", 1)? == uint.U128.ONE
+    assert solve("S\n^\n^", 2)? == uint.U128.from_u64(2)
+}
