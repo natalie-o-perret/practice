@@ -1,0 +1,81 @@
+namespace aoc2015.d07
+
+fn operand(s: str) fails { std.Malformed, std.Overflow } {
+    if s.is_empty() { fail std.Malformed { at: 0 } }
+    if s.byte(0) >= 48 && s.byte(0) <= 57 {
+        if aoc2015.natural(s)? > 65535 { fail std.Malformed { at: 0 } }
+    } else {
+        for c in s.chars() {
+            if c < 97 || c > 122 { fail std.Malformed { at: 0 } }
+        }
+    }
+}
+
+fn resolve(wire: str, circuit: Map<str, Vec<str>>, mut cache: Map<str, u64>, mut visiting: Set<str>) -> u64 fails { std.Malformed, std.Overflow } {
+    if wire.byte(0) >= 48 && wire.byte(0) <= 57 { return aoc2015.natural(wire)?.to_u64() }
+    if cache.lookup(wire) is .Some(value) { return value }
+    if visiting.contains(wire) { fail std.Malformed { at: 0 } }
+    let .Some(expr) = circuit.lookup(wire) else { fail std.Malformed { at: 0 } }
+    visiting.insert(wire.clone())
+    let value = if expr.len() == 1 {
+        resolve(expr[0], circuit, mut cache, mut visiting)?
+    } else if expr.len() == 2 {
+        65535u64 ^ resolve(expr[1], circuit, mut cache, mut visiting)?
+    } else {
+        let a = resolve(expr[0], circuit, mut cache, mut visiting)?
+        let b = resolve(expr[2], circuit, mut cache, mut visiting)?
+        match expr[1] {
+            "AND" => a & b,
+            "OR" => a | b,
+            "LSHIFT" => if b >= 16 { 0 } else { a << b },
+            "RSHIFT" => if b >= 16 { 0 } else { a >> b },
+            _ => fail std.Malformed { at: 0 },
+        }
+    }
+    visiting.remove(wire)
+    cache.insert(wire.clone(), value & 65535)
+    value & 65535
+}
+
+fn evaluate(circuit: Map<str, Vec<str>>) -> u64 fails { std.Malformed, std.Overflow } {
+    let cache = Map.new<str, u64>()
+    let visiting = Set.new<str>()
+    for wire in circuit.keys_view() {
+        resolve(wire, circuit, mut cache, mut visiting)?
+    }
+    let .Some(value) = cache.lookup("a") else { fail std.Malformed { at: 0 } }
+    value
+}
+
+pub fn solve(source: str, part: u64) -> u64 fails { std.Malformed, std.Overflow } {
+    let circuit = Map.new<str, Vec<str>>()
+    for line in aoc2015.lines(source) {
+        let fields = aoc2015.words(line)
+        let n = fields.len()
+        if n < 3 || fields[n - 2] != "->" { fail std.Malformed { at: 0 } }
+        let wire = fields[n - 1].clone()
+        operand(wire)?
+        if wire.byte(0) < 97 || circuit.contains(wire) { fail std.Malformed { at: 0 } }
+        let expr = fields.slice(0, n - 2)
+        if expr.len() == 1 {
+            operand(expr[0])?
+        } else if expr.len() == 2 && expr[0] == "NOT" {
+            operand(expr[1])?
+        } else if expr.len() == 3 && (expr[1] == "AND" || expr[1] == "OR" || expr[1] == "LSHIFT" || expr[1] == "RSHIFT") {
+            operand(expr[0])?
+            operand(expr[2])?
+        } else { fail std.Malformed { at: 0 } }
+        circuit.insert(move wire, move expr)
+    }
+    let value = evaluate(circuit)?
+    if part == 1 { return value }
+    circuit.insert("b", ["$value"])
+    evaluate(circuit)?
+}
+
+test "circuit masking and override" {
+    assert solve("b LSHIFT 1 -> a\n1 -> b", 1)? == 2
+    assert solve("b LSHIFT 1 -> a\n1 -> b", 2)? == 4
+    assert solve("65535 LSHIFT 1 -> a", 1)? == 65534
+    assert solve("1 LSHIFT 16 -> a", 1)? == 0
+}

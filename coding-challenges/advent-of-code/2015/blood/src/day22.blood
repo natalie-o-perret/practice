@@ -1,0 +1,94 @@
+namespace aoc2015.d22
+
+@derive(Copy, Eq, Hash)
+struct State { hp: i64, mana: i64, boss: i64, shield: i64, poison: i64, recharge: i64 }
+
+fn effects(mut state: State) {
+    if state.poison > 0 { state.boss = state.boss - 3 }
+    if state.recharge > 0 { state.mana = state.mana + 101 }
+    state.shield = std.num.max(0, state.shield - 1)
+    state.poison = std.num.max(0, state.poison - 1)
+    state.recharge = std.num.max(0, state.recharge - 1)
+}
+
+fn push(mut queue: Vec<(i64, State)>, cost: i64, state: State) {
+    queue.push((cost, state))
+    let i = queue.len() - 1
+    while i > 0 {
+        let parent = (i - 1) / 2
+        if queue[parent].0 <= queue[i].0 { break }
+        queue.swap(parent, i)
+        i = parent
+    }
+}
+
+fn pop(mut queue: Vec<(i64, State)>) -> (i64, State) {
+    let result = queue[0]
+    queue.swap(0, queue.len() - 1)
+    queue.truncate(queue.len() - 1)
+    let i: u64 = 0
+    while 2 * i + 1 < queue.len() {
+        let child = 2 * i + 1
+        if child + 1 < queue.len() && queue[child + 1].0 < queue[child].0 { child = child + 1 }
+        if queue[i].0 <= queue[child].0 { break }
+        queue.swap(i, child)
+        i = child
+    }
+    result
+}
+
+pub fn least_mana(boss: i64, damage: i64, hard: bool, hp: i64, mana: i64) -> i64 {
+    let queue: Vec<(i64, State)> = []
+    push(mut queue, 0, State { hp, mana, boss, shield: 0, poison: 0, recharge: 0 })
+    let seen = Map.new<State, i64>()
+    let costs: Vec<i64> = [53, 73, 113, 173, 229]
+    while !queue.is_empty() {
+        let (spent, state) = pop(mut queue)
+        if seen.lookup(state) is .Some(previous) { if previous <= spent { continue } }
+        seen.insert(state, spent)
+        if state.boss <= 0 { return spent }
+        if hard { state.hp = state.hp - 1 }
+        if state.hp <= 0 { continue }
+        effects(mut state)
+        if state.boss <= 0 { return spent }
+        for spell in 0..5 {
+            let cost = costs[spell]
+            if state.mana < cost || (spell == 2 && state.shield > 0) || (spell == 3 && state.poison > 0) || (spell == 4 && state.recharge > 0) { continue }
+            let next = state
+            next.mana = next.mana - cost
+            match spell {
+                0 => { next.boss = next.boss - 4 },
+                1 => {
+                    next.boss = next.boss - 2
+                    next.hp = next.hp + 2
+                },
+                2 => { next.shield = 6 },
+                3 => { next.poison = 6 },
+                _ => { next.recharge = 5 },
+            }
+            if next.boss > 0 {
+                effects(mut next)
+                if next.boss > 0 { next.hp = next.hp - std.num.max(1, damage - if next.shield > 0 { 7 } else { 0 }) }
+            }
+            if next.hp > 0 { push(mut queue, spent + cost, next) }
+        }
+    }
+    -1
+}
+
+pub fn solve(source: str, part: u64) -> i64 fails { std.Malformed, std.Overflow } {
+    let values = aoc2015.d21.stats(source)?
+    let boss = aoc2015.d21.stat(values, "Hit Points")?
+    let damage = aoc2015.d21.stat(values, "Damage")?
+    if boss <= 0 { fail std.Malformed { at: 0 } }
+    least_mana(boss, damage, part == 2, 50, 500)
+}
+
+test "wizard effects, hard-mode death and cheapest win" {
+    assert least_mana(13, 8, false, 10, 250) == 226
+    assert least_mana(14, 8, false, 10, 250) == 641
+    assert least_mana(4, 100, false, 1, 53) == 53
+    assert least_mana(1, 8, true, 1, 500) == -1
+    assert least_mana(55, 8, false, 50, 500) == 953
+    assert least_mana(55, 8, true, 50, 500) == 1289
+}

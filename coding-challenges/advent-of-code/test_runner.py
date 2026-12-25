@@ -105,6 +105,35 @@ class RunnerTest(unittest.TestCase):
             ["dotnet", "dotnet", "python3", "clojure", "cargo", "zig", "go", "gleam"],
         )
 
+    def test_blood_runs_the_shared_year_package_with_day_part_and_input(self):
+        self.tool("blood")
+        package = self.part.parent.parent / "blood"
+        package.mkdir()
+        (package / "package.blood").touch()
+        result = self.run_wrapper("blood")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(
+            self.log.read_text().splitlines(),
+            [f"blood:{package}:run --release -- 01 01 {self.part}/../input.txt"],
+        )
+
+    def test_missing_blood_package_fails_without_falling_back(self):
+        self.tool("blood")
+        result = self.run_wrapper("blood")
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("Missing Blood package", result.stderr)
+        self.assertFalse(self.log.exists())
+
+    def test_failed_blood_solver_stops_the_batch(self):
+        self.tool("blood", status=7)
+        self.tool("python3")
+        package = self.part.parent.parent / "blood"
+        package.mkdir()
+        (package / "package.blood").touch()
+        result = self.run_wrapper("blood", "python")
+        self.assertEqual(result.returncode, 7)
+        self.assertEqual(len(self.log.read_text().splitlines()), 1)
+
     def test_failed_rust_build_cleans_up_its_temporary_binary(self):
         self.tool("rustc", status=9)
         self.environment["TMPDIR"] = str(self.directory)
@@ -253,6 +282,9 @@ class RunnerTest(unittest.TestCase):
         compiled = project / "build" / "dev"
         compiled.mkdir()
         (compiled / "old.beam").write_text("do not reuse")
+        blood_database = project / ".blood"
+        blood_database.mkdir()
+        (blood_database / "local.db").write_text("do not copy")
         private_input = project.parent / "input.txt"
         private_input.write_text("personal input")
         other = source / "2024"
@@ -264,6 +296,7 @@ class RunnerTest(unittest.TestCase):
         self.assertTrue((copied / "solution.py").is_file())
         self.assertTrue((copied / "build/packages/.config_fingerprint").is_file())
         self.assertFalse((copied / "build/dev").exists())
+        self.assertFalse((copied / ".blood").exists())
         self.assertFalse((copied.parent / "input.txt").exists())
         self.assertFalse((sandbox / "2024").exists())
         self.assertEqual(private_input.read_text(), "personal input")

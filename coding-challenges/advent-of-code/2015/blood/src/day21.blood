@@ -1,0 +1,59 @@
+namespace aoc2015.d21
+
+pub fn stats(source: str) -> Map<str, i64> fails { std.Malformed, std.Overflow } {
+    let result = Map.new<str, i64>()
+    for line in aoc2015.lines(source) {
+        let fields = line.split(": ")
+        if fields.len() != 2 || result.contains(fields[0]) { fail std.Malformed { at: 0 } }
+        result.insert(fields[0].clone(), aoc2015.natural(fields[1])?)
+    }
+    result
+}
+
+pub fn stat(values: Map<str, i64>, key: str) -> i64 fails { std.Malformed } {
+    let .Some(value) = values.lookup(key) else { fail std.Malformed { at: 0 } }
+    value
+}
+
+pub fn wins(hp: i64, damage: i64, armour: i64, boss: (i64, i64, i64)) -> bool {
+    let hit = std.num.max(1, damage - boss.2)
+    let boss_hit = std.num.max(1, boss.1 - armour)
+    (boss.0 + hit - 1) / hit <= (hp + boss_hit - 1) / boss_hit
+}
+
+pub fn solve(source: str, part: u64) -> i64 fails { std.Malformed, std.Overflow } {
+    let values = stats(source)?
+    let boss = (stat(values, "Hit Points")?, stat(values, "Damage")?, stat(values, "Armor")?)
+    if boss.0 <= 0 { fail std.Malformed { at: 0 } }
+    let weapons: Vec<(i64, i64, i64)> = [(8, 4, 0), (10, 5, 0), (25, 6, 0), (40, 7, 0), (74, 8, 0)]
+    let armour: Vec<(i64, i64, i64)> = [(0, 0, 0), (13, 0, 1), (31, 0, 2), (53, 0, 3), (75, 0, 4), (102, 0, 5)]
+    // Two empty slots let the same pair loop cover zero, one or two rings.
+    let rings: Vec<(i64, i64, i64)> = [(0, 0, 0), (0, 0, 0), (25, 1, 0), (50, 2, 0), (100, 3, 0), (20, 0, 1), (40, 0, 2), (80, 0, 3)]
+    let best: Option<i64> = .None
+    for weapon in weapons {
+        for suit in armour {
+            for i in 0..rings.len() {
+                for j in i + 1..rings.len() {
+                    let cost = weapon.0 + suit.0 + rings[i].0 + rings[j].0
+                    let damage = weapon.1 + suit.1 + rings[i].1 + rings[j].1
+                    let defence = weapon.2 + suit.2 + rings[i].2 + rings[j].2
+                    if wins(100, damage, defence, boss) != (part == 2) {
+                        best = .Some(if best is .Some(previous) {
+                            if part == 1 { std.num.min(previous, cost) } else { std.num.max(previous, cost) }
+                        } else { cost })
+                    }
+                }
+            }
+        }
+    }
+    let .Some(value) = best else { fail std.Malformed { at: 0 } }
+    value
+}
+
+test "player attacks first and damage is at least one" {
+    assert wins(8, 5, 5, (12, 7, 2))
+    assert wins(100, 1, 100, (100, 1, 100))
+    assert !wins(100, 1, 100, (101, 1, 100))
+    assert solve("Hit Points: 104\nDamage: 8\nArmor: 1", 1)? == 78
+    assert solve("Hit Points: 104\nDamage: 8\nArmor: 1", 2)? == 148
+}

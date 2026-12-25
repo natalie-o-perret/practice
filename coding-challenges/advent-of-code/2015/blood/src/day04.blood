@@ -1,0 +1,21 @@
+namespace aoc2015.d04
+
+pub fn solve(source: str, part: u64) -> u64 {
+    let key = source.trim()
+    let bytes = std.bytes.Bytes.new()
+    loop (number: u64 = 1) {
+        bytes.clear()
+        bytes.push_str(key)
+        bytes.push_u64(number)
+        let digest = std.crypto.md5(bytes)
+        if digest[0] == 0 && digest[1] == 0 && (if part == 1 { digest[2] < 16 } else { digest[2] == 0 }) {
+            break number
+        }
+        continue(number + 1)
+    }
+}
+
+test "MD5 coin prefix" {
+    assert solve("abcdef674283", 1) == 9
+    assert solve("abcdef674283", 2) == 9
+}

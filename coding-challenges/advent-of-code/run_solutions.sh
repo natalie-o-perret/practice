@@ -30,6 +30,17 @@ run_solution() (
             ;;
         go) GOTOOLCHAIN=local go run solution.go ;;
         gleam) gleam run -m solution ;;
+        blood)
+            if [[ ! -f ../../blood/package.blood ]]; then
+                echo "Missing Blood package: ../../blood/package.blood" >&2
+                exit 2
+            fi
+            day=$(basename -- "$(dirname -- "$PWD")")
+            part=${PWD##*/}
+            input="$PWD/../input.txt"
+            cd -- ../../blood
+            blood run --release -- "$day" "$part" "$input"
+            ;;
         *) echo "Unknown language: $1" >&2; exit 2 ;;
     esac
 )

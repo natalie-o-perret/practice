@@ -1,0 +1,41 @@
+namespace aoc2015.d15
+
+fn search(ingredients: Vec<Vec<i64>>, index: u64, remaining: i64, totals: Vec<i64>, calories: bool) -> i64 {
+    let best: i64 = 0
+    let start = if index + 1 == ingredients.len() { remaining } else { 0 }
+    for amount in start..=remaining {
+        let next = totals.clone()
+        for i in 0..5 { next[i] = next[i] + amount * ingredients[index][i] }
+        if index + 1 == ingredients.len() {
+            if calories && next[4] != 500 { continue }
+            let score: i64 = 1
+            for i in 0..4 { score = score * std.num.max(0, next[i]) }
+            best = std.num.max(best, score)
+        } else {
+            best = std.num.max(best, search(ingredients, index + 1, remaining - amount, next, calories))
+        }
+    }
+    best
+}
+
+pub fn solve(source: str, part: u64) -> i64 fails { std.Malformed, std.Overflow } {
+    let ingredients: Vec<Vec<i64>> = []
+    for line in aoc2015.lines(source) {
+        let fields = aoc2015.words(line.replace(",", ""))
+        if fields.len() != 11 || !fields[0].ends_with(":") || fields[1] != "capacity" || fields[3] != "durability" || fields[5] != "flavor" || fields[7] != "texture" || fields[9] != "calories" {
+            fail std.Malformed { at: 0 }
+        }
+        let values: Vec<i64> = []
+        for i in 0..5 { values.push(std.num.parse_i64(fields[2 + 2 * i])?) }
+        ingredients.push(move values)
+    }
+    if ingredients.is_empty() { fail std.Malformed { at: 0 } }
+    search(ingredients, 0, 100, Vec.filled<i64>(5, 0), part == 2)
+}
+
+test "recipe may omit ingredients" {
+    let sample = "Butterscotch: capacity -1, durability -2, flavor 6, texture 3, calories 8\nCinnamon: capacity 2, durability 3, flavor -2, texture -1, calories 3"
+    assert solve(sample, 1)? == 62842880
+    assert solve(sample, 2)? == 57600000
+    assert solve("A: capacity 1, durability 1, flavor 1, texture 1, calories 4", 2)? == 0
+}

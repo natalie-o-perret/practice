@@ -1,0 +1,28 @@
+namespace aoc2015.d03
+
+pub fn solve(source: str, part: u64) -> u64 fails { std.Malformed } {
+    let positions: Vec<(i64, i64)> = [(0, 0), (0, 0)]
+    let visited = Set.new<(i64, i64)>()
+    visited.insert((0, 0))
+    let turn: u64 = 0
+    for c in source.trim().chars() {
+        let actor = if part == 2 { turn % 2 } else { 0 }
+        let (x, y) = positions[actor]
+        positions[actor] = match c {
+            94 => (x, y + 1),
+            118 => (x, y - 1),
+            62 => (x + 1, y),
+            60 => (x - 1, y),
+            _ => fail std.Malformed { at: turn },
+        }
+        visited.insert(positions[actor])
+        turn = turn + 1
+    }
+    visited.len()
+}
+
+test "Santa and Robo-Santa" {
+    assert solve("^>v<", 1)? == 4
+    assert solve("^>v<", 2)? == 3
+    assert solve("^v^v^v^v^v", 2)? == 11
+}

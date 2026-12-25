@@ -1,0 +1,199 @@
+namespace aoc2015.d19
+
+fn atoms(text: str) -> Option<Vec<str>> {
+    let tokens: Vec<str> = []
+    let i: u64 = 0
+    while i < text.len() {
+        let start = i
+        let c = text.byte(i)
+        if c == 101 { i = i + 1 }
+        else if c >= 65 && c <= 90 {
+            i = i + 1
+            if i < text.len() && text.byte(i) >= 97 && text.byte(i) <= 122 { i = i + 1 }
+        } else { return .None }
+        tokens.push(text[start..i].clone())
+    }
+    if tokens.is_empty() { .None } else { .Some(move tokens) }
+}
+
+fn alphanumeric(text: str) -> bool {
+    if text.is_empty() { return false }
+    for c in text.chars() {
+        if !((c >= 65 && c <= 90) || (c >= 97 && c <= 122) || (c >= 48 && c <= 57)) { return false }
+    }
+    true
+}
+
+fn replace_at(text: str, at: u64, length: u64, replacement: str) -> str {
+    "${text[0..at]}$replacement${text[at + length..text.len()]}"
+}
+
+fn raw_minimum(rules: Vec<(str, str)>, target: str) -> i64 fails { std.Malformed } {
+    for rule in rules {
+        if rule.1.len() < rule.0.len() { fail std.Malformed { at: 0 } }
+    }
+    let queue: Vec<(str, i64)> = [(target.clone(), 0)]
+    let seen = Set.new<str>()
+    seen.insert(target.clone())
+    let head: u64 = 0
+    while head < queue.len() {
+        let word = queue[head].0.clone()
+        let cost = queue[head].1
+        head = head + 1
+        if word == "e" { return cost }
+        for rule in rules {
+            if rule.1.len() > word.len() { continue }
+            for i in 0..=word.len() - rule.1.len() {
+                if word[i..i + rule.1.len()] != rule.1 { continue }
+                let next = replace_at(word, i, rule.1.len(), rule.0)
+                if seen.insert(next.clone()) { queue.push((move next, cost + 1)) }
+            }
+        }
+    }
+    fail std.Malformed { at: 0 }
+}
+
+fn symbol(mut symbols: Vec<str>, name: str) -> u64 {
+    for i in 0..symbols.len() { if symbols[i] == name { return i } }
+    let id = symbols.len()
+    symbols.push(name.clone())
+    id
+}
+
+fn chart_minimum(rules: Vec<(Vec<str>, Vec<str>)>, target: Vec<str>) -> i64 fails { std.Malformed } {
+    let symbols: Vec<str> = ["e"]
+    let units: Vec<(u64, u64)> = []
+    let binary_rules: Vec<(u64, u64, u64, i64)> = []
+    for token in target { symbol(mut symbols, token) }
+    for rule in rules {
+        for token in rule.0 { symbol(mut symbols, token) }
+        for token in rule.1 { symbol(mut symbols, token) }
+    }
+    let size = symbols.len()
+    for rule in rules {
+        let parent = symbol(mut symbols, rule.0[0])
+        let children: Vec<u64> = []
+        for token in rule.1 { children.push(symbol(mut symbols, token)) }
+        if children.len() == 1 { units.push((parent, children[0])) }
+        else {
+            for i in 0..children.len() - 2 {
+                binary_rules.push((children[i], parent, size, if i == 0 { 1 } else { 0 }))
+                parent = size
+                size = size + 1
+            }
+            binary_rules.push((children[children.len() - 2], parent, children[children.len() - 1], if children.len() == 2 { 1 } else { 0 }))
+        }
+    }
+    let infinity: i64 = 1000000000
+    let closure = Vec.filled(size, Vec.filled(size, infinity))
+    for i in 0..size { closure[i][i] = 0 }
+    for unit in units { closure[unit.1][unit.0] = std.num.min(closure[unit.1][unit.0], 1) }
+    for k in 0..size {
+        for i in 0..size {
+            if closure[i][k] == infinity { continue }
+            for j in 0..size { closure[i][j] = std.num.min(closure[i][j], closure[i][k] + closure[k][j]) }
+        }
+    }
+    let ancestors = Vec.filled(size, Vec.new<(u64, i64)>())
+    for i in 0..size {
+        for j in 0..size {
+            if closure[i][j] < infinity { ancestors[i].push((j, closure[i][j])) }
+        }
+    }
+    let binary = Vec.filled(size, Vec.new<(u64, u64, i64)>())
+    for rule in binary_rules { binary[rule.0].push((rule.1, rule.2, rule.3)) }
+    let n = target.len()
+    let chart = Vec.filled(n, Vec.filled(n + 1, Map.new<u64, i64>()))
+    for length in 1..=n {
+        for start in 0..=n - length {
+            let end = start + length
+            let cell = Map.new<u64, i64>()
+            if length == 1 { cell.insert(symbol(mut symbols, target[start]), 0) }
+            for split in start + 1..end {
+                for child in chart[start][split].keys_view() {
+                    let cost = chart[start][split].get(child) ?? infinity
+                    for rule in binary[child] {
+                        if chart[split][end].lookup(rule.1) is .Some(right) {
+                            let value = cost + right + rule.2
+                            let previous = cell.get(rule.0) ?? infinity
+                            cell.insert(rule.0, std.num.min(previous, value))
+                        }
+                    }
+                }
+            }
+            let direct = cell.clone()
+            for child in direct.keys_view() {
+                let cost = direct.get(child) ?? infinity
+                for ancestor in ancestors[child] {
+                    let previous = cell.get(ancestor.0) ?? infinity
+                    cell.insert(ancestor.0, std.num.min(previous, cost + ancestor.1))
+                }
+            }
+            chart[start][end] = move cell
+        }
+    }
+    let .Some(value) = chart[0][n].lookup(0) else { fail std.Malformed { at: 0 } }
+    value
+}
+
+fn minimum(rules: Vec<(str, str)>, target: str) -> i64 fails { std.Malformed } {
+    let .Some(token_target) = atoms(target) else { return raw_minimum(rules, target)? }
+    let token_rules: Vec<(Vec<str>, Vec<str>)> = []
+    let all_atoms = Set.new<str>()
+    for token in token_target { all_atoms.insert(token.clone()) }
+    for rule in rules {
+        let .Some(left) = atoms(rule.0) else { return raw_minimum(rules, target)? }
+        let .Some(right) = atoms(rule.1) else { return raw_minimum(rules, target)? }
+        if left.len() != 1 { return raw_minimum(rules, target)? }
+        for token in right { all_atoms.insert(token.clone()) }
+        token_rules.push((move left, move right))
+    }
+    for rule in rules {
+        for atom in all_atoms.items_view() {
+            if atom.contains(rule.0) && atom != rule.0 { return raw_minimum(rules, target)? }
+        }
+        if rule.0.len() == 2 && rule.0.ends_with("e") && all_atoms.contains(rule.0[0..1]) && all_atoms.contains("e") {
+            return raw_minimum(rules, target)?
+        }
+    }
+    chart_minimum(token_rules, token_target)?
+}
+
+pub fn solve(source: str, part: u64) -> i64 fails { std.Malformed } {
+    let sections = source.trim().replace("\r\n", "\n").split("\n\n")
+    if sections.len() != 2 || !alphanumeric(sections[1]) { fail std.Malformed { at: 0 } }
+    let rules: Vec<(str, str)> = []
+    for line in sections[0].lines() {
+        let fields = line.split(" => ")
+        if fields.len() != 2 || !alphanumeric(fields[0]) || !alphanumeric(fields[1]) { fail std.Malformed { at: 0 } }
+        rules.push((fields[0].clone(), fields[1].clone()))
+    }
+    if rules.is_empty() { fail std.Malformed { at: 0 } }
+    if part == 2 { return minimum(rules, sections[1])? }
+    let molecules = Set.new<str>()
+    let target = sections[1].clone()
+    for rule in rules {
+        if rule.0.len() > target.len() { continue }
+        for i in 0..=target.len() - rule.0.len() {
+            if target[i..i + rule.0.len()] == rule.0 { molecules.insert(replace_at(target, i, rule.0.len(), rule.1)) }
+        }
+    }
+    molecules.len().to_i64()
+}
+
+test "molecule grammar and raw-substring replacements" {
+    let sample = "e => H\ne => O\nH => HO\nH => OH\nO => HH\n\n"
+    assert solve("${sample}HOH", 1)? == 4
+    assert solve("${sample}HOH", 2)? == 3
+    assert solve("${sample}HOHOHO", 2)? == 6
+    assert solve("e => AB\nAB => ABA\n\nABA", 2)? == 2
+    assert solve("e => ABCD\n\nABCD", 2)? == 1
+    assert solve("e => He\nH => HO\n\nHOe", 1)? == 2
+    assert solve("e => He\nH => HO\n\nHOe", 2)? == 2
+    assert solve("e => H2O\nH => OO\n\nOO2O", 2)? == 2
+    assert solve("e => BH\nB => H\nH => e\nHe => ZZ\n\nZZ", 2)? == 4
+}
+
+test "unit-rule closure handles cycles" {
+    assert solve("e => A\nA => B\nB => A\nB => BB\n\nBBB", 2)? == 4
+}

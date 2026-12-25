@@ -1,0 +1,37 @@
+namespace aoc2015.d12
+
+fn total(value: std.json.Value, ignore_red: bool) -> i64 fails { std.Malformed, std.Overflow } {
+    match value {
+        .Number { value: number } => std.num.parse_i64(number.text)?,
+        .List { items } => {
+            let sum: i64 = 0
+            for i in 0..items.len() { sum = sum + total(items[i], ignore_red)? }
+            sum
+        },
+        .Object { values, .. } => {
+            let sum: i64 = 0
+            let red = false
+            for i in 0..values.len() {
+                let item = values[i]
+                if item is .Str { value: text } { if text == "red" { red = true } }
+                sum = sum + total(item, ignore_red)?
+            }
+            if red && ignore_red { 0 } else { sum }
+        },
+        _ => 0,
+    }
+}
+
+pub fn solve(source: str, part: u64) -> i64 fails { std.Malformed, std.Overflow } {
+    let value = try { std.json.decode<std.json.Value>(source)? } catch {
+        std.json.Bad { .. } => fail std.Malformed { at: 0 },
+    }
+    total(value, part == 2)?
+}
+
+test "red values exclude objects, not lists or keys" {
+    assert solve("{\"a\":[1,{\"b\":\"red\",\"c\":2},3],\"d\":4}", 1)? == 10
+    assert solve("{\"a\":[1,{\"b\":\"red\",\"c\":2},3],\"d\":4}", 2)? == 8
+    assert solve("{\"red\":5,\"a\":[\"red\",2]}", 2)? == 7
+    assert solve("{\"x\":\"r\\u0065d\",\"n\":9}", 2)? == 0
+}
