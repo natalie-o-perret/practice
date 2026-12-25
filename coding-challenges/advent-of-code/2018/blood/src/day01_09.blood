@@ -1,0 +1,331 @@
+namespace aoc2018
+
+pub fn day01(s: str, part: u64) -> str {
+    let values: Vec<i64> = []
+    for t in words(s) { values.push(number(t)) }
+    demand(values.len() > 0)
+    let prefixes: Vec<i64> = []
+    let total = 0i64
+    for v in values { prefixes.push(total); total = total + v }
+    if part == 1 { return "$total" }
+    if total == 0 {
+        let seen: Set<i64> = Set.new()
+        seen.insert(0)
+        let n = 0i64
+        for v in values { n = n + v; if !seen.insert(n) { return "$n" } }
+    }
+    let best = -1i64
+    let result = 0i64
+    for i in 0..prefixes.len() {
+        for j in 0..prefixes.len() {
+            if total != 0 && (prefixes[i] - prefixes[j]) % total == 0 {
+                let cycles = (prefixes[i] - prefixes[j]) / total
+                let time = cycles * values.len().to_i64() + j.to_i64()
+                if cycles >= 0 && time > i.to_i64() && (best < 0 || time < best) {
+                    best = time
+                    result = prefixes[i]
+                }
+            }
+        }
+    }
+    demand(best >= 0)
+    "$result"
+}
+
+pub fn day02(s: str, part: u64) -> str {
+    let ids = words(s)
+    let twos = 0i64
+    let threes = 0i64
+    for id in ids {
+        let counts = ints(26, 0)
+        for k in 0..slen(id) {
+            let c = byte(id, k)
+            demand(c >= 97 && c <= 122)
+            counts[(c - 97).to_u64()] = counts[(c - 97).to_u64()] + 1
+        }
+        if counts.contains(2) { twos = twos + 1 }
+        if counts.contains(3) { threes = threes + 1 }
+    }
+    if part == 1 { return "${twos * threes}" }
+    for i in 0..ids.len() {
+        for j in 0..i {
+            if slen(ids[i]) == slen(ids[j]) {
+                let differences = 0u64
+                let common = ""
+                for k in 0..slen(ids[i]) {
+                    if byte(ids[i], k) != byte(ids[j], k) { differences = differences + 1 }
+                    else { append(mut common, text(ids[i], k, k + 1)) }
+                }
+                if differences == 1 { return common }
+            }
+        }
+    }
+    demand(false)
+    ""
+}
+
+pub fn day03(s: str, part: u64) -> str {
+    let claims: Vec<Vec<i64>> = []
+    let xs: Vec<i64> = []
+    let ys: Vec<i64> = []
+    let ids: Set<i64> = Set.new()
+    for line in lines(s) {
+        let fields = words(line)
+        demand(fields.len() == 4 && fields[0].starts_with("#") && fields[1] == "@" && fields[2].ends_with(":"))
+        let origin = text(fields[2], 0, slen(fields[2]) - 1).split(","); let size = fields[3].split("x")
+        demand(origin.len() == 2 && size.len() == 2)
+        let n: Vec<i64> = [natural(text(fields[0], 1, slen(fields[0]))), natural(origin[0]), natural(origin[1]), natural(size[0]), natural(size[1])]
+        demand(n[0] >= 0 && n[1] >= 0 && n[2] >= 0 && n[3] > 0 && n[4] > 0 && ids.insert(n[0]))
+        let c: Vec<i64> = [n[0], n[1], n[2], n[1] + n[3], n[2] + n[4]]
+        xs.push(c[1]); xs.push(c[3]); ys.push(c[2]); ys.push(c[4]); claims.push(move c)
+    }
+    if part == 2 {
+        let intact: Vec<i64> = []
+        for i in 0..claims.len() {
+            let overlap = false
+            for j in 0..claims.len() {
+                if i != j && claims[i][1] < claims[j][3] && claims[j][1] < claims[i][3] && claims[i][2] < claims[j][4] && claims[j][2] < claims[i][4] { overlap = true }
+            }
+            if !overlap { intact.push(claims[i][0]) }
+        }
+        demand(intact.len() == 1)
+        return "${intact[0]}"
+    }
+    unique(mut xs); unique(mut ys)
+    let w = xs.len()
+    let h = ys.len()
+    let grid = ints(w * h, 0)
+    for c in claims {
+        let a = index(xs, c[1]); let b = index(ys, c[2]); let r = index(xs, c[3]); let d = index(ys, c[4])
+        grid[b * w + a] = grid[b * w + a] + 1
+        grid[b * w + r] = grid[b * w + r] - 1
+        grid[d * w + a] = grid[d * w + a] - 1
+        grid[d * w + r] = grid[d * w + r] + 1
+    }
+    let area = 0i64
+    for y in 0..h {
+        for x in 0..w {
+            let p = y * w + x
+            if x > 0 { grid[p] = grid[p] + grid[p - 1] }
+            if y > 0 { grid[p] = grid[p] + grid[p - w] }
+            if x > 0 && y > 0 { grid[p] = grid[p] - grid[p - w - 1] }
+            if x + 1 < w && y + 1 < h && grid[p] > 1 { area = area + (xs[x + 1] - xs[x]) * (ys[y + 1] - ys[y]) }
+        }
+    }
+    "$area"
+}
+
+pub fn day04(s: str, part: u64) -> str {
+    let rows = lines(s)
+    rows.sort()
+    demand(rows.len() > 0)
+    let guards: Vec<i64> = []
+    let counts: Vec<Vec<i64>> = []
+    let guard = -1i64
+    let asleep = -1i64
+    let date = ""
+    let previous = ""
+    for row in rows {
+        demand(slen(row) >= 20 && byte(row, 0) == 91 && text(row, 17, 19) == "] " && byte(row, 5) == 45 && byte(row, 8) == 45 && byte(row, 11) == 32 && byte(row, 14) == 58)
+        let stamp = text(row, 0, 18)
+        demand(stamp != previous)
+        previous = stamp
+        let hour = natural(text(row, 12, 14))
+        let minute = natural(text(row, 15, 17))
+        demand(hour < 24 && minute < 60)
+        let year = natural(text(row, 1, 5)); let month = natural(text(row, 6, 8)); let day = natural(text(row, 9, 11))
+        let days: Vec<i64> = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
+        if year % 4 == 0 && (year % 100 != 0 || year % 400 == 0) { days[1] = 29 }
+        demand(year > 0 && month >= 1 && month <= 12 && day >= 1 && day <= days[(month - 1).to_u64()])
+        let event = text(row, 19, slen(row))
+        if event.starts_with("Guard #") {
+            demand(asleep < 0 && event.ends_with(" begins shift"))
+            let id = natural(text(event, 7, slen(event) - 13))
+            demand(id > 0)
+            if !guards.contains(id) { guards.push(id); counts.push(ints(60, 0)) }
+            guard = index(guards, id).to_i64()
+        } else if event == "falls asleep" {
+            demand(guard >= 0 && asleep < 0 && hour == 0)
+            asleep = minute
+            date = text(row, 1, 11)
+        } else {
+            demand(event == "wakes up" && asleep >= 0 && hour == 0 && text(row, 1, 11) == date && minute > asleep)
+            for m in asleep.to_u64()..minute.to_u64() { counts[guard.to_u64()][m] = counts[guard.to_u64()][m] + 1 }
+            asleep = -1
+        }
+    }
+    demand(asleep < 0)
+    let best = -1i64
+    let result = 0i64
+    let bestguard = 0i64
+    for g in 0..guards.len() {
+        let total = 0i64
+        let frequent = 0i64
+        let at = 0i64
+        for m in 0..60u64 {
+            total = total + counts[g][m]
+            if counts[g][m] > frequent { frequent = counts[g][m]; at = m.to_i64() }
+        }
+        let score = if part == 1 { total } else { frequent }
+        if score > best || (score == best && guards[g] < bestguard) { best = score; bestguard = guards[g]; result = guards[g] * at }
+    }
+    "$result"
+}
+
+pub fn react(s: str, skip: u8) -> u64 {
+    let stack: Vec<u8> = []
+    for i in 0..slen(s) {
+        let c = byte(s, i)
+        demand((c >= 65 && c <= 90) || (c >= 97 && c <= 122))
+        if (c | 32) != skip {
+            if stack.len() > 0 && (stack[stack.len() - 1] ^ c) == 32 { let _ignored = stack.pop()??0u8 }
+            else { stack.push(c) }
+        }
+    }
+    stack.len()
+}
+pub fn day05(source: str, part: u64) -> str {
+    let s = source.trim()
+    let best = react(s, 0)
+    if part == 2 { for c in 97u64..123u64 { best = std.num.min(best, react(s, c.to_u8())) } }
+    "$best"
+}
+
+pub fn day06(s: str, part: u64) -> str {
+    let xs: Vec<i64> = []
+    let ys: Vec<i64> = []
+    let seen: Set<str> = Set.new()
+    for row in lines(s) {
+        let f = row.split(",")
+        demand(f.len() == 2)
+        let x = number(f[0].trim()); let y = number(f[1].trim())
+        demand(abs(x) <= 1000000000 && abs(y) <= 1000000000 && seen.insert("$x,$y"))
+        xs.push(x); ys.push(y)
+    }
+    let n = xs.len()
+    demand(n > 0)
+    let sx = xs.clone(); let sy = ys.clone(); sx.sort(); sy.sort()
+    let x0 = sx[0]; let x1 = sx[n - 1]; let y0 = sy[0]; let y1 = sy[n - 1]
+    if part == 2 {
+        let minimum = 0i64
+        for i in 0..n { minimum = minimum + abs(xs[i] - sx[n / 2]) + abs(ys[i] - sy[n / 2]) }
+        if minimum >= 10000 { return "0" }
+        let margin = 9999 / n.to_i64()
+        let xc: Vec<i64> = []; let yc: Vec<i64> = []
+        let x = x0 - margin
+        while x <= x1 + margin { let cost = 0i64; for p in xs { cost = cost + abs(x - p) }; xc.push(cost); x = x + 1 }
+        let y = y0 - margin
+        while y <= y1 + margin { let cost = 0i64; for p in ys { cost = cost + abs(y - p) }; yc.push(cost); y = y + 1 }
+        yc.sort()
+        let result = 0u64
+        for cost in xc {
+            let lo = 0u64; let hi = yc.len()
+            while lo < hi { let mid = (lo + hi) / 2; if yc[mid] < 10000 - cost { lo = mid + 1 } else { hi = mid } }
+            result = result + lo
+        }
+        return "$result"
+    }
+    let areas = ints(n, 0); let infinite = ints(n, 0)
+    let y = y0
+    while y <= y1 {
+        let x = x0
+        while x <= x1 {
+            let distance = 9223372036854775807i64; let owner = -1i64
+            for i in 0..n {
+                let d = abs(xs[i] - x) + abs(ys[i] - y)
+                if d < distance { distance = d; owner = i.to_i64() } else if d == distance { owner = -1 }
+            }
+            if owner >= 0 { let i = owner.to_u64(); areas[i] = areas[i] + 1; if x == x0 || x == x1 || y == y0 || y == y1 { infinite[i] = 1 } }
+            x = x + 1
+        }
+        y = y + 1
+    }
+    let best = 0i64
+    for i in 0..n { if infinite[i] == 0 { best = high(best, areas[i]) } }
+    "$best"
+}
+
+pub fn day07(s: str, part: u64) -> str {
+    let edges = ints(26 * 26, 0); let exists = ints(26, 0); let done = ints(26, 0); let finish = ints(26, 0)
+    let count = 0i64
+    for row in lines(s) {
+        demand(slen(row) == 48 && text(row, 0, 5) == "Step " && text(row, 6, 36) == " must be finished before step " && text(row, 37, 48) == " can begin.")
+        let a = byte(row, 5); let b = byte(row, 36)
+        demand(a >= 65 && a <= 90 && b >= 65 && b <= 90)
+        edges[(a - 65).to_u64() * 26 + (b - 65).to_u64()] = 1
+        exists[(a - 65).to_u64()] = 1; exists[(b - 65).to_u64()] = 1
+    }
+    for v in exists { count = count + v }
+    let completed = 0i64; let time = 0i64; let order = ""
+    let workers = if part == 1 { 1i64 } else { 5i64 }
+    while completed < count {
+        let active = 0i64
+        for f in finish { if f > 0 { active = active + 1 } }
+        for i in 0..26u64 {
+            let ready = exists[i] == 1 && done[i] == 0 && finish[i] == 0
+            for j in 0..26u64 { if edges[j * 26 + i] == 1 && done[j] == 0 { ready = false } }
+            if ready && active < workers { finish[i] = time + i.to_i64() + 1 + if part == 1 { 0i64 } else { 60i64 }; active = active + 1 }
+        }
+        demand(active > 0)
+        let next = 9223372036854775807i64
+        for f in finish { if f > 0 { next = low(next, f) } }
+        time = next
+        for i in 0..26u64 { if finish[i] == time { finish[i] = 0; done[i] = 1; completed = completed + 1; append(mut order, chr(i.to_i64() + 65)) } }
+    }
+    if part == 1 { order } else { "$time" }
+}
+
+pub fn tree(data: Vec<i64>, mut at: u64, mut total: i64) -> i64 {
+    demand(at + 2 <= data.len())
+    let frames: Vec<Vec<i64>> = [[data[at], data[at + 1], data[at]]]; at = at + 2
+    let result = 0i64
+    while frames.len() > 0 {
+        let top = frames.len() - 1
+        if frames[top][0] > 0 {
+            frames[top][0] = frames[top][0] - 1
+            demand(at + 2 <= data.len())
+            frames.push([data[at], data[at + 1], data[at]]); at = at + 2
+        } else {
+            let children = frames[top][2]; let metadata = frames[top][1]
+            demand(metadata.to_u64() <= data.len() - at)
+            let value = 0i64
+            for i in 0..metadata.to_u64() {
+                let n = data[at]; at = at + 1; total = total + n
+                if children == 0 { value = value + n }
+                else if n > 0 && n <= children { value = value + frames[top][(n + 2).to_u64()] }
+            }
+            let _ignored = frames.pop()??[]
+            if frames.len() > 0 { frames[frames.len() - 1].push(value) } else { result = value }
+        }
+    }
+    result
+}
+pub fn day08(s: str, part: u64) -> str {
+    let data: Vec<i64> = []
+    for t in words(s) { data.push(natural(t)) }
+    let at = 0u64; let total = 0i64
+    let value = tree(data, mut at, mut total)
+    demand(at == data.len())
+    if part == 1 { "$total" } else { "$value" }
+}
+
+pub fn day09(s: str, part: u64) -> str {
+    let f = words(s)
+    demand(f.len() == 8 && f[1] == "players;" && f[2] == "last" && f[3] == "marble" && f[4] == "is" && f[5] == "worth" && f[7] == "points")
+    let players = natural(f[0]).to_u64(); let last = natural(f[6]).to_u64() * if part == 1 { 1u64 } else { 100u64 }
+    demand(players > 0)
+    let before = ints(last + 1, 0); let after = ints(last + 1, 0); let scores = ints(players, 0); let current = 0u64
+    for marble in 1u64..last + 1 {
+        if marble % 23 != 0 {
+            let left = after[current].to_u64(); let right = after[left].to_u64()
+            before[marble] = left.to_i64(); after[marble] = right.to_i64(); after[left] = marble.to_i64(); before[right] = marble.to_i64(); current = marble
+        } else {
+            for i in 0..7u64 { current = before[current].to_u64() }
+            scores[(marble - 1) % players] = scores[(marble - 1) % players] + marble.to_i64() + current.to_i64()
+            after[before[current].to_u64()] = after[current]; before[after[current].to_u64()] = before[current]; current = after[current].to_u64()
+        }
+    }
+    let best = 0i64
+    for score in scores { best = high(best, score) }
+    "$best"
+}

@@ -1,0 +1,221 @@
+namespace aoc2018
+
+pub fn day20(source: str, part: u64) -> str {
+    let s = source.trim(); demand(s.starts_with("^") && s.ends_with("$"))
+    let graph: Map<str, Vec<str>> = Map.new(); let current: Vec<str> = ["0,0"]; let starts: Vec<Vec<str>> = []; let ends: Vec<Vec<str>> = []
+    for i in 1u64..slen(s) - 1 {
+        let c = byte(s, i)
+        if c == 78 || c == 69 || c == 83 || c == 87 {
+            let dx = if c == 69 { 1i64 } else if c == 87 { -1i64 } else { 0i64 }; let dy = if c == 83 { 1i64 } else if c == 78 { -1i64 } else { 0i64 }
+            let following: Vec<str> = []
+            for p in current {
+                let f = p.split(","); let x = number(f[0]) + dx; let y = number(f[1]) + dy; let q = "$x,$y"
+                let a = graph.lookup(p).unwrap_or([]); if !a.contains(q) { a.push(q.clone()) }; graph.insert(p.clone(), move a)
+                let b = graph.lookup(q).unwrap_or([]); if !b.contains(p) { b.push(p.clone()) }; graph.insert(q.clone(), move b)
+                if !following.contains(q) { following.push(move q) }
+            }
+            current = following
+        } else if c == 40 { starts.push(current.clone()); ends.push([]) }
+        else if c == 124 {
+            demand(starts.len() > 0); let top = ends.len() - 1
+            for p in current { if !ends[top].contains(p) { ends[top].push(p.clone()) } }
+            current = starts[top].clone()
+        } else if c == 41 {
+            demand(starts.len() > 0); let top = ends.len() - 1
+            for p in current { if !ends[top].contains(p) { ends[top].push(p.clone()) } }
+            current = ends.pop()??[]; let _ignored = starts.pop()??[]
+        } else { demand(false) }
+    }
+    demand(starts.len() == 0)
+    let distance: Map<str, i64> = Map.new(); distance.insert("0,0", 0); let queue: Vec<str> = ["0,0"]; let head = 0u64; let best = 0i64; let distant = 0i64
+    while head < queue.len() {
+        let p = queue[head].clone(); head = head + 1; let d = distance.lookup(p).unwrap_or(0)
+        best = high(best, d); if d >= 1000 { distant = distant + 1 }
+        let adjacent = graph.lookup(p).unwrap_or([])
+        for q in adjacent { if !distance.contains(q) { distance.insert(q.clone(), d + 1); queue.push(q.clone()) } }
+    }
+    if part == 1 { "$best" } else { "$distant" }
+}
+
+pub fn erosion(mut cache: Map<str, i64>, x: i64, y: i64, depth: i64, tx: i64, ty: i64) -> i64 {
+    let pending: Vec<Vec<i64>> = [[x, y]]
+    while pending.len() > 0 {
+        let last = pending.len() - 1; let a = pending[last][0]; let b = pending[last][1]; let key = "$a,$b"
+        if cache.contains(key) { let _ignored = pending.pop()??[] }
+        else {
+            let geo = -1i64
+            if (a == 0 && b == 0) || (a == tx && b == ty) { geo = 0 }
+            else if b == 0 { geo = a * 16807 }
+            else if a == 0 { geo = b * 48271 }
+            else if !cache.contains("${a - 1},$b") { pending.push([a - 1, b]) }
+            else if !cache.contains("$a,${b - 1}") { pending.push([a, b - 1]) }
+            else { geo = cache.lookup("${a - 1},$b").unwrap_or(0) * cache.lookup("$a,${b - 1}").unwrap_or(0) }
+            if geo >= 0 { cache.insert(key, (geo + depth) % 20183); let _ignored = pending.pop()??[] }
+        }
+    }
+    cache.lookup("$x,$y").unwrap_or(0) % 3
+}
+pub fn day22(s: str, part: u64) -> str {
+    let rows = lines(s); demand(rows.len() == 2 && rows[0].starts_with("depth: ") && rows[1].starts_with("target: "))
+    let depth = natural(text(rows[0], 7, slen(rows[0]))); let f = text(rows[1], 8, slen(rows[1])).split(","); demand(f.len() == 2)
+    let tx = natural(f[0]); let ty = natural(f[1]); let cache: Map<str, i64> = Map.new(); let risk = 0i64
+    for y in 0..ty.to_u64() + 1 { for x in 0..tx.to_u64() + 1 { risk = risk + erosion(mut cache, x.to_i64(), y.to_i64(), depth, tx, ty) } }
+    if part == 1 { return "$risk" }
+    demand(depth % 3 != 1)
+    let distances: Map<str, i64> = Map.new(); distances.insert("0,0,1", 0)
+    let heap: Vec<Node> = []; heap_push(mut heap, Node { score: 0, dist: 0, size: 0, x: 0, y: 0, z: 1 })
+    while heap.len() > 0 {
+        let n = heap_pop(mut heap); let time = n.score; let x = n.x; let y = n.y; let tool = n.z
+        if time == distances.lookup("$x,$y,$tool").unwrap_or(-1) {
+            if x == tx && y == ty && tool == 1 { return "$time" }
+            let terrain = erosion(mut cache, x, y, depth, tx, ty)
+            let options: Vec<Vec<i64>> = [[x, y, 3 - terrain - tool, 7], [x - 1, y, tool, 1], [x + 1, y, tool, 1], [x, y - 1, tool, 1], [x, y + 1, tool, 1]]
+            for option in options {
+                let nx = option[0]; let ny = option[1]; let nt = option[2]; let cost = time + option[3]
+                if nx >= 0 && ny >= 0 && erosion(mut cache, nx, ny, depth, tx, ty) != nt {
+                    let key = "$nx,$ny,$nt"
+                    if cost < distances.lookup(key).unwrap_or(9223372036854775807i64) { distances.insert(key, cost); heap_push(mut heap, Node { score: cost, dist: 0, size: 0, x: nx, y: ny, z: nt }) }
+                }
+            }
+        }
+    }
+    demand(false)
+    ""
+}
+
+pub fn axis_distance(p: i64, corner: i64, size: i64) -> i64 { high(0, high(corner - p, p - (corner + size - 1))) }
+pub fn cube(bots: Vec<Vec<i64>>, x: i64, y: i64, z: i64, size: i64) -> Node {
+    let count = 0i64
+    for b in bots { if axis_distance(b[0], x, size) + axis_distance(b[1], y, size) + axis_distance(b[2], z, size) <= b[3] { count = count + 1 } }
+    Node { score: -count, dist: axis_distance(0, x, size) + axis_distance(0, y, size) + axis_distance(0, z, size), size: size, x: x, y: y, z: z }
+}
+pub fn day23(s: str, part: u64) -> str {
+    let bots: Vec<Vec<i64>> = []; let strongest = 0u64
+    for row in lines(s) {
+        demand(row.starts_with("pos=<")); let f = text(row, 5, slen(row)).split(">, r="); demand(f.len() == 2)
+        let xyz = f[0].split(","); demand(xyz.len() == 3)
+        let b: Vec<i64> = [number(xyz[0]), number(xyz[1]), number(xyz[2]), natural(f[1])]
+        if bots.len() > 0 && b[3] > bots[strongest][3] { strongest = bots.len() }; bots.push(move b)
+    }
+    demand(bots.len() > 0)
+    if part == 1 { let count = 0i64; let b = bots[strongest].clone(); for q in bots { if abs(q[0] - b[0]) + abs(q[1] - b[1]) + abs(q[2] - b[2]) <= b[3] { count = count + 1 } }; return "$count" }
+    let lowcorner = ints(3, 9223372036854775807i64); let upper = ints(3, -9223372036854775807i64)
+    for b in bots { for axis in 0..3u64 { lowcorner[axis] = low(lowcorner[axis], b[axis] - b[3]); upper[axis] = high(upper[axis], b[axis] + b[3]) } }
+    let size = 1i64; let span = 0i64
+    for axis in 0..3u64 { span = high(span, upper[axis] - lowcorner[axis]) }
+    while size <= span { size = size * 2 }
+    let heap: Vec<Node> = []; heap_push(mut heap, cube(bots, lowcorner[0], lowcorner[1], lowcorner[2], size))
+    while heap.len() > 0 {
+        let n = heap_pop(mut heap)
+        if n.size == 1 { return "${n.dist}" }
+        let half = n.size / 2
+        for dx in 0..2u64 { for dy in 0..2u64 { for dz in 0..2u64 { heap_push(mut heap, cube(bots, n.x + dx.to_i64() * half, n.y + dy.to_i64() * half, n.z + dz.to_i64() * half, half)) } } }
+    }
+    demand(false)
+    ""
+}
+
+pub struct Group { team: i64, units: i64, hp: i64, attack: i64, kind: str, initiative: i64, weak: Vec<str>, immune: Vec<str> }
+pub fn lower_word(s: str) -> bool {
+    if slen(s) == 0 { return false }
+    for i in 0..slen(s) { if byte(s, i) < 97 || byte(s, i) > 122 { return false } }
+    true
+}
+pub fn parse_armies(s: str) -> Vec<Group> {
+    let groups: Vec<Group> = []; let team = -1i64; let initiatives: Set<i64> = Set.new(); let teams: Set<i64> = Set.new()
+    for row in lines(s) {
+        if row == "Immune System:" { team = 0 }
+        else if row == "Infection:" { team = 1 }
+        else {
+            demand(team >= 0)
+            let sides = row.split(" with an attack that does "); demand(sides.len() == 2)
+            let head = sides[0].split(" hit points"); demand(head.len() == 2)
+            let counts = head[0].split(" units each with "); demand(counts.len() == 2)
+            let units = natural(counts[0]); let hp = natural(counts[1]); let tail = words(sides[1]); demand(tail.len() == 6 && tail[2] == "damage" && tail[3] == "at" && tail[4] == "initiative")
+            let attack = natural(tail[0]); let initiative = natural(tail[5])
+            demand(units > 0 && hp > 0 && attack > 0 && initiative > 0 && initiatives.insert(initiative))
+            let kind = tail[1].clone(); demand(lower_word(kind)); let weak: Vec<str> = []; let immune: Vec<str> = []
+            if slen(head[1]) > 0 {
+                demand(head[1].starts_with(" (") && head[1].ends_with(")"))
+                let traits = text(head[1], 2, slen(head[1]) - 1).split("; ")
+                for trait in traits {
+                    if trait.starts_with("weak to ") { for name in text(trait, 8, slen(trait)).split(", ") { weak.push(name.clone()) } }
+                    else { demand(trait.starts_with("immune to ")); for name in text(trait, 10, slen(trait)).split(", ") { immune.push(name.clone()) } }
+                }
+            }
+            for name in weak { demand(lower_word(name) && !immune.contains(name)) }
+            for name in immune { demand(lower_word(name)) }
+            teams.insert(team)
+            groups.push(Group { team: team, units: units, hp: hp, attack: attack, kind: kind, initiative: initiative, weak: weak, immune: immune })
+        }
+    }
+    demand(teams.len() == 2)
+    groups
+}
+pub fn army_power(g: Vec<Group>, units: Vec<i64>, i: u64, boost: i64) -> i64 { units[i] * (g[i].attack + if g[i].team == 0 { boost } else { 0i64 }) }
+pub fn army_damage(g: Vec<Group>, units: Vec<i64>, i: u64, j: u64, boost: i64) -> i64 {
+    if g[j].immune.contains(g[i].kind) { 0 } else { army_power(g, units, i, boost) * if g[j].weak.contains(g[i].kind) { 2i64 } else { 1i64 } }
+}
+pub fn army_fight(g: Vec<Group>, boost: i64) -> Vec<i64> {
+    let units: Vec<i64> = []; for group in g { units.push(group.units) }
+    loop {
+        let teams: Set<i64> = Set.new(); let total = 0i64; let winner = -1i64
+        for i in 0..g.len() { if units[i] > 0 { teams.insert(g[i].team); winner = g[i].team; total = total + units[i] } }
+        if teams.len() == 1 { return [winner, total] }
+        let chosen = ints(g.len(), 0); let processed = ints(g.len(), 0); let targets = ints(g.len(), -1)
+        for turn in 0..g.len() {
+            let actor = -1i64
+            for i in 0..g.len() { if units[i] > 0 && processed[i] == 0 { if actor < 0 || army_power(g, units, i, boost) > army_power(g, units, actor.to_u64(), boost) || (army_power(g, units, i, boost) == army_power(g, units, actor.to_u64(), boost) && g[i].initiative > g[actor.to_u64()].initiative) { actor = i.to_i64() } } }
+            if actor >= 0 {
+                let i = actor.to_u64(); processed[i] = 1; let target = -1i64
+                for j in 0..g.len() {
+                    if units[j] > 0 && chosen[j] == 0 && g[j].team != g[i].team && army_damage(g, units, i, j, boost) > 0 {
+                        if target < 0 { target = j.to_i64() }
+                        else {
+                            let k = target.to_u64(); let d = army_damage(g, units, i, j, boost); let old = army_damage(g, units, i, k, boost)
+                            if d > old || (d == old && (army_power(g, units, j, boost) > army_power(g, units, k, boost) || (army_power(g, units, j, boost) == army_power(g, units, k, boost) && g[j].initiative > g[k].initiative))) { target = j.to_i64() }
+                        }
+                    }
+                }
+                if target >= 0 { chosen[target.to_u64()] = 1; targets[i] = target }
+            }
+        }
+        let attacked = ints(g.len(), 0); let killed = 0i64
+        for turn in 0..g.len() {
+            let actor = -1i64
+            for i in 0..g.len() { if attacked[i] == 0 && (actor < 0 || g[i].initiative > g[actor.to_u64()].initiative) { actor = i.to_i64() } }
+            let i = actor.to_u64(); attacked[i] = 1
+            if targets[i] >= 0 { let j = targets[i].to_u64(); let loss = low(units[j], army_damage(g, units, i, j, boost) / g[j].hp); units[j] = units[j] - loss; killed = killed + loss }
+        }
+        if killed == 0 { return [-1, total] }
+    }
+}
+pub fn day24(s: str, part: u64) -> str {
+    let g = parse_armies(s)
+    if part == 1 { let result = army_fight(g, 0); demand(result[0] >= 0); return "${result[1]}" }
+    let maxunits = 0i64; let maxattack = 0i64; let maxhp = 0i64
+    for group in g { maxunits = high(maxunits, group.units); maxattack = high(maxattack, group.attack); if group.team == 1 { maxhp = high(maxhp, group.units * group.hp) } }
+    let bound = 1 + high(maxunits * maxattack, maxhp); let boost = 0i64
+    // Target selection is not monotonic in the boost, so test boosts in order.
+    while boost <= bound { let result = army_fight(g, boost); if result[0] == 0 { return "${result[1]}" }; boost = boost + 1 }
+    demand(false)
+    ""
+}
+
+pub fn root(mut parent: Vec<i64>, start: u64) -> u64 {
+    let i = start
+    while parent[i] != i.to_i64() { parent[i] = parent[parent[i].to_u64()]; i = parent[i].to_u64() }
+    i
+}
+pub fn day25(s: str) -> str {
+    let points: Vec<Vec<i64>> = []; let parent: Vec<i64> = []
+    for row in lines(s) { let f = row.split(","); demand(f.len() == 4); let p: Vec<i64> = []; for word in f { p.push(number(word.trim())) }; parent.push(points.len().to_i64()); points.push(move p) }
+    for i in 0..points.len() {
+        for j in 0..i {
+            let d = 0i64; for k in 0..4u64 { d = d + abs(points[i][k] - points[j][k]) }
+            if d <= 3 { let a = root(mut parent, i); let b = root(mut parent, j); parent[a] = b.to_i64() }
+        }
+    }
+    let roots: Set<u64> = Set.new(); for i in 0..points.len() { roots.insert(root(mut parent, i)) }
+    "${roots.len()}"
+}

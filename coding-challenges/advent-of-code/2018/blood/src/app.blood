@@ -1,0 +1,27 @@
+namespace aoc2018
+
+pub fn main() fails { std.Malformed, std.Overflow, std.sys.IoError } {
+    provide { std.sys.Host } {
+        let args = std.os.args()
+        demand(args.len() == 3)
+        let day = std.num.parse_u64(args[0])?
+        let part = std.num.parse_u64(args[1])?
+        let input = std.sys.Fs.read_text(args[2])?
+        let answer = solve(input, day, part)
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $answer\n"))?
+    }
+}
+pub fn solve(s: str, day: u64, part: u64) -> str {
+    demand(day >= 1 && day <= 25 && part >= 1 && part <= 2 && (day != 25 || part == 1))
+    match day {
+        1 => day01(s, part), 2 => day02(s, part), 3 => day03(s, part),
+        4 => day04(s, part), 5 => day05(s, part), 6 => day06(s, part),
+        7 => day07(s, part), 8 => day08(s, part), 9 => day09(s, part),
+        10 => day10(s, part), 11 => day11(s, part), 12 => day12(s, part),
+        13 => day13(s, part), 14 => day14(s, part), 15 => day15(s, part),
+        16 => day16(s, part), 17 => day17(s, part), 18 => day18(s, part),
+        19 => device(s, day, part), 20 => day20(s, part), 21 => device(s, day, part),
+        22 => day22(s, part), 23 => day23(s, part), 24 => day24(s, part),
+        25 => day25(s), _ => { demand(false); "" },
+    }
+}
