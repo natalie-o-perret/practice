@@ -11,8 +11,10 @@ from unittest.mock import patch
 
 from test_solutions import (
     answer_matches,
+    build_cleverlang,
     copy_solutions,
     load_examples,
+    main as check_solutions,
     missing_examples,
     run_command,
 )
@@ -279,6 +281,76 @@ class RunnerTest(unittest.TestCase):
             self.assertEqual(result.returncode, 124)
             self.assertEqual(result.stdout, "out")
             self.assertIn("Timed out after 300 seconds", result.stderr)
+
+    def test_command_preserves_stdin_bytes_and_display_whitespace(self):
+        source = "## \n .#\n"
+        result = run_command(
+            [self.bash, "-c", "cat"], self.directory, self.environment, source
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout, source)
+
+    def test_cleverlang_builder_checks_native_self_tests(self):
+        source = self.directory / "2025/cleverlang/solution.clvr"
+        source.parent.mkdir(parents=True)
+        source.touch()
+        success = subprocess.CompletedProcess([], 0, "", "")
+        with patch("test_solutions.run_command", return_value=success) as run:
+            binary = build_cleverlang(self.directory, 2025, self.environment)
+        self.assertEqual(binary, source.parent / "build/solution")
+        self.assertEqual(run.call_count, 2)
+        self.assertEqual(
+            run.call_args_list[0].args[0],
+            ["clever", "c", str(source), "--exe", "--release", "-o", str(binary)],
+        )
+        self.assertEqual(run.call_args_list[1].args[0], [str(binary), "--self-test"])
+
+    def test_cleverlang_builder_rejects_missing_source_and_failures(self):
+        with self.assertRaisesRegex(SystemExit, "missing native source"):
+            build_cleverlang(self.directory, 2025, self.environment)
+        source = self.directory / "2025/cleverlang/solution.clvr"
+        source.parent.mkdir(parents=True)
+        source.touch()
+        success = subprocess.CompletedProcess([], 0, "", "")
+        failure = subprocess.CompletedProcess([], 7, "", "bad native build")
+        for results, phase in [([failure], "compile"), ([success, failure], "self-tests")]:
+            with self.subTest(phase=phase), patch(
+                "test_solutions.run_command", side_effect=results
+            ):
+                with self.assertRaisesRegex(SystemExit, f"cleverlang {phase} "):
+                    build_cleverlang(self.directory, 2025, self.environment)
+
+    def test_checker_builds_cleverlang_once_per_year(self):
+        source = self.directory / "checker"
+        examples = [
+            {"year": 2025, "day": 1, "input": "R50\n", "answers": [0, 0]},
+            {"year": 2025, "day": 2, "input": "L50\n", "answers": [0, 0]},
+        ]
+        for day in ("01", "02"):
+            (source / "2025" / day).mkdir(parents=True)
+        (source / "examples.json").write_text(json.dumps(examples))
+        binary = self.directory / "native"
+        success = subprocess.CompletedProcess([], 0, "CleverLang: 0\n", "")
+        with (
+            patch("test_solutions.ROOT", source),
+            patch(
+                "sys.argv",
+                [
+                    "test_solutions.py", "--year", "2025", "--language", "cleverlang",
+                    "--day", "1", "2",
+                ],
+            ),
+            patch("test_solutions.build_cleverlang", return_value=binary) as build,
+            patch("test_solutions.run_command", return_value=success) as run,
+            patch("builtins.print"),
+        ):
+            check_solutions()
+        build.assert_called_once()
+        self.assertEqual(run.call_count, 4)
+        self.assertEqual(
+            [call.args[3] for call in run.call_args_list],
+            ["R50\n", "R50\n", "L50\n", "L50\n"],
+        )
 
     def test_examples_are_discovered_per_year(self):
         old = {"year": 2015, "day": 1, "input": "()", "answers": [0, 0]}

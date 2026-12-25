@@ -91,18 +91,19 @@ def copy_solutions(source, sandbox, years):
             shutil.copytree(packages, sandbox / relative / "build/packages")
 
 
-def run_command(command, cwd, environment):
+def run_command(command, cwd, environment, input_text=None):
     with subprocess.Popen(
         command,
         cwd=cwd,
         env=environment,
+        stdin=subprocess.PIPE if input_text is not None else None,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         text=True,
         start_new_session=True,
     ) as process:
         try:
-            stdout, stderr = process.communicate(timeout=300)
+            stdout, stderr = process.communicate(input=input_text, timeout=300)
         except subprocess.TimeoutExpired:
             try:
                 os.killpg(process.pid, signal.SIGKILL)
@@ -113,6 +114,26 @@ def run_command(command, cwd, environment):
                 command, 124, stdout, stderr + "\nTimed out after 300 seconds\n"
             )
         return subprocess.CompletedProcess(command, process.returncode, stdout, stderr)
+
+
+def build_cleverlang(sandbox, year, environment):
+    source = sandbox / str(year) / "cleverlang/solution.clvr"
+    if not source.is_file():
+        raise SystemExit(f"FAIL {year} cleverlang: missing native source")
+    binary = source.parent / "build/solution"
+    binary.parent.mkdir(parents=True, exist_ok=True)
+    commands = [
+        ["clever", "c", str(source), "--exe", "--release", "-o", str(binary)],
+        [str(binary), "--self-test"],
+    ]
+    for phase, command in zip(("compile", "self-tests"), commands):
+        result = run_command(command, sandbox, environment)
+        if result.returncode:
+            raise SystemExit(
+                f"FAIL {year} cleverlang {phase} (exit {result.returncode})\n"
+                f"{result.stdout}{result.stderr}"
+            )
+    return binary
 
 
 def main():
@@ -153,16 +174,30 @@ def main():
         environment["ZIG_GLOBAL_CACHE_DIR"] = str(Path(temporary) / "zig-cache")
         sandbox = Path(temporary) / "advent-of-code"
         copy_solutions(ROOT, sandbox, {str(example["year"]) for example in examples})
+        clever_binaries = {}
         for example in examples:
             day = sandbox / str(example["year"]) / f"{example['day']:02d}"
             (day / "input.txt").write_text(example["input"])
             for part, answer in enumerate(example["answers"], start=1):
                 for language in args.language:
-                    result = run_command(
-                        ["bash", str(day / f"{part:02d}" / "run_all.sh"), language],
-                        sandbox,
-                        environment,
-                    )
+                    if language == "cleverlang":
+                        year = example["year"]
+                        if year not in clever_binaries:
+                            clever_binaries[year] = build_cleverlang(
+                                sandbox, year, environment
+                            )
+                        result = run_command(
+                            [str(clever_binaries[year]), str(example["day"]), str(part)],
+                            sandbox,
+                            environment,
+                            example["input"],
+                        )
+                    else:
+                        result = run_command(
+                            ["bash", str(day / f"{part:02d}" / "run_all.sh"), language],
+                            sandbox,
+                            environment,
+                        )
                     output = result.stdout + result.stderr
                     label = LANGUAGES[language] + ":"
                     expected = f"{label} {answer}"
