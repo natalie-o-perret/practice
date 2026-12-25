@@ -1,0 +1,25 @@
+namespace aoc2023
+
+pub fn day07(s: str, part: u64) -> i64 {
+  let rows = lines(s); let keys = Vec.new<i64>(); let bids = Vec.new<i64>()
+  let order = if (part == 1) { "23456789TJQKA" } else { "J23456789TQKA" }
+  for row in rows {
+    let pair = words(row); demand(pair.len() == 2 && pair[0].len() == 5)
+    let counts = ints(13, 0); let key = 0i64; let jokers = 0i64
+    for i in 0u64..5u64 {
+      let rank = 13u64
+      for j in 0u64..13u64 { if (byte(order, j) == byte(pair[0], i)) { rank = j } }
+      demand(rank < 13); key = key * 13 + rank.to_i64()
+      if (part == 2 && rank == 0) { jokers = jokers + 1 } else { counts[rank] = counts[rank] + 1 }
+    }
+    counts.sort(); let a = counts[12] + jokers; let b = counts[11]
+    let category = if (a == 5) { 6i64 } else { if (a == 4) { 5i64 } else { if (a == 3 && b == 2) { 4i64 } else { if (a == 3) { 3i64 } else { if (a == 2 && b == 2) { 2i64 } else { if (a == 2) { 1i64 } else { 0i64 } } } } } }
+    keys.push(category * 371293 + key); bids.push(natural(pair[1]))
+  }
+  let total = 0i64
+  for i in 0u64..keys.len() {
+    let rank = 1i64
+    for j in 0u64..keys.len() { if (keys[j] < keys[i] || (keys[j] == keys[i] && j < i)) { rank = rank + 1 } }
+    total = total + rank * bids[i]
+  }; total
+}

@@ -1,0 +1,21 @@
+namespace aoc2023
+
+pub fn day13(s: str, part: u64) -> i64 {
+  let blocks = split(s.trim(), "\n\n"); let total = 0i64
+  for block in blocks {
+    let rows = grid(block, ".#"); let h = rows.len(); let w = rows[0].len(); let found = 0u64
+    for axis in 0u64..2u64 {
+      let size = if (axis == 0) { h } else { w }; let width = if (axis == 0) { w } else { h }
+      for cut in 1u64..size {
+        let wrong = 0u64; let depth = low(cut.to_i64(), (size - cut).to_i64()).to_u64()
+        for d in 0u64..depth { for j in 0u64..width {
+          let a = if (axis == 0) { byte(rows[cut - 1 - d], j) } else { byte(rows[j], cut - 1 - d) }
+          let b = if (axis == 0) { byte(rows[cut + d], j) } else { byte(rows[j], cut + d) }
+          if (a != b) { wrong = wrong + 1 }
+        } }
+        if (wrong == part - 1) { total = total + cut.to_i64() * (if (axis == 0) { 100i64 } else { 1i64 }); found = found + 1 }
+      }
+    }
+    demand(found == 1)
+  }; total
+}

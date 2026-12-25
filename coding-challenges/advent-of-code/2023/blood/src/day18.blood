@@ -1,0 +1,17 @@
+namespace aoc2023
+
+pub fn day18(s: str, part: u64) -> i64 {
+  let rows = lines(s); let x = 0i64; let y = 0i64; let area = 0i64; let boundary = 0i64
+  for row in rows {
+    let fields = words(row); demand(fields.len() == 3); let distance = 0i64; let d = 4u64
+    if (part == 1) { distance = natural(fields[1]); let dirs = "RDLU"; for i in 0u64..4u64 { if (fields[0].len() == 1 && byte(fields[0], 0) == byte(dirs, i)) { d = i } } }
+    else {
+      let colour = fields[2].clone(); demand(colour.len() == 9 && colour.starts_with("(#") && colour.ends_with(")"))
+      for i in 2u64..7u64 { let c = byte(colour, i); demand((c >= 48u8 && c <= 57u8) || (c >= 97u8 && c <= 102u8)); distance = distance * 16 + if (c <= 57u8) { (c - 48u8).to_i64() } else { (c - 87u8).to_i64() }}
+      d = (byte(colour, 7) - 48u8).to_u64()
+    }
+    demand(d < 4); let xx = x + dx(d) * distance; let yy = y + dy(d) * distance
+    area = area + x * yy - y * xx; boundary = boundary + distance; x = xx; y = yy
+  }
+  demand(x == 0 && y == 0); (absn(area) + boundary) / 2 + 1
+}

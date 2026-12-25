@@ -1,0 +1,69 @@
+namespace aoc2023
+
+pub fn big(n: i64) -> std.bigint.BigInt { std.bigint.BigInt.from_i64(n) }
+pub fn bzero(a: std.bigint.BigInt) -> bool { a.is_zero() }
+pub fn bneg(a: std.bigint.BigInt) -> std.bigint.BigInt { a.neg() }
+pub fn babs(a: std.bigint.BigInt) -> std.bigint.BigInt { a.abs() }
+pub fn badd(a: std.bigint.BigInt, b: std.bigint.BigInt) -> std.bigint.BigInt { a.add(b) }
+pub fn bsub(a: std.bigint.BigInt, b: std.bigint.BigInt) -> std.bigint.BigInt { a.sub(b) }
+pub fn bmul(a: std.bigint.BigInt, b: std.bigint.BigInt) -> std.bigint.BigInt { a.mul(b) }
+pub fn bdiv(a: std.bigint.BigInt, b: std.bigint.BigInt) -> std.bigint.BigInt { a.div(b) ?? { assert false; big(0) } }
+pub fn bgcd(a0: std.bigint.BigInt, b0: std.bigint.BigInt) -> std.bigint.BigInt { let a = a0.abs(); let b = b0.abs(); while (!b.is_zero()) { let r = a.rem(b) ?? { assert false; big(0) }; a = b; b = r }; a }
+pub fn bcmp(a: std.bigint.BigInt, b: std.bigint.BigInt) -> i64 { if (a == b) { 0i64 } else { if (a < b) { -1i64 } else { 1i64 } }}
+pub fn bstring(a: std.bigint.BigInt) -> str { a.to_str() }
+pub struct Rat { n: std.bigint.BigInt, d: std.bigint.BigInt }
+pub fn rat(n: std.bigint.BigInt, d: std.bigint.BigInt) -> Rat {
+  demand(!bzero(d)); let g = bgcd(n, d); let a = bdiv(n, g); let b = bdiv(d, g); Rat { n: if (d.is_neg()) { bneg(a) } else { a.clone() }, d: babs(b) }
+}
+pub fn rint(n: i64) -> Rat { Rat { n: big(n), d: big(1) } }
+pub fn radd(a: Rat, b: Rat) -> Rat { rat(badd(bmul(a.n, b.d), bmul(b.n, a.d)), bmul(a.d, b.d)) }
+pub fn rsub(a: Rat, b: Rat) -> Rat { rat(bsub(bmul(a.n, b.d), bmul(b.n, a.d)), bmul(a.d, b.d)) }
+pub fn rmul(a: Rat, b: Rat) -> Rat { rat(bmul(a.n, b.n), bmul(a.d, b.d)) }
+pub fn rdiv(a: Rat, b: Rat) -> Rat { rat(bmul(a.n, b.d), bmul(a.d, b.n)) }
+pub fn rcmp(a: Rat, b: Rat) -> i64 { let c = rsub(a, b); if (bzero(c.n)) { 0i64 } else { if (c.n.is_neg()) { -1i64 } else { 1i64 } }}
+pub fn cross(a: Vec<i64>, b: Vec<i64>) -> Vec<std.bigint.BigInt> {
+  let out = Vec.new<std.bigint.BigInt>(); for i in 0u64..3u64 { out.push(bsub(bmul(big(a[(i + 1) % 3]), big(b[(i + 2) % 3])), bmul(big(a[(i + 2) % 3]), big(b[(i + 1) % 3])))) }; out
+}
+pub fn day24(s: str, part: u64) -> str {
+  let rows = lines(s); let stones = Vec.new<Vec<i64>>()
+  for row in rows { let stone = numbers(row); demand(stone.len() == 6); stones.push(stone) }
+  if (part == 1) {
+    let total = 0i64; let lo = rint(200000000000000); let hi = rint(400000000000000)
+    for i in 0u64..stones.len() { for j in i + 1..stones.len() {
+      let p: view Vec<i64> = stones[i]; let q: view Vec<i64> = stones[j]; let det = bsub(bmul(big(p[3]), big(q[4])), bmul(big(p[4]), big(q[3])))
+      if (!bzero(det)) {
+        let dx = bsub(big(q[0]), big(p[0])); let dy = bsub(big(q[1]), big(p[1]))
+        let t = rat(bsub(bmul(dx, big(q[4])), bmul(dy, big(q[3]))), det); let u = rat(bsub(bmul(dx, big(p[4])), bmul(dy, big(p[3]))), det)
+        if (!t.n.is_neg() && !u.n.is_neg()) {
+          let valid = true
+          for a in 0u64..2u64 { let v = radd(rint(p[a]), rmul(t, rint(p[a + 3]))); valid = valid && rcmp(v, lo) >= 0 && rcmp(v, hi) <= 0 }
+          if (valid) { total = total + 1 }
+        }
+      }
+    } }; return "$total"
+  }
+  demand(stones.len() >= 3); let basis = Vec.new<Vec<Rat>>(); let present = flags(6); for i in 0u64..6u64 { basis.push(Vec.new<Rat>()) }
+  let first = stones[0].clone(); let p = first.slice(0, 3); let v = first.slice(3, 6); let pv = cross(p, v)
+  for j in 1u64..stones.len() {
+    let other = stones[j].clone(); let q = other.slice(0, 3); let w = other.slice(3, 6); let qw = cross(q, w); let dv = Vec.new<i64>(); let dp = Vec.new<i64>()
+    for i in 0u64..3u64 { dv.push(v[i] - w[i]); dp.push(p[i] - q[i]) }
+    let columns = Vec.new<Vec<std.bigint.BigInt>>()
+    for i in 0u64..6u64 { let unit = ints(3, 0); unit[i % 3] = 1; columns.push(if (i < 3) { cross(unit, dv) } else { cross(dp, unit) }) }
+    for component in 0u64..3u64 {
+      let row = Vec.new<Rat>(); for i in 0u64..6u64 { let col = columns[i].clone(); row.push(rat(col[component], big(1))) }; row.push(rat(bsub(pv[component], qw[component]), big(1)))
+      for i in 0u64..6u64 { if (present[i]) { let factor = row[i].clone(); let known = basis[i].clone(); for c in 0u64..7u64 { row[c] = rsub(row[c], rmul(factor, known[c])) } } }
+      let pivot = 6u64; for i in 0u64..6u64 { if (pivot == 6 && !bzero(row[i].n)) { pivot = i } }
+      if (pivot == 6) { demand(bzero(row[6].n)) }
+      else { let factor = row[pivot].clone(); for c in 0u64..7u64 { row[c] = rdiv(row[c], factor) }; present[pivot] = true; basis[pivot] = row }
+    }
+  }
+  let answer = Vec.new<Rat>(); for i in 0u64..6u64 { demand(present[i]); answer.push(rint(0)) }
+  for k in 0u64..6u64 { let i = 5 - k; let row = basis[i].clone(); let value = row[6].clone(); for j in i + 1..6u64 { value = rsub(value, rmul(row[j], answer[j])) }; answer[i] = value }
+  for stone in stones {
+    let t = rint(0); let haveTime = false
+    for i in 0u64..3u64 { let velocity = rsub(rint(stone[i + 3]), answer[i + 3]); if (!bzero(velocity.n)) { let candidate = rdiv(rsub(answer[i], rint(stone[i])), velocity); if (haveTime) { demand(rcmp(candidate, t) == 0) } else { t = candidate; haveTime = true } } }
+    demand(!t.n.is_neg())
+    for i in 0u64..3u64 { demand(rcmp(radd(answer[i], rmul(t, answer[i + 3])), radd(rint(stone[i]), rmul(t, rint(stone[i + 3])))) == 0) }
+  }
+  let sum = radd(radd(answer[0], answer[1]), answer[2]); demand(bcmp(sum.d, big(1)) == 0); bstring(sum.n)
+}

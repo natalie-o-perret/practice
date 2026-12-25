@@ -1,0 +1,31 @@
+namespace aoc2023
+
+pub fn day03(s: str, part: u64) -> i64 {
+  let rows = lines(s); let h = rows.len(); let w = rows[0].len()
+  for row in rows { demand(row.len() == w) }
+  let counts = ints(w * h, 0); let products = ints(w * h, 1); let total = 0i64
+  for y in 0u64..h {
+    let x = 0u64
+    while (x < w) {
+      if (byte(rows[y], x) >= 48u8 && byte(rows[y], x) <= 57u8) {
+        let start = x
+        while (x < w && byte(rows[y], x) >= 48u8 && byte(rows[y], x) <= 57u8) { x = x + 1 }
+        let n = natural(text(rows[y], start, x)); let adjacent = false
+        let y0 = if (y == 0) { 0u64 } else { y - 1 }
+        let x0 = if (start == 0) { 0u64 } else { start - 1 }
+        let y1 = low(h.to_i64(), y.to_i64() + 2).to_u64()
+        let x1 = low(w.to_i64(), x.to_i64() + 1).to_u64()
+        for yy in y0..y1 { for xx in x0..x1 {
+          let c = byte(rows[yy], xx)
+          if (c != 46u8 && !(c >= 48u8 && c <= 57u8)) {
+            adjacent = true
+            if (c == 42u8) { let k = yy * w + xx; counts[k] = counts[k] + 1; products[k] = products[k] * n }
+          }
+        } }
+        if (adjacent) { total = total + n }
+      } else { x = x + 1 }
+    }
+  }
+  if (part == 2) { total = 0; for i in 0u64..w * h { if (counts[i] == 2) { total = total + products[i] } } }
+  total
+}

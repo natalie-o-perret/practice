@@ -1,0 +1,12 @@
+namespace aoc2023
+
+pub fn day11(s: str, part: u64) -> i64 {
+  let rows = grid(s, ".#"); let h = rows.len(); let w = rows[0].len()
+  let xs = ints(w, 0); let ys = ints(h, 0); let extra = if (part == 1) { 1i64 } else { 999999i64 }
+  let expand = 0i64
+  for x in 0u64..w { let empty = true; for y in 0u64..h { if (byte(rows[y], x) == 35u8) { empty = false } }; xs[x] = x.to_i64() + expand; if (empty) { expand = expand + extra } }
+  expand = 0
+  for y in 0u64..h { ys[y] = y.to_i64() + expand; if (!rows[y].contains("#")) { expand = expand + extra } }
+  let gx = Vec.new<i64>(); let gy = Vec.new<i64>(); let total = 0i64
+  for y in 0u64..h { for x in 0u64..w { if (byte(rows[y], x) == 35u8) { for i in 0u64..gx.len() { total = total + absn(xs[x] - gx[i]) + absn(ys[y] - gy[i]) }; gx.push(xs[x]); gy.push(ys[y]) } } }; total
+}

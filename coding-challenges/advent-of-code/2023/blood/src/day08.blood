@@ -1,0 +1,48 @@
+namespace aoc2023
+
+pub struct Orbit { mu: i64, period: i64, hits: Vec<i64> }
+pub fn day08(s: str, part: u64) -> i64 {
+  let blocks = split(s.trim(), "\n\n"); demand(blocks.len() == 2)
+  let steps = blocks[0].clone(); demand(steps.len() > 0)
+  let sb = steps.chars(); for c in sb { demand(c == 76u8 || c == 82u8) }
+  let rows = lines(blocks[1]); let names = Vec.new<str>()
+  for row in rows {
+    let t = words(row.replace("=", " ").replace("(", " ").replace(")", " ").replace(",", " "))
+    demand(t.len() == 3); for name in t { symbol(mut names, name) }
+  }
+  let left = ints(names.len(), -1); let right = ints(names.len(), -1)
+  for row in rows {
+    let t = words(row.replace("=", " ").replace("(", " ").replace(")", " ").replace(",", " "))
+    let a = symbol(mut names, t[0]); demand(left[a] == -1)
+    left[a] = symbol(mut names, t[1]).to_i64(); right[a] = symbol(mut names, t[2]).to_i64()
+  }
+  let cycles = Vec.new<Orbit>(); let threshold = 0i64
+  for start in 0u64..names.len() {
+    if ((part == 1 && names[start] == "AAA") || (part == 2 && names[start].ends_with("A"))) {
+      let seen = ints(names.len() * steps.len(), -1); let hits = Vec.new<i64>(); let node = start; let t = 0i64
+      let k = node * steps.len()
+      while (seen[k] < 0) {
+        seen[k] = t
+        if ((part == 1 && names[node] == "ZZZ") || (part == 2 && names[node].ends_with("Z"))) { hits.push(t) }
+        demand(left[node] >= 0 && right[node] >= 0)
+        node = (if (byte(steps, t.to_u64() % steps.len()) == 76u8) { left[node] } else { right[node] }).to_u64()
+        t = t + 1; k = node * steps.len() + t.to_u64() % steps.len()
+      }
+      threshold = high(threshold, seen[k]); cycles.push(Orbit { mu: seen[k], period: t - seen[k], hits: hits })
+    }
+  }
+  demand(cycles.len() > 0)
+  for t in 0u64..threshold.to_u64() {
+    let all = true
+    for cycle in cycles { let hit = false; let hits = cycle.hits.clone(); for h in hits { if (t.to_i64() == h || (t.to_i64() >= cycle.mu && h >= cycle.mu && modulo(t.to_i64() - h, cycle.period) == 0)) { hit = true } }; all = all && hit }
+    if (all) { return t.to_i64() }
+  }
+  let candidates = Vec.new<Cong>(); candidates.push(Cong { a: 0i64, m: 1i64 })
+  for cycle in cycles {
+    let next = Vec.new<Cong>(); let hits = cycle.hits.clone()
+    for c in candidates { for h in hits { if (h >= cycle.mu) { let v = combine(c.a, c.m, h % cycle.period, cycle.period); if (v.a >= 0 && !next.contains(v)) { next.push(v) } } } }
+    candidates = next
+  }
+  demand(candidates.len() > 0); let answer = 9223372036854775807i64
+  for c in candidates { let t = c.a + high(0, (threshold - c.a + c.m - 1) / c.m) * c.m; answer = low(answer, t) }; answer
+}

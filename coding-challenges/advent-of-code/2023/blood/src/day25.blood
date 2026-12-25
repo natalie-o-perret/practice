@@ -1,0 +1,22 @@
+namespace aoc2023
+
+pub fn day25(s: str) -> i64 {
+  let rows = lines(s); let names = Vec.new<str>()
+  for row in rows { let fields = split(row, ":"); demand(fields.len() == 2 && fields[0].len() > 0); symbol(mut names, fields[0]); let neighbours = words(fields[1]); for v in neighbours { symbol(mut names, v) } }
+  let n = names.len(); demand(n > 1); let graph = ints(n * n, 0)
+  for row in rows { let fields = split(row, ":"); let a = symbol(mut names, fields[0]); let neighbours = words(fields[1]); for v in neighbours { let b = symbol(mut names, v); if (a != b) { graph[a * n + b] = 1; graph[b * n + a] = 1 } } }
+  let active = Vec.new<u64>(); for i in 0u64..n { active.push(i) }; let sizes = ints(n, 1); let best = 9223372036854775807i64; let answer = 0i64
+  for phase in 1u64..n {
+    let weights = ints(n, 0); let used = flags(n); let previous = 0u64
+    for i in 0u64..active.len() {
+      let selected = n
+      for v in active { if (!used[v] && (selected == n || weights[v] > weights[selected])) { selected = v } }; demand(selected < n); used[selected] = true
+      if (i + 1 == active.len()) {
+        if (weights[selected] < best) { best = weights[selected]; answer = sizes[selected] * (n.to_i64() - sizes[selected]) }
+        for v in active { if (v != selected && v != previous) { graph[previous * n + v] = graph[previous * n + v] + graph[selected * n + v]; graph[v * n + previous] = graph[previous * n + v] } }
+        sizes[previous] = sizes[previous] + sizes[selected]; let rest = Vec.new<u64>(); for v in active { if (v != selected) { rest.push(v) } }; active = rest; break
+      }
+      previous = selected; for v in active { if (!used[v]) { weights[v] = weights[v] + graph[selected * n + v] } }
+    }
+  }; answer
+}

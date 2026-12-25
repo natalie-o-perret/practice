@@ -1,0 +1,22 @@
+namespace aoc2023
+
+pub fn day22(s: str, part: u64) -> i64 {
+  let rows = lines(s); let bricks = Vec.new<Vec<i64>>()
+  for row in rows { let b = numbers(row); demand(b.len() == 6 && b[0] <= b[3] && b[1] <= b[4] && b[2] >= 1 && b[2] <= b[5]); bricks.push(b) }
+  let n = bricks.len()
+  for i in 0u64..n { for j in i + 1..n { if (bricks[j][2] < bricks[i][2]) { let temp = bricks[i].clone(); let other = bricks[j].clone(); bricks[i] = other; bricks[j] = temp } } }
+  let children = Vec.new<Vec<u64>>(); for i in 0u64..n { children.push(Vec.new<u64>()) }
+  let supportCount = ints(n, 0); let tops = ints(n, 0)
+  for i in 0u64..n {
+    let b = bricks[i].clone(); let height = 0i64
+    for j in 0u64..i { let c = bricks[j].clone(); if (b[0] <= c[3] && c[0] <= b[3] && b[1] <= c[4] && c[1] <= b[4]) { height = high(height, tops[j]) } }
+    demand(height < b[2]); tops[i] = height + b[5] - b[2] + 1
+    for j in 0u64..i { let c = bricks[j].clone(); if (tops[j] == height && b[0] <= c[3] && c[0] <= b[3] && b[1] <= c[4] && c[1] <= b[4]) { let out = children[j].clone(); out.push(i); children[j] = out; supportCount[i] = supportCount[i] + 1 } }
+  }
+  let total = 0i64
+  for removed in 0u64..n {
+    let remaining = supportCount.clone(); let pending = Vec.new<u64>(); pending.push(removed); let head = 0u64; let count = 0i64
+    while (head < pending.len()) { let node = pending[head]; head = head + 1; let out = children[node].clone(); for child in out { remaining[child] = remaining[child] - 1; if (remaining[child] == 0) { pending.push(child); count = count + 1 } } }
+    total = total + if (part == 1) { (if (count == 0) { 1i64 } else { 0i64 }) } else { count }
+  }; total
+}

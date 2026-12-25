@@ -1,0 +1,100 @@
+namespace aoc2023
+
+pub struct Signal { source: u64, dest: u64, highPulse: bool, path: str }
+pub struct PulseRow { last: bool, events: Vec<Signal> }
+pub struct PulseCycle { mu: i64, period: i64, rows: Vec<PulseRow> }
+pub struct Pressed { low: i64, highPulse: i64, rx: bool, events: Vec<Signal> }
+pub fn padded(n: u64) -> str { let s = "$n"; let result = ""; for i in s.len()..20u64 { result = "${result}0" }; "$result$s" }
+pub fn eventKey(path: str) -> str { "${padded(path.len() / 20)}$path" }
+pub fn press(kinds: Vec<i64>, edges: Vec<Vec<u64>>, mut memory: Vec<i64>, broadcaster: u64, rx: u64, allowed: Vec<bool>, gate: u64) -> Pressed {
+  let n = kinds.len(); let pending = Vec.new<Signal>(); pending.push(Signal { source: n, dest: broadcaster, highPulse: false, path: "" }); let head = 0u64; let lo = 0i64; let hi = 0i64; let lowRx = false; let events = Vec.new<Signal>()
+  while (head < pending.len()) {
+    let p = pending[head].clone(); head = head + 1
+    if (p.highPulse) { hi = hi + 1 } else { lo = lo + 1; if (p.dest == rx) { lowRx = true } }
+    if (p.dest == gate) { events.push(p.clone()) }
+    else if (p.dest < n && (allowed.len() == 0 || allowed[p.dest] || p.dest == broadcaster)) {
+      let kind = kinds[p.dest]; let send = kind != 0; let value = p.highPulse
+      if (kind == 2) { if (p.highPulse) { send = false } else { memory[p.dest] = 1 - memory[p.dest]; value = memory[p.dest] == 1 } }
+      if (kind == 3) {
+        demand(p.source < n); memory[n + p.dest * n + p.source] = if (p.highPulse) { 1i64 } else { 0i64 }
+        let all = true; for j in 0u64..n { if (memory[n + p.dest * n + j] == 0) { all = false } }; value = !all
+      }
+      if (send) { let destinations = edges[p.dest].clone(); for j in 0u64..destinations.len() { let dest = destinations[j]; if (allowed.len() == 0 || allowed[dest] || dest == gate) { pending.push(Signal { source: p.dest, dest: dest, highPulse: value, path: "${p.path}${padded(j)}" }) } } }
+    }
+  }
+  Pressed { low: lo, highPulse: hi, rx: lowRx, events: events }
+}
+pub fn pulseMemory(kinds: Vec<i64>, edges: Vec<Vec<u64>>) -> Vec<i64> {
+  let n = kinds.len(); let memory = ints(n + n * n, -1)
+  for i in 0u64..n { memory[i] = 0; let destinations = edges[i].clone(); for j in destinations { if (kinds[j] == 3) { memory[n + j * n + i] = 0 } } }; memory
+}
+pub fn pulseAnswer(kinds: Vec<i64>, edges: Vec<Vec<u64>>, broadcaster: u64, rx: u64) -> i64 {
+  let n = kinds.len(); let parents = Vec.new<u64>(); for i in 0u64..n { let e = edges[i].clone(); if (e.contains(rx)) { parents.push(i) } }
+  if (parents.len() != 1 || kinds[parents[0]] != 3) { return -1i64 }
+  let gate = parents[0]; let sources = Vec.new<u64>(); for i in 0u64..n { let e = edges[i].clone(); if (e.contains(gate)) { sources.push(i) }; if (e.contains(broadcaster)) { return -1i64 } }
+  if (sources.len() == 0 || sources.contains(broadcaster)) { return -1i64 }
+  let used = flags(n); let branches = Vec.new<Vec<bool>>()
+  for source in sources {
+    let branch = flags(n); let queue = Vec.new<u64>(); queue.push(source); let head = 0u64
+    while (head < queue.len()) {
+      let node = queue[head]; head = head + 1
+      if (node != broadcaster && !branch[node]) {
+        if (node == gate || used[node]) { return -1i64 }; branch[node] = true
+        for i in 0u64..n { let e = edges[i].clone(); if (e.contains(node)) { queue.push(i) } }
+      }
+    }
+    for i in 0u64..n { used[i] = used[i] || branch[i] }; branches.push(branch)
+  }
+  let cycles = Vec.new<PulseCycle>(); let threshold = 1i64
+  for branch in branches {
+    let memory = pulseMemory(kinds, edges); let seen = Map.new<str, i64>(); let rows = Vec.new<PulseRow>(); let last = false
+    while (true) {
+      let key = "${pulseState(memory)}:$last"; let before = seen.lookup(key) ?? -1i64
+      if (before >= 0) { cycles.push(PulseCycle { mu: before, period: rows.len().to_i64() - before, rows: rows }); threshold = high(threshold, before + 1); break }
+      seen.insert(key, rows.len().to_i64()); let result = press(kinds, edges, mut memory, broadcaster, rx, branch, gate)
+      rows.push(PulseRow { last: last, events: result.events.clone() })
+      let events = result.events.clone(); if (events.len() > 0) { last = events[events.len() - 1].highPulse }
+    }
+  }
+  let memory = pulseMemory(kinds, edges); let all = Vec.new<bool>()
+  for t in 1u64..threshold.to_u64() { if (press(kinds, edges, mut memory, broadcaster, rx, all, n).rx) { return t.to_i64() } }
+  let keys = Set.new<str>()
+  for cycle in cycles { let rows = cycle.rows.clone(); for i in cycle.mu.to_u64()..rows.len() { let events = rows[i].events.clone(); for e in events { if (e.highPulse) { keys.insert(eventKey(e.path)) } } } }
+  let answer = 9223372036854775807i64
+  for key in keys.items_view() {
+    for pivot in 0u64..cycles.len() {
+      let candidates = Vec.new<Cong>(); candidates.push(Cong { a: 0i64, m: 1i64 })
+      for c in 0u64..cycles.len() {
+        let cycle = cycles[c].clone(); let rows = cycle.rows.clone(); let residues = Set.new<i64>()
+        for i in cycle.mu.to_u64()..rows.len() {
+          let last = rows[i].last; let trigger = false; let events = rows[i].events.clone()
+          for e in events { let order = eventKey(e.path); if (order <= key) { last = e.highPulse }; if (order == key && e.highPulse) { trigger = true } }
+          if (last && (c != pivot || trigger)) { residues.insert((i.to_i64() + 1) % cycle.period) }
+        }
+        let next = Vec.new<Cong>()
+        for a in candidates { for b in residues.items_view() { let v = combine(a.a, a.m, b, cycle.period); if (v.a >= 0 && !next.contains(v)) { next.push(v) } } }; candidates = next
+      }
+      for c in candidates { let t = c.a + high(0, (threshold - c.a + c.m - 1) / c.m) * c.m; answer = low(answer, t) }
+    }
+  }
+  demand(answer < 9223372036854775807i64); answer
+}
+pub fn day20(s: str, part: u64) -> i64 {
+  let rows = lines(s); let names = Vec.new<str>()
+  for row in rows { let fields = split(row, " -> "); demand(fields.len() == 2); let name = if (fields[0].starts_with("%") || fields[0].starts_with("&")) { text(fields[0], 1, fields[0].len()) } else { fields[0].clone() }; symbol(mut names, name); let dests = split(fields[1], ", "); for dest in dests { symbol(mut names, dest) } }
+  let broadcaster = symbol(mut names, "broadcaster"); let rx = symbol(mut names, "rx"); let n = names.len()
+  let kinds = ints(n, 0); let edges = Vec.new<Vec<u64>>(); for i in 0u64..n { edges.push(Vec.new<u64>()) }
+  for row in rows {
+    let fields = split(row, " -> "); let raw = fields[0].clone(); let kind = if (raw.starts_with("%")) { 2i64 } else { if (raw.starts_with("&")) { 3i64 } else { 1i64 } }
+    let name = if (kind > 1) { text(raw, 1, raw.len()) } else { raw.clone() }; demand(kind > 1 || name == "broadcaster"); let node = symbol(mut names, name); demand(kinds[node] == 0); kinds[node] = kind
+    let out = Vec.new<u64>(); let dests = split(fields[1], ", "); for dest in dests { out.push(symbol(mut names, dest)) }; edges[node] = out
+  }
+  demand(kinds[broadcaster] == 1)
+  if (part == 2) { let fast = pulseAnswer(kinds, edges, broadcaster, rx); if (fast >= 0) { return fast } }
+  let memory = pulseMemory(kinds, edges); let seen = Set.new<str>(); let t = 0i64; let lo = 0i64; let hi = 0i64; let all = Vec.new<bool>()
+  while (part == 2 || t < 1000) {
+    if (part == 2) { let key = pulseState(memory); demand(!seen.contains(key)); seen.insert(key) }
+    t = t + 1; let result = press(kinds, edges, mut memory, broadcaster, rx, all, n)
+    if (part == 2 && result.rx) { return t }; lo = lo + result.low; hi = hi + result.highPulse
+  }; lo * hi
+}

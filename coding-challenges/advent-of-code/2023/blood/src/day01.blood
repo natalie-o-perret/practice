@@ -1,0 +1,18 @@
+namespace aoc2023
+
+pub fn day01(s: str, part: u64) -> i64 {
+  let names = split("zero one two three four five six seven eight nine", " ")
+  let rows = lines(s)
+  let total = 0i64
+  for row in rows {
+    let first = -1i64; let last = 0i64
+    for i in 0u64..row.len() {
+      let c = byte(row, i)
+      let n = if (c >= 48u8 && c <= 57u8) { (c - 48u8).to_i64() } else { -1i64 }
+      if (part == 2) { for j in 1u64..10u64 { if (text(row, i, row.len()).starts_with(names[j])) { n = j.to_i64() } } }
+      if (n >= 0) { if (first < 0) { first = n }; last = n }
+    }
+    demand(first >= 0); total = total + 10 * first + last
+  }
+  total
+}
