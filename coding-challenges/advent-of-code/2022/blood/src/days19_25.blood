@@ -1,0 +1,360 @@
+namespace aoc2022
+
+fn axis(p: Point, i: u64) -> i64 { if i == 0 { p.x } else if i == 1 { p.y } else { p.z } }
+@derive(Copy, Eq, Hash)
+struct RobotKey { time: i64, stock: Point, bots: Point, geobots: i64 }
+fn robotkey(time: i64, stock: Point, bots: Point, geobots: i64) -> RobotKey { RobotKey { time, stock, bots, geobots } }
+fn robotsearch(time: i64, stock: Point, bots: Point, geobots: i64, costs: Vec<Point>, caps: Point, earned: i64, mut best: i64, mut cache: Map<RobotKey, i64>) {
+    best = high(best, earned + geobots * time)
+    if earned + geobots * time + time * (time - 1) / 2 <= best { return }
+    let key = robotkey(time, stock, bots, geobots)
+    if cache.lookup(key) is .Some(value) { if value >= earned { return } }
+    cache.insert(key, earned)
+    for reverse in 0..4u64 {
+        let kind = 3 - reverse
+        if kind == 3 || axis(bots, kind) < axis(caps, kind) {
+            let wait: i64 = 0; let possible = true
+            for i in 0..3u64 {
+                let missing = axis(costs[kind], i) - axis(stock, i)
+                let rate = axis(bots, i)
+                if missing > 0 {
+                    if rate == 0 { possible = false }
+                    else { wait = high(wait, (missing + rate - 1) / rate) }
+                }
+            }
+            let left = time - wait - 1
+            if possible && left > 0 {
+                let nextbots = point(bots.x + if kind == 0 { 1 } else { 0 }, bots.y + if kind == 1 { 1 } else { 0 }, bots.z + if kind == 2 { 1 } else { 0 })
+                let nextgeo = geobots + if kind == 3 { 1 } else { 0 }
+                if earned + geobots * (wait + 1) + nextgeo * left + left * (left - 1) / 2 > best {
+                    let resources = ints(3, 0)
+                    for i in 0..3u64 { resources[i] = low(axis(stock,i) + axis(bots,i) * (wait + 1) - axis(costs[kind],i), high(0, axis(caps,i) * left - axis(nextbots,i) * (left - 1))) }
+                    let nextstock = point(resources[0],resources[1],resources[2])
+                    robotsearch(left, nextstock, nextbots, nextgeo, costs, caps, earned + geobots * (wait + 1), mut best, mut cache)
+                }
+            }
+        }
+    }
+}
+fn geodes(ns: Vec<i64>, minutes: i64) -> i64 {
+    let costs: Vec<Point> = [point(ns[1],0,0),point(ns[2],0,0),point(ns[3],ns[4],0),point(ns[5],0,ns[6])]
+    let cap: i64 = 0
+    for cost in costs { cap = high(cap,cost.x) }
+    let caps = point(cap,ns[4],ns[6])
+    let cache = Map.new<RobotKey,i64>()
+    let best: i64 = 0
+    robotsearch(minutes,point(0,0,0),point(1,0,0),0,costs,caps,0,mut best,mut cache)
+    best
+}
+fn day19(s: str, part: u64) -> str {
+    let total: i64 = if part == 1 { 0 } else { 1 }
+    let lines = rows(s); demand(lines.len() > 0)
+    for i in 0..lines.len() {
+        let ns = numbers(lines[i]); demand(ns.len() == 7 && lines[i].starts_with("Blueprint "))
+        for n in ns { demand(n >= 0) }
+        demand(lines[i] == "Blueprint ${ns[0]}: Each ore robot costs ${ns[1]} ore. Each clay robot costs ${ns[2]} ore. Each obsidian robot costs ${ns[3]} ore and ${ns[4]} clay. Each geode robot costs ${ns[5]} ore and ${ns[6]} obsidian.")
+        if part == 1 { total = total + ns[0] * geodes(ns,24) }
+        else if i < 3 { total = total * geodes(ns,32) }
+    }
+    "$total"
+}
+fn day20(s: str, part: u64) -> str {
+    let values: Vec<i64> = []; let order: Vec<u64> = []
+    let zero: u64 = 0; let zeros: u64 = 0
+    let lines = rows(s)
+    for line in lines {
+        let n = number(line) * if part == 1 { 1 } else { 811589153 }
+        if n == 0 { zero = values.len(); zeros = zeros + 1 }
+        order.push(values.len()); values.push(n)
+    }
+    let n = values.len(); demand(n > 1 && zeros == 1)
+    let rounds: u64 = if part == 1 { 1 } else { 10 }
+    for round in 0..rounds { for id in 0..n {
+        let old: u64 = 0
+        for i in 0..n { if order[i] == id { old = i } }
+        let dest = modulo(old.to_i64() + values[id] % (n - 1).to_i64(), (n - 1).to_i64()).to_u64()
+        if dest > old { for i in old..dest { order[i] = order[i + 1] } }
+        else { let i = old; while i > dest { order[i] = order[i - 1]; i = i - 1 } }
+        order[dest] = id
+    } }
+    let at: u64 = 0
+    for i in 0..n { if order[i] == zero { at = i } }
+    let total: i64 = 0
+    for i in 1..4u64 { total = total + values[order[(at + i * 1000) % n]] }
+    "$total"
+}
+struct Rat { raw: rational.Rational }
+fn rat(n: i64) -> Rat { Rat { raw: rational.Rational.from_i64(n) } }
+fn radd(a: Rat,b: Rat) -> Rat { Rat { raw: a.raw.add(b.raw) } }
+fn rsub(a: Rat,b: Rat) -> Rat { Rat { raw: a.raw.sub(b.raw) } }
+fn rmul(a: Rat,b: Rat) -> Rat { Rat { raw: a.raw.mul(b.raw) } }
+fn rdiv(a: Rat,b: Rat) -> Rat { demand(!b.raw.is_zero()); try { Rat { raw: a.raw.div(b.raw)? } } catch { std.DivByZero { .. } => { demand(false); rat(0) } } }
+fn requal(a: Rat,b: Rat) -> bool { a.raw == b.raw }
+fn ranswer(a: Rat) -> str { demand(a.raw.is_int()); a.raw.num().to_str() }
+fn expression(m: Map<str,Vec<str>>, name: str) -> Vec<str> { let .Some(f) = m.lookup(name) else { demand(false); return [] }; f }
+fn depends(m: Map<str,Vec<str>>, name: str, mut marks: Map<str,i64>) -> bool {
+    let mark = get(marks,name,-2)
+    demand(mark != -1)
+    if mark >= 0 { return mark == 1 }
+    marks.insert(name.clone(),-1)
+    let f = expression(m,name)
+    let left = if f.len() == 3 { depends(m,f[0],mut marks) } else { false }
+    let right = if f.len() == 3 { depends(m,f[2],mut marks) } else { false }
+    let result = name == "humn" || left || right
+    marks.insert(name.clone(),if result { 1 } else { 0 })
+    result
+}
+fn evaluate(m: Map<str,Vec<str>>, name: str, human: Rat, replace: bool, mut cache: Map<str,Rat>) -> Rat {
+    if replace && name == "humn" { return human.clone() }
+    if cache.lookup(name) is .Some(value) { return value }
+    let f = expression(m,name)
+    let answer = rat(0)
+    if f.len() == 1 { answer = rat(number(f[0])) }
+    else {
+        let a = evaluate(m,f[0],human,replace,mut cache); let b = evaluate(m,f[2],human,replace,mut cache)
+        answer = if f[1] == "+" { radd(a,b) } else if f[1] == "-" { rsub(a,b) } else if f[1] == "*" { rmul(a,b) } else { rdiv(a,b) }
+    }
+    cache.insert(name.clone(),answer.clone())
+    answer
+}
+fn day21(s: str, part: u64) -> str {
+    let m = Map.new<str,Vec<str>>()
+    let lines = rows(s)
+    for line in lines {
+        let pair = split(line,": "); demand(pair.len() == 2 && !pair[0].is_empty() && !m.contains(pair[0]))
+        let f = words(pair[1]); demand(f.len() == 1 || (f.len() == 3 && (f[1] == "+" || f[1] == "-" || f[1] == "*" || f[1] == "/")))
+        if f.len() == 1 { let _ = number(f[0]) }
+        m.insert(pair[0].clone(),move f)
+    }
+    let marks = Map.new<str,i64>(); depends(m,"root",mut marks)
+    let cache = Map.new<str,Rat>()
+    if part == 1 { return ranswer(evaluate(m,"root",rat(0),false,mut cache)) }
+    let root = expression(m,"root"); demand(root.len() == 3)
+    let left = depends(m,root[0],mut marks); let right = depends(m,root[2],mut marks)
+    demand(left != right)
+    let node = if left { root[0].clone() } else { root[2].clone() }
+    let target = evaluate(m,if left { root[2] } else { root[0] },rat(0),false,mut cache)
+    while node != "humn" {
+        let f = expression(m,node); demand(f.len() == 3)
+        let dl = depends(m,f[0],mut marks); let dr = depends(m,f[2],mut marks); demand(dl != dr)
+        let known = evaluate(m,if dl { f[2] } else { f[0] },rat(0),false,mut cache)
+        if dl {
+            target = if f[1] == "+" { rsub(target,known) } else if f[1] == "-" { radd(target,known) } else if f[1] == "*" { rdiv(target,known) } else { rmul(target,known) }
+            node = f[0].clone()
+        } else {
+            target = if f[1] == "+" { rsub(target,known) } else if f[1] == "-" { rsub(known,target) } else if f[1] == "*" { rdiv(target,known) } else { rdiv(known,target) }
+            node = f[2].clone()
+        }
+    }
+    cache.clear()
+    let a = evaluate(m,root[0],target,true,mut cache); let b = evaluate(m,root[2],target,true,mut cache)
+    demand(requal(a,b))
+    ranswer(target)
+}
+@derive(Eq)
+struct Orientation { u: Point, v: Point, n: Point }
+fn orientation(u: Point,v: Point,n: Point) -> Orientation { Orientation { u,v,n } }
+fn fold(o: Orientation, d: u64) -> Orientation {
+    if d == 0 { orientation(neg(o.n),o.v,o.u) } else if d == 1 { orientation(o.u,neg(o.n),o.v) }
+    else if d == 2 { orientation(o.n,o.v,neg(o.u)) } else { orientation(o.u,o.n,neg(o.v)) }
+}
+fn tangent(o: Orientation,d: u64) -> Point { if d == 0 { o.u } else if d == 1 { o.v } else if d == 2 { neg(o.u) } else { neg(o.v) } }
+fn tile(board: Map<Point,i64>, p: Point) -> i64 { board.lookup(p) ?? 0 }
+fn day22(s: str, part: u64) -> str {
+    let sections = split(s.replace("\r\n","\n").trim_end(),"\n\n")
+    demand(sections.len() == 2)
+    let drawing = split(sections[0],"\n"); let route = sections[1].trim()
+    let xoff: i64 = 9223372036854775807
+    for row in drawing { for x in 0..row.len() { if byte(row,x) != 32 { xoff = low(xoff,x.to_i64()) } } }
+    demand(xoff != 9223372036854775807)
+    let board = Map.new<Point,i64>(); let positions: Vec<Point> = []
+    let x: i64 = 9223372036854775807; let y: i64 = 0
+    for yy in 0..drawing.len() { for xx in 0..drawing[yy].len() {
+        let c = byte(drawing[yy],xx); demand(c == 32 || c == 46 || c == 35)
+        if c != 32 {
+            let p = point(xx.to_i64()-xoff,yy.to_i64(),0)
+            board.insert(p,c); positions.push(p)
+            if yy == 0 && c == 46 { x = low(x,p.x) }
+        }
+    } }
+    demand(x != 9223372036854775807)
+    let side: i64 = 1; let faces: Vec<Point> = []; let orientations: Vec<Orientation> = []
+    let known: Vec<i64> = []
+    if part == 2 {
+        while (side + 1) * (side + 1) * 6 <= board.len().to_i64() { side = side + 1 }
+        demand(side * side * 6 == board.len().to_i64())
+        for p in positions { let face = point(p.x/side,p.y/side,0); if !faces.contains(face) { faces.push(face); orientations.push(orientation(point(0,0,0),point(0,0,0),point(0,0,0))); known.push(0) } }
+        demand(faces.len() == 6)
+        for face in faces { for yy in 0..side.to_u64() { for xx in 0..side.to_u64() { demand(tile(board,point(face.x*side+xx.to_i64(),face.y*side+yy.to_i64(),0)) != 0) } } }
+        known[0] = 1; orientations[0] = orientation(point(1,0,0),point(0,1,0),point(0,0,1))
+        let queue: Vec<u64> = [0]; let head: u64 = 0
+        while head < queue.len() {
+            let i = queue[head]; head = head + 1
+            for d in 0..4u64 {
+                let other = plus(faces[i],delta(d))
+                for j in 0..6u64 {
+                    if faces[j] == other {
+                        let expected = fold(orientations[i],d)
+                        if known[j] == 0 { known[j] = 1; orientations[j] = expected; queue.push(j) }
+                        else { demand(orientations[j] == expected) }
+                    }
+                }
+            }
+        }
+        for i in 0..6u64 { demand(known[i] == 1); for j in i+1..6u64 { demand(orientations[i].n != orientations[j].n) } }
+    }
+    let facing: u64 = 0; let at: u64 = 0
+    while at < route.len() {
+        let c = byte(route,at)
+        if c == 76 || c == 82 { facing = (facing + if c == 82 { 1 } else { 3 }) % 4; at = at + 1 }
+        else {
+            let start = at
+            while at < route.len() && byte(route,at) >= 48 && byte(route,at) <= 57 { at = at + 1 }
+            let count = natural(text(route,start,at)).to_u64()
+            for step in 0..count {
+                let d = delta(facing); let a = x+d.x; let b = y+d.y; let nextfacing = facing
+                if tile(board,point(a,b,0)) == 0 {
+                    if part == 1 {
+                        a = x; b = y
+                        for p in positions {
+                            if d.x != 0 && p.y == y { a = if d.x > 0 { low(a,p.x) } else { high(a,p.x) } }
+                            if d.y != 0 && p.x == x { b = if d.y > 0 { low(b,p.y) } else { high(b,p.y) } }
+                        }
+                    } else {
+                        let index: u64 = 6
+                        for i in 0..6u64 { if faces[i] == point(x/side,y/side,0) { index = i } }
+                        demand(index < 6)
+                        let o = orientations[index]; let target: u64 = 6
+                        for i in 0..6u64 { if orientations[i].n == tangent(o,facing) { target = i } }
+                        demand(target < 6)
+                        let to = orientations[target]; let direction: u64 = 4
+                        for i in 0..4u64 { if tangent(to,i) == neg(o.n) { direction = i } }
+                        demand(direction < 4); nextfacing = direction
+                        let offset = if facing % 2 == 0 { y % side } else { x % side }
+                        let axis = if facing % 2 == 0 { o.v } else { o.u }
+                        let targetaxis = if direction % 2 == 0 { to.v } else { to.u }
+                        demand(axis == targetaxis || axis == neg(targetaxis))
+                        if axis != targetaxis { offset = side - 1 - offset }
+                        let lx = if direction == 0 { 0 } else if direction == 2 { side-1 } else { offset }
+                        let ly = if direction == 1 { 0 } else if direction == 3 { side-1 } else { offset }
+                        a = faces[target].x*side+lx; b = faces[target].y*side+ly
+                    }
+                }
+                demand(tile(board,point(a,b,0)) != 0)
+                if tile(board,point(a,b,0)) == 35 { break }
+                x = a; y = b; facing = nextfacing
+            }
+        }
+    }
+    "${1000*(y+1)+4*(x+xoff+1)+facing.to_i64()}"
+}
+fn day23(s: str, part: u64) -> str {
+    let elves = Set.new<Point>()
+    let lines = rows(s)
+    for y in 0..lines.len() { for x in 0..lines[y].len() { let c = byte(lines[y],x); demand(c == 35 || c == 46); if c == 35 { elves.insert(point(x.to_i64(),y.to_i64(),0)) } } }
+    demand(elves.len() > 0)
+    let round: i64 = 0
+    while true {
+        let old: Vec<Point> = []; let proposed: Vec<Point> = []; let counts = Map.new<Point,i64>()
+        for p in elves.items_view() {
+            let neighbour = false
+            for dy in 0..3u64 { for dx in 0..3u64 { if (dx != 1 || dy != 1) && elves.contains(point(p.x+dx.to_i64()-1,p.y+dy.to_i64()-1,0)) { neighbour = true } } }
+            let destination = p; let found = false
+            if neighbour {
+                for offset in 0..4u64 {
+                    let choice = (round.to_u64()+offset)%4
+                    let d = delta(if choice == 0 { 3 } else if choice == 1 { 1 } else if choice == 2 { 2 } else { 0 })
+                    let clear = true
+                    for k in 0..3u64 { let q = point(p.x+d.x+if d.x == 0 { k.to_i64()-1 } else { 0 },p.y+d.y+if d.y == 0 { k.to_i64()-1 } else { 0 },0); if elves.contains(q) { clear = false } }
+                    if !found && clear { destination = plus(p,d); found = true }
+                }
+            }
+            old.push(p); proposed.push(destination)
+            let count = counts.lookup(destination) ?? 0
+            counts.insert(destination,count+1)
+        }
+        let next = Set.new<Point>(); let moved = false
+        for i in 0..old.len() {
+            let count = counts.lookup(proposed[i]) ?? 0
+            if count == 1 { next.insert(proposed[i]); if proposed[i] != old[i] { moved = true } } else { next.insert(old[i]) }
+        }
+        elves = move next; round = round + 1
+        if part == 2 && !moved { return "$round" }
+        if part == 1 && round == 10 {
+            let minx: i64 = 9223372036854775807; let miny = minx; let maxx: i64 = -9223372036854775807; let maxy = maxx
+            for p in elves.items_view() { minx=low(minx,p.x); miny=low(miny,p.y); maxx=high(maxx,p.x); maxy=high(maxy,p.y) }
+            return "${(maxx-minx+1)*(maxy-miny+1)-elves.len().to_i64()}"
+        }
+    }
+    ""
+}
+@derive(Copy,Eq,Hash)
+struct Travel { p: Point, phase: i64 }
+fn travelkey(p: Point,phase: i64) -> Travel { Travel { p,phase } }
+fn travel(grid: Vec<str>, start: Point, end: Point, time: i64) -> i64 {
+    let w = grid[0].len().to_i64()-2; let h = grid.len().to_i64()-2
+    let period = w/gcd(w,h)*h
+    let queue: Vec<Travel> = [travelkey(start,time)]
+    let seen = Set.new<Travel>(); seen.insert(travelkey(start,time%period))
+    let head: u64 = 0
+    while head < queue.len() {
+        let state = queue[head]; head = head + 1
+        if state.p == end { return state.phase }
+        let t = state.phase+1
+        for d in 0..5u64 {
+            let p = if d == 4 { state.p } else { plus(state.p,delta(d)) }
+            let inside = p.x >= 0 && p.x < w && p.y >= 0 && p.y < h
+            let blocked = false
+            if inside {
+                blocked = byte(grid[(p.y+1).to_u64()],(modulo(p.x-t,w)+1).to_u64()) == 62 || byte(grid[(p.y+1).to_u64()],(modulo(p.x+t,w)+1).to_u64()) == 60 || byte(grid[(modulo(p.y-t,h)+1).to_u64()],(p.x+1).to_u64()) == 118 || byte(grid[(modulo(p.y+t,h)+1).to_u64()],(p.x+1).to_u64()) == 94
+            }
+            let key = travelkey(p,t%period)
+            if (inside || p == start || p == end) && !blocked && !seen.contains(key) { seen.insert(key); queue.push(travelkey(p,t)) }
+        }
+    }
+    demand(false)
+    0
+}
+fn day24(s: str, part: u64) -> str {
+    let grid = rows(s); demand(grid.len() >= 3 && grid[0].len() >= 3)
+    let w = grid[0].len(); let startx: i64 = -1; let endx: i64 = -1
+    for y in 0..grid.len() {
+        demand(grid[y].len() == w)
+        for x in 0..w {
+            let c = byte(grid[y],x)
+            if y == 0 || y+1 == grid.len() {
+                demand(c == 35 || c == 46)
+                if c == 46 { if y == 0 { demand(startx == -1); startx = x.to_i64()-1 } else { demand(endx == -1); endx=x.to_i64()-1 } }
+            } else if x == 0 || x+1 == w { demand(c == 35) }
+            else { demand(c == 46 || c == 62 || c == 60 || c == 118 || c == 94) }
+        }
+    }
+    demand(startx >= 0 && endx >= 0 && startx < w.to_i64()-2 && endx < w.to_i64()-2)
+    let start = point(startx,-1,0); let end = point(endx,grid.len().to_i64()-2,0)
+    let first = travel(grid,start,end,0)
+    if part == 1 { "$first" } else { "${travel(grid,start,end,travel(grid,end,start,first))}" }
+}
+fn day25(s: str, part: u64) -> str {
+    demand(part == 1)
+    let total: i64 = 0
+    let lines = rows(s)
+    for line in lines {
+        let n: i64 = 0
+        for i in 0..line.len() {
+            let c = byte(line,i); demand(c == 61 || c == 45 || c == 48 || c == 49 || c == 50)
+            n = n*5 + if c == 61 { -2 } else if c == 45 { -1 } else { c-48 }
+        }
+        total=total+n
+    }
+    if total == 0 { return "0" }
+    let digits: Vec<str> = []
+    while total != 0 {
+        let remainder = modulo(total+2,5)
+        digits.push(text("=-012",remainder.to_u64(),remainder.to_u64()+1))
+        total=(total+2-remainder)/5
+    }
+    digits.reverse()
+    let result = ""
+    for digit in digits { result.push(digit) }
+    result
+}

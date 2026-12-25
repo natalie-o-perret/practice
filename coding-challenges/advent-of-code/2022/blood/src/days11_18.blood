@@ -1,0 +1,392 @@
+namespace aoc2022
+
+struct Big { raw: std.bigint.BigInt }
+fn big(n: i64) -> Big { Big { raw: std.bigint.BigInt.from_i64(n) } }
+fn bigadd(a: Big, b: Big) -> Big { Big { raw: a.raw.add(b.raw) } }
+fn bigmul(a: Big, b: Big) -> Big { Big { raw: a.raw.mul(b.raw) } }
+fn bigdiv(a: Big, b: Big) -> Big { try { Big { raw: a.raw.div(b.raw)? } } catch { std.DivByZero { .. } => { demand(false); big(0) } } }
+fn bigrem(a: Big, b: Big) -> Big { try { Big { raw: a.raw.rem(b.raw)? } } catch { std.DivByZero { .. } => { demand(false); big(0) } } }
+fn small(a: Big) -> i64 { try { a.raw.to_i64_checked()? } catch { std.Overflow { .. } => { demand(false); 0 } } }
+
+fn day11(s: str, part: u64) -> str {
+    let blocks = split(s.trim().replace("\r\n", "\n"), "\n\n")
+    let items: Vec<Vec<Big>> = []
+    let ops: Vec<str> = []; let args: Vec<i64> = []; let divisors: Vec<i64> = []
+    let yes: Vec<u64> = []; let no: Vec<u64> = []
+    let modulus = big(1)
+    for block in blocks {
+        let f = rows(block)
+        demand(f.len() == 6 && f[0] == "Monkey ${items.len()}:")
+        demand(f[1].starts_with("Starting items:") && f[2].starts_with("Operation: new = old "))
+        let cargo: Vec<Big> = []
+        let contents = text(f[1], 15, f[1].len()).trim()
+        if !contents.is_empty() {
+            let fields = split(contents, ",")
+            for field in fields { cargo.push(big(natural(field.trim()))) }
+        }
+        let op = words(f[2])
+        demand(op.len() == 6 && (op[4] == "+" || op[4] == "*"))
+        ops.push(op[4].clone()); args.push(if op[5] == "old" { -1 } else { natural(op[5]) })
+        demand(f[3].starts_with("Test: divisible by ") && f[4].starts_with("If true: throw to monkey ") && f[5].starts_with("If false: throw to monkey "))
+        let d = numbers(f[3]); let a = numbers(f[4]); let b = numbers(f[5])
+        demand(d.len() == 1 && a.len() == 1 && b.len() == 1 && d[0] > 0 && a[0] >= 0 && b[0] >= 0)
+        demand(f[3] == "Test: divisible by ${d[0]}" && f[4] == "If true: throw to monkey ${a[0]}" && f[5] == "If false: throw to monkey ${b[0]}")
+        divisors.push(d[0]); yes.push(a[0].to_u64()); no.push(b[0].to_u64())
+        modulus = bigmul(modulus, big(d[0]))
+        items.push(move cargo)
+    }
+    demand(items.len() >= 2)
+    for i in 0..items.len() { demand(yes[i] < items.len() && no[i] < items.len()) }
+    let counts = ints(items.len(), 0)
+    let rounds: u64 = if part == 1 { 20 } else { 10000 }
+    for round in 0..rounds { for i in 0..items.len() {
+        let head: u64 = 0
+        while head < items[i].len() {
+            let old = items[i][head].clone()
+            head = head + 1
+            let arg = if args[i] == -1 { old.clone() } else { big(args[i]) }
+            let value = if ops[i] == "+" { bigadd(old, arg) } else { bigmul(old, arg) }
+            value = if part == 1 { bigdiv(value, big(3)) } else { bigrem(value, modulus) }
+            let target = if small(bigrem(value, big(divisors[i]))) == 0 { yes[i] } else { no[i] }
+            items[target].push(move value)
+            counts[i] = counts[i] + 1
+        }
+        items[i].clear()
+    } }
+    counts.sort()
+    "${counts[counts.len() - 1] * counts[counts.len() - 2]}"
+}
+fn day12(s: str, part: u64) -> str {
+    let grid = rows(s)
+    demand(grid.len() > 0 && grid[0].len() > 0)
+    let w = grid[0].len(); let h = grid.len()
+    let heights = ints(w * h, 0)
+    let start: i64 = -1; let end: i64 = -1
+    for y in 0..h {
+        demand(grid[y].len() == w)
+        for x in 0..w {
+            let c = byte(grid[y], x)
+            if c == 83 { demand(start == -1); start = (y * w + x).to_i64(); c = 97 }
+            if c == 69 { demand(end == -1); end = (y * w + x).to_i64(); c = 122 }
+            demand(c >= 97 && c <= 122)
+            heights[y * w + x] = c - 97
+        }
+    }
+    demand(start >= 0 && end >= 0)
+    let dist = ints(w * h, -1)
+    dist[end.to_u64()] = 0
+    let queue: Vec<u64> = [end.to_u64()]
+    let head: u64 = 0
+    while head < queue.len() {
+        let at = queue[head]; head = head + 1
+        if (part == 1 && at.to_i64() == start) || (part == 2 && heights[at] == 0) { return "${dist[at]}" }
+        for d in 0..4u64 {
+            let step = delta(d)
+            let x = (at % w).to_i64() + step.x; let y = (at / w).to_i64() + step.y
+            if x >= 0 && x < w.to_i64() && y >= 0 && y < h.to_i64() {
+                let next = y.to_u64() * w + x.to_u64()
+                if dist[next] == -1 && heights[next] >= heights[at] - 1 { dist[next] = dist[at] + 1; queue.push(next) }
+            }
+        }
+    }
+    demand(false)
+    ""
+}
+struct Packet { value: i64, listed: bool, children: Vec<u64> }
+fn packet(value: i64, listed: bool, children: Vec<u64>) -> Packet { Packet { value, listed, children: children.clone() } }
+fn packetspace(s: str, mut at: u64) {
+    while at < s.len() && (byte(s, at) == 32 || byte(s, at) == 9 || byte(s, at) == 13 || byte(s, at) == 10) { at = at + 1 }
+}
+fn parsepacket(s: str, mut at: u64, mut arena: Vec<Packet>) -> u64 {
+    packetspace(s, mut at)
+    demand(at < s.len())
+    let value: i64 = 0
+    let listed = byte(s, at) == 91
+    let children: Vec<u64> = []
+    if listed {
+        at = at + 1
+        packetspace(s, mut at)
+        demand(at < s.len())
+        if byte(s, at) != 93 {
+            children.push(parsepacket(s, mut at, mut arena))
+            while at < s.len() && byte(s, at) == 44 { at = at + 1; children.push(parsepacket(s, mut at, mut arena)) }
+        }
+        demand(at < s.len() && byte(s, at) == 93)
+        at = at + 1
+    } else {
+        let start = at
+        if byte(s, at) == 45 { at = at + 1 }
+        while at < s.len() && byte(s, at) >= 48 && byte(s, at) <= 57 { at = at + 1 }
+        value = number(text(s, start, at))
+    }
+    packetspace(s, mut at)
+    let index = arena.len()
+    arena.push(packet(value, listed, children))
+    index
+}
+fn compare(arena: Vec<Packet>, a: u64, b: u64) -> i64 {
+    let av = arena[a].value; let bv = arena[b].value
+    if !arena[a].listed && !arena[b].listed { return if av == bv { 0 } else if av < bv { -1 } else { 1 } }
+    let ac: Vec<u64> = if !arena[a].listed { [a] } else { arena[a].children.clone() }
+    let bc: Vec<u64> = if !arena[b].listed { [b] } else { arena[b].children.clone() }
+    let length = low(ac.len().to_i64(), bc.len().to_i64()).to_u64()
+    for i in 0..length { let c = compare(arena, ac[i], bc[i]); if c != 0 { return c } }
+    sign(ac.len().to_i64() - bc.len().to_i64())
+}
+fn day13(s: str, part: u64) -> str {
+    let arena: Vec<Packet> = []
+    let packets: Vec<u64> = []
+    let lines = rows(s)
+    for line in lines { let at: u64 = 0; packets.push(parsepacket(line, mut at, mut arena)); demand(at == line.len()) }
+    demand(packets.len() % 2 == 0)
+    let total: i64 = 0
+    if part == 1 {
+        for pair in 0..packets.len() / 2 { if compare(arena, packets[pair * 2], packets[pair * 2 + 1]) < 0 { total = total + pair.to_i64() + 1 } }
+        return "$total"
+    }
+    let at: u64 = 0
+    let a = parsepacket("[[2]]", mut at, mut arena)
+    at = 0
+    let b = parsepacket("[[6]]", mut at, mut arena)
+    let x: i64 = 1; let y: i64 = 2
+    for p in packets { if compare(arena, p, a) <= 0 { x = x + 1 }; if compare(arena, p, b) <= 0 { y = y + 1 } }
+    "${x * y}"
+}
+fn day14(s: str, part: u64) -> str {
+    let blocked = Set.new<Point>()
+    let bottom: i64 = 0
+    let lines = rows(s)
+    for line in lines {
+        let fields = split(line, " -> ")
+        demand(fields.len() >= 2)
+        let points: Vec<Point> = []
+        for field in fields {
+            let pair = split(field, ","); demand(pair.len() == 2)
+            let x = number(pair[0]); let y = natural(pair[1])
+            points.push(point(x, y, 0))
+        }
+        for i in 1..points.len() {
+            let p = points[i - 1]; let q = points[i]
+            demand(p.x == q.x || p.y == q.y)
+            let step = point(sign(q.x - p.x), sign(q.y - p.y), 0)
+            blocked.insert(p); bottom = high(bottom, p.y)
+            while p != q { p = plus(p, step); blocked.insert(p); bottom = high(bottom, p.y) }
+        }
+    }
+    demand(blocked.len() > 0)
+    let floor = bottom + 2
+    let count: i64 = 0
+    while !blocked.contains(point(500, 0, 0)) {
+        let p = point(500, 0, 0)
+        while true {
+            if part == 1 && p.y > bottom { return "$count" }
+            let moved = false
+            for d in 0..3u64 {
+                let q = point(p.x + if d == 0 { 0 } else if d == 1 { -1 } else { 1 }, p.y + 1, 0)
+                if !moved && q.y < floor && !blocked.contains(q) { p = q; moved = true }
+            }
+            if !moved { blocked.insert(p); count = count + 1; break }
+        }
+    }
+    "$count"
+}
+@derive(Copy)
+struct Sensor { x: i64, y: i64, r: i64, bx: i64, by: i64 }
+fn sensor(x: i64, y: i64, bx: i64, by: i64) -> Sensor { Sensor { x, y, r: abs(x - bx) + abs(y - by), bx, by } }
+@derive(Copy, Eq, Ord)
+struct Interval { a: i64, b: i64 }
+fn interval(a: i64, b: i64) -> Interval { Interval { a, b } }
+@derive(Copy)
+struct Rect { a: i64, b: i64, c: i64, d: i64 }
+fn rect(a: i64, b: i64, c: i64, d: i64) -> Rect { Rect { a, b, c, d } }
+fn day15(s: str, part: u64) -> str {
+    let sensors: Vec<Sensor> = []
+    let lines = rows(s)
+    for line in lines {
+        let ns = numbers(line); demand(ns.len() == 4)
+        demand(line == "Sensor at x=${ns[0]}, y=${ns[1]}: closest beacon is at x=${ns[2]}, y=${ns[3]}")
+        sensors.push(sensor(ns[0], ns[1], ns[2], ns[3]))
+    }
+    demand(sensors.len() > 0)
+    if part == 1 {
+        let intervals: Vec<Interval> = []
+        let beacons = Set.new<i64>()
+        for p in sensors {
+            let reach = p.r - abs(p.y - 2000000)
+            if reach >= 0 { intervals.push(interval(p.x - reach, p.x + reach)) }
+            if p.by == 2000000 { beacons.insert(p.bx) }
+        }
+        intervals.sort()
+        let merged: Vec<Interval> = []
+        for span in intervals {
+            if merged.len() > 0 && span.a <= merged[merged.len() - 1].b + 1 {
+                let last = merged.len() - 1
+                merged[last] = interval(merged[last].a, high(merged[last].b, span.b))
+            } else { merged.push(span) }
+        }
+        let count: i64 = 0
+        for span in merged { count = count + span.b - span.a + 1 }
+        for x in beacons.items_view() { for span in merged { if x >= span.a && x <= span.b { count = count - 1 } } }
+        return "$count"
+    }
+    let stack: Vec<Rect> = [rect(0, 4000000, 0, 4000000)]
+    let found = false; let answer: i64 = 0
+    while stack.len() > 0 {
+        let box = stack[stack.len() - 1]
+        stack.truncate(stack.len() - 1)
+        let covered = false; let intersects = false
+        for p in sensors {
+            if high(abs(p.x - box.a), abs(p.x - box.b)) + high(abs(p.y - box.c), abs(p.y - box.d)) <= p.r { covered = true }
+            if high(high(box.a - p.x, 0), p.x - box.b) + high(high(box.c - p.y, 0), p.y - box.d) <= p.r { intersects = true }
+        }
+        if !covered {
+            if !intersects || (box.a == box.b && box.c == box.d) {
+                demand(box.a == box.b && box.c == box.d && !found)
+                found = true; answer = box.a * 4000000 + box.c
+            } else if box.b - box.a >= box.d - box.c {
+                let mid = (box.a + box.b) / 2
+                stack.push(rect(box.a, mid, box.c, box.d)); stack.push(rect(mid + 1, box.b, box.c, box.d))
+            } else {
+                let mid = (box.c + box.d) / 2
+                stack.push(rect(box.a, box.b, box.c, mid)); stack.push(rect(box.a, box.b, mid + 1, box.d))
+            }
+        }
+    }
+    demand(found)
+    "$answer"
+}
+fn valvebest(node: u64, time: i64, mask: u64, rates: Vec<i64>, distances: Vec<i64>, mut cache: Map<u64, i64>) -> i64 {
+    let n = rates.len()
+    let key = (mask * (n + 1) + node) * 31 + time.to_u64()
+    if cache.lookup(key) is .Some(value) { return value }
+    let best: i64 = 0
+    for i in 0..n {
+        let bit = 1u64 << i
+        let left = time - distances[node * n + i] - 1
+        if (mask & bit) != 0 && left > 0 { best = high(best, rates[i] * left + valvebest(i, left, mask ^ bit, rates, distances, mut cache)) }
+    }
+    cache.insert(key, best)
+    best
+}
+fn day16(s: str, part: u64) -> str {
+    let names: Vec<str> = []; let rates: Vec<i64> = []; let edges: Vec<Vec<str>> = []
+    let lines = rows(s)
+    for line in lines {
+        let f = words(line.replace(";", "").replace(",", ""))
+        demand(f.len() >= 10 && f[0] == "Valve" && f[2] == "has" && f[3] == "flow" && f[4].starts_with("rate="))
+        demand((f[5] == "tunnels" && f[6] == "lead" && f[8] == "valves") || (f[5] == "tunnel" && f[6] == "leads" && f[8] == "valve"))
+        demand(f[7] == "to" && !f[1].is_empty())
+        for j in 0..f[1].len() { demand(byte(f[1], j) >= 65 && byte(f[1], j) <= 90) }
+        demand(!names.contains(f[1]))
+        names.push(f[1].clone()); rates.push(natural(text(f[4], 5, f[4].len())))
+        edges.push(f.slice(9, f.len()))
+    }
+    let n = names.len(); demand(n > 0)
+    let dist = ints(n * n, 1000000)
+    let start: u64 = n
+    for i in 0..n {
+        dist[i * n + i] = 0
+        if names[i] == "AA" { start = i }
+        let neighbours = edges[i].clone()
+        for name in neighbours {
+            let found = false
+            for j in 0..n { if names[j] == name { dist[i * n + j] = low(dist[i * n + j], 1); found = true } }
+            demand(found)
+        }
+    }
+    demand(start < n)
+    for k in 0..n { for i in 0..n { for j in 0..n { dist[i * n + j] = low(dist[i * n + j], dist[i * n + k] + dist[k * n + j]) } } }
+    let useful: Vec<u64> = []; let flow: Vec<i64> = []
+    for i in 0..n { if rates[i] > 0 { useful.push(i); flow.push(rates[i]) } }
+    let m = useful.len(); demand(m < 63)
+    useful.push(start)
+    let distances: Vec<i64> = []
+    for i in useful { for j in 0..m { distances.push(dist[i * n + useful[j]]) } }
+    let cache = Map.new<u64, i64>()
+    let mask = (1u64 << m) - 1
+    if part == 1 { return "${valvebest(m, 30, mask, flow, distances, mut cache)}" }
+    let best: i64 = 0
+    for subset in 0..mask + 1 { best = high(best, valvebest(m, 26, subset, flow, distances, mut cache) + valvebest(m, 26, mask ^ subset, flow, distances, mut cache)) }
+    "$best"
+}
+fn shape(kind: u64) -> Vec<Point> {
+    if kind == 0 { [point(0,0,0),point(1,0,0),point(2,0,0),point(3,0,0)] }
+    else if kind == 1 { [point(1,0,0),point(0,1,0),point(1,1,0),point(2,1,0),point(1,2,0)] }
+    else if kind == 2 { [point(0,0,0),point(1,0,0),point(2,0,0),point(2,1,0),point(2,2,0)] }
+    else if kind == 3 { [point(0,0,0),point(0,1,0),point(0,2,0),point(0,3,0)] }
+    else { [point(0,0,0),point(1,0,0),point(0,1,0),point(1,1,0)] }
+}
+fn fits(occupied: Set<Point>, cells: Vec<Point>, x: i64, y: i64) -> bool {
+    for cell in cells { let q = point(x + cell.x, y + cell.y, 0); if q.x < 0 || q.x >= 7 || q.y <= 0 || occupied.contains(q) { return false } }
+    true
+}
+fn tower(s: str, count: i64) -> i64 {
+    let jets = s.trim(); demand(jets.len() > 0)
+    for i in 0..jets.len() { demand(byte(jets, i) == 60 || byte(jets, i) == 62) }
+    let occupied = Set.new<Point>()
+    let top: i64 = 0; let jet: u64 = 0; let rock: i64 = 0; let extra: i64 = 0
+    let seen = Map.new<str, Vec<i64>>()
+    let window: i64 = 64; let queries: Vec<i64> = []; let skipped = false
+    while rock < count {
+        let cells = shape((rock % 5).to_u64())
+        let x: i64 = 2; let y = top + 4; let lowest = y
+        while true {
+            lowest = low(lowest, y - 1)
+            let dx: i64 = if byte(jets, jet) == 60 { -1 } else { 1 }
+            jet = (jet + 1) % jets.len()
+            if fits(occupied, cells, x + dx, y) { x = x + dx }
+            if fits(occupied, cells, x, y - 1) { y = y - 1 }
+            else { for cell in cells { let q = point(x + cell.x, y + cell.y, 0); occupied.insert(q); top = high(top, q.y) }; break }
+        }
+        rock = rock + 1
+        if !skipped {
+            queries.push(lowest)
+            if top >= window {
+                let key = "${rock % 5},$jet:"
+                for yy in (top - window + 1).to_u64()..(top + 1).to_u64() {
+                    let bits: i64 = 0
+                    for xx in 0..7u64 { if occupied.contains(point(xx.to_i64(), yy.to_i64(), 0)) { bits = bits | (1i64 << xx.to_i64()) } }
+                    key.push("$bits,")
+                }
+                if seen.lookup(key) is .Some(previous) {
+                    let minquery: i64 = top
+                    for i in previous[2].to_u64()..queries.len() { minquery = low(minquery, queries[i]) }
+                    if minquery > previous[1] - window {
+                        let repeats = (count - rock) / (rock - previous[0])
+                        rock = rock + repeats * (rock - previous[0]); extra = extra + repeats * (top - previous[1]); skipped = true
+                    } else { window = window * 2; seen.clear(); queries.clear() }
+                } else { seen.insert(move key, [rock, top, queries.len().to_i64()]) }
+            }
+        }
+    }
+    top + extra
+}
+fn day17(s: str, part: u64) -> str { "${tower(s, if part == 1 { 2022 } else { 1000000000000 })}" }
+fn day18(s: str, part: u64) -> str {
+    let cubes = Set.new<Point>()
+    let lo = point(9223372036854775807,9223372036854775807,9223372036854775807)
+    let hi = point(-9223372036854775807,-9223372036854775807,-9223372036854775807)
+    let lines = rows(s)
+    for line in lines {
+        let fields = split(line, ","); demand(fields.len() == 3)
+        let p = point(number(fields[0]),number(fields[1]),number(fields[2])); cubes.insert(p)
+        lo = point(low(lo.x,p.x-1),low(lo.y,p.y-1),low(lo.z,p.z-1))
+        hi = point(high(hi.x,p.x+1),high(hi.y,p.y+1),high(hi.z,p.z+1))
+    }
+    demand(cubes.len() > 0)
+    let area: i64 = 0
+    if part == 1 {
+        for p in cubes.items_view() { for d in 0..6u64 { if !cubes.contains(plus(p,delta(d))) { area = area + 1 } } }
+    } else {
+        let queue: Vec<Point> = [lo]; let head: u64 = 0; let seen = Set.new<Point>(); seen.insert(lo)
+        while head < queue.len() {
+            let p = queue[head]; head = head + 1
+            for d in 0..6u64 {
+                let q = plus(p,delta(d))
+                if cubes.contains(q) { area = area + 1 }
+                else if q.x >= lo.x && q.x <= hi.x && q.y >= lo.y && q.y <= hi.y && q.z >= lo.z && q.z <= hi.z && !seen.contains(q) { seen.insert(q); queue.push(q) }
+            }
+        }
+    }
+    "$area"
+}
