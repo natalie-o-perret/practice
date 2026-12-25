@@ -21,6 +21,7 @@ LANGUAGES = {
     "go": "Go",
     "gleam": "Gleam",
     "blood": "Blood",
+    "cleverlang": "CleverLang",
 }
 
 
@@ -120,7 +121,9 @@ def main():
         "--language",
         nargs="+",
         choices=LANGUAGES,
-        default=[language for language in LANGUAGES if language != "blood"],
+        default=[
+            language for language in LANGUAGES if language not in {"blood", "cleverlang"}
+        ],
     )
     parser.add_argument("--year", type=int)
     parser.add_argument("--day", type=int, nargs="+")

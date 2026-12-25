@@ -50,6 +50,39 @@ The CLI also runs directly with `blood run --release -- DAY PART INPUT_PATH`.
 Blood's checked 64-bit arithmetic rejects out-of-range numbers rather than
 silently wrapping. The port does not copy personal inputs or puzzle descriptions.
 
+### CleverLang port
+
+CleverLang 0.4.2 is also opt-in, with native solutions for all 49 computational
+parts of 2015 in `2015/cleverlang/solution.clvr`. The default eight languages
+stay unchanged. The 2016-2025 CleverLang solutions are not implemented yet.
+
+```sh
+bash advent-of-code/2015/01/01/run_all.sh cleverlang
+python3 advent-of-code/test_solutions.py --year 2015 --language cleverlang --slow
+python3 -m unittest discover -s advent-of-code -p test_runner.py
+```
+
+The runner compiles a native executable in a separate temporary directory for
+each invocation, reads the day's input through stdin, and removes the executable
+afterwards. Missing sources, tools, inputs and compiler errors fail the run.
+Personal inputs are never copied into the repository or overwritten by tests.
+
+From `advent-of-code/2015/cleverlang`, check and run the standalone self-tests:
+
+```sh
+clever check solution.clvr
+clever fmt --check solution.clvr
+mkdir -p build
+clever c solution.clvr --exe --release -o build/solution
+./build/solution --self-test
+```
+
+The executable also accepts `DAY PART < input.txt`. Arithmetic is checked,
+with 64-bit puzzle values and 128-bit package products. JSON sums preserve
+integer precision rather than rounding through floating point. Tests cover MD5
+block boundaries, grammar cycles, invalid inputs and the shared examples.
+These are runtime tests, not a claim that the solvers have been formally proved.
+
 Toolchains used here: .NET 10, Python 3, Clojure 1.12, Rust, Zig 0.16, Go 1.27,
 Gleam 1.18 and Erlang/OTP 28. C# uses .NET's file-based apps, not `dotnet-script`.
 Rust's MD5 and JSON solutions use Cargo. JSON dependencies for Clojure and Gleam
