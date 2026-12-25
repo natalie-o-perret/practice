@@ -1,0 +1,60 @@
+namespace aoc2015.d18
+
+fn corners(mut grid: Vec<bool>, width: u64, height: u64) {
+    grid[0] = true
+    grid[width - 1] = true
+    grid[(height - 1) * width] = true
+    grid[height * width - 1] = true
+}
+
+pub fn animate(source: str, steps: u64, stuck: bool) -> u64 fails { std.Malformed } {
+    let rows = source.lines()
+    if rows.is_empty() || rows[0].is_empty() { fail std.Malformed { at: 0 } }
+    let width = rows[0].len()
+    let height = rows.len()
+    let grid: Vec<bool> = []
+    for row in rows {
+        if row.len() != width { fail std.Malformed { at: 0 } }
+        for c in row.chars() {
+            if c != 35 && c != 46 { fail std.Malformed { at: 0 } }
+            grid.push(c == 35)
+        }
+    }
+    if stuck { corners(mut grid, width, height) }
+    for _ in 0..steps {
+        let next = Vec.filled(width * height, false)
+        for y in 0..height {
+            for x in 0..width {
+                let neighbours: u64 = 0
+                for dy in -1i64..=1i64 {
+                    for dx in -1i64..=1i64 {
+                        if dx == 0 && dy == 0 { continue }
+                        let nx = x.to_i64() + dx
+                        let ny = y.to_i64() + dy
+                        if nx >= 0 && ny >= 0 && nx < width.to_i64() && ny < height.to_i64() && grid[ny.to_u64() * width + nx.to_u64()] {
+                            neighbours = neighbours + 1
+                        }
+                    }
+                }
+                next[y * width + x] = neighbours == 3 || (neighbours == 2 && grid[y * width + x])
+            }
+        }
+        if stuck { corners(mut next, width, height) }
+        grid = move next
+    }
+    let count: u64 = 0
+    for on in grid { if on { count = count + 1 } }
+    count
+}
+
+pub fn solve(source: str, part: u64) -> u64 fails { std.Malformed } {
+    animate(source, 100, part == 2)?
+}
+
+test "rectangular grids and coincident corners" {
+    let sample = ".#.#.#\n...##.\n#....#\n..#...\n#.#..#\n####.."
+    assert animate(sample, 4, false)? == 4
+    assert animate(sample, 5, true)? == 17
+    assert animate(".", 100, true)? == 1
+    assert animate("###\n...", 1, false)? == 2
+}

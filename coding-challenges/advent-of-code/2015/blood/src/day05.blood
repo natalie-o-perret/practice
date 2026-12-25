@@ -1,0 +1,42 @@
+namespace aoc2015.d05
+
+pub fn nice(s: str, part: u64) -> bool {
+    let vowels: u64 = 0
+    let double = false
+    let repeat = false
+    let pair = false
+    let first = Map.new<u64, u64>()
+    for i in 0..s.len() {
+        let c = s.byte(i)
+        if c == 97 || c == 101 || c == 105 || c == 111 || c == 117 { vowels = vowels + 1 }
+        if i + 1 < s.len() {
+            if c == s.byte(i + 1) { double = true }
+            let key = c.to_u64() * 256 + s.byte(i + 1).to_u64()
+            if first.lookup(key) is .Some(at) {
+                if i >= at + 2 { pair = true }
+            } else {
+                first.insert(key, i)
+            }
+        }
+        if i + 2 < s.len() && c == s.byte(i + 2) { repeat = true }
+    }
+    if part == 2 { return pair && repeat }
+    vowels >= 3 && double && !s.contains("ab") && !s.contains("cd") && !s.contains("pq") && !s.contains("xy")
+}
+
+pub fn solve(source: str, part: u64) -> u64 {
+    let count: u64 = 0
+    for line in source.lines() {
+        if nice(line, part) { count = count + 1 }
+    }
+    count
+}
+
+test "nice strings and non-overlapping pairs" {
+    assert nice("ugknbfddgicrmopn", 1)
+    assert !nice("haegwjzuvuyypxyu", 1)
+    assert nice("qjhvhtzxzqqjkmpb", 2)
+    assert !nice("aaa", 2)
+    assert nice("aaaa", 2)
+    assert !nice("", 2)
+}

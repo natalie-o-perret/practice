@@ -1,0 +1,40 @@
+namespace aoc2015.d16
+
+pub fn solve(source: str, part: u64) -> i64 fails { std.Malformed, std.Overflow } {
+    let names = ["children", "cats", "samoyeds", "pomeranians", "akitas", "vizslas", "goldfish", "trees", "cars", "perfumes"]
+    let values: Vec<i64> = [3, 7, 2, 3, 0, 0, 5, 3, 2, 1]
+    let matches: Vec<i64> = []
+    for line in aoc2015.lines(source) {
+        let fields = line.split(": ")
+        let head = aoc2015.words(fields[0])
+        if fields.len() < 3 || head.len() != 2 || head[0] != "Sue" { fail std.Malformed { at: 0 } }
+        let id = aoc2015.natural(head[1])?
+        let colon = line.find(": ") ?? 0
+        let tail = line[colon + 2..line.len()].clone()
+        let seen = Set.new<str>()
+        let valid = true
+        for field in tail.split(", ") {
+            let pair = field.split(": ")
+            if pair.len() != 2 || seen.contains(pair[0]) { fail std.Malformed { at: 0 } }
+            seen.insert(pair[0].clone())
+            let target: Option<i64> = .None
+            for i in 0..names.len() { if names[i] == pair[0] { target = .Some(values[i]) } }
+            let .Some(expected) = target else { fail std.Malformed { at: 0 } }
+            let n = aoc2015.natural(pair[1])?
+            let equal = if part == 2 && (pair[0] == "cats" || pair[0] == "trees") { n > expected }
+            else if part == 2 && (pair[0] == "pomeranians" || pair[0] == "goldfish") { n < expected }
+            else { n == expected }
+            valid = valid && equal
+        }
+        if valid { matches.push(id) }
+    }
+    if matches.len() != 1 { fail std.Malformed { at: 0 } }
+    matches[0]
+}
+
+test "exact and ranged Sue properties" {
+    let sample = "Sue 1: cats: 7, trees: 3, pomeranians: 3\nSue 2: cats: 8, trees: 4, pomeranians: 2"
+    assert solve(sample, 1)? == 1
+    assert solve(sample, 2)? == 2
+    assert solve("Sue 9: cars: 2", 1)? == 9
+}

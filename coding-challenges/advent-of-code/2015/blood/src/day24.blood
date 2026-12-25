@@ -1,0 +1,89 @@
+namespace aoc2015.d24
+
+fn fill(weights: Vec<i64>, mut used: Vec<bool>, start: u64, need: i64, left: u64, target: i64) -> bool {
+    if need == 0 { return partition(weights, mut used, left - 1, target) }
+    let available: i64 = 0
+    for i in start..weights.len() { if !used[i] { available = available + weights[i] } }
+    if available < need { return false }
+    let previous: i64 = -1
+    for i in start..weights.len() {
+        if used[i] || weights[i] > need || weights[i] == previous { continue }
+        previous = weights[i]
+        used[i] = true
+        let possible = fill(weights, mut used, i + 1, need - weights[i], left, target)
+        used[i] = false
+        if possible { return true }
+    }
+    false
+}
+
+fn partition(weights: Vec<i64>, mut used: Vec<bool>, left: u64, target: i64) -> bool {
+    if left == 1 { return true }
+    for first in 0..weights.len() {
+        if used[first] { continue }
+        if weights[first] > target { return false }
+        used[first] = true
+        let possible = fill(weights, mut used, first + 1, target - weights[first], left, target)
+        used[first] = false
+        return possible
+    }
+    false
+}
+
+fn choose(weights: Vec<i64>, mut used: Vec<bool>, start: u64, count: u64, need: i64, product: i64, groups: u64, target: i64, mut best: Option<i64>) {
+    if count == 0 {
+        if need == 0 && partition(weights, mut used, groups - 1, target) {
+            best = .Some(if best is .Some(previous) { std.num.min(previous, product) } else { product })
+        }
+        return
+    }
+    if weights.len() - start < count { return }
+    if best is .Some(previous) { if product >= previous { return } }
+    let maximum: i64 = 0
+    let minimum: i64 = 0
+    for i in 0..count {
+        maximum = maximum + weights[start + i]
+        minimum = minimum + weights[weights.len() - 1 - i]
+    }
+    if maximum < need || minimum > need { return }
+    let previous: i64 = -1
+    for i in start..=weights.len() - count {
+        if weights[i] > need || weights[i] == previous { continue }
+        previous = weights[i]
+        used[i] = true
+        // shortcut: products use checked i64, use wide integers for larger-than-puzzle weights.
+        choose(weights, mut used, i + 1, count - 1, need - weights[i], product * weights[i], groups, target, mut best)
+        used[i] = false
+    }
+}
+
+pub fn solve(source: str, part: u64) -> i64 fails { std.Malformed, std.Overflow } {
+    let weights: Vec<i64> = []
+    let total: i64 = 0
+    for line in aoc2015.lines(source) {
+        let weight = aoc2015.natural(line)?
+        if weight == 0 { fail std.Malformed { at: 0 } }
+        weights.push(weight)
+        total = total + weight
+    }
+    let groups: u64 = if part == 1 { 3 } else { 4 }
+    if weights.is_empty() || total % groups.to_i64() != 0 { fail std.Malformed { at: 0 } }
+    weights.sort()
+    weights.reverse()
+    let target = total / groups.to_i64()
+    let used = Vec.filled(weights.len(), false)
+    for size in 1..=weights.len() {
+        let best: Option<i64> = .None
+        choose(weights, mut used, 0, size, target, 1, groups, target, mut best)
+        if best is .Some(value) { return value }
+    }
+    fail std.Malformed { at: 0 }
+}
+
+test "the remaining packages must also partition" {
+    let sample = "1\n2\n3\n4\n5\n7\n8\n9\n10\n11"
+    assert solve(sample, 1)? == 99
+    assert solve(sample, 2)? == 44
+    assert solve("1\n2\n3\n4\n5\n9\n10\n12\n14", 1)? == 90
+    assert solve("1\n1\n1\n1\n2\n2\n2\n2", 1)? == 4
+}

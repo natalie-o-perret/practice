@@ -1,0 +1,44 @@
+namespace aoc2015.d06
+
+fn point(s: str) -> (u64, u64) fails { std.Malformed, std.Overflow } {
+    let pair = s.split(",")
+    if pair.len() != 2 { fail std.Malformed { at: 0 } }
+    (aoc2015.natural(pair[0])?.to_u64(), aoc2015.natural(pair[1])?.to_u64())
+}
+
+pub fn solve(source: str, part: u64) -> i64 fails { std.Malformed, std.Overflow } {
+    let lights = Vec.filled<i64>(1000000, 0)
+    for line in aoc2015.lines(source) {
+        let fields = aoc2015.words(line)
+        let toggle = fields[0] == "toggle"
+        let start: u64 = if toggle { 1 } else { 2 }
+        if fields.len() != start + 3 || fields[start + 1] != "through" {
+            fail std.Malformed { at: 0 }
+        }
+        if !toggle && (fields[0] != "turn" || (fields[1] != "on" && fields[1] != "off")) {
+            fail std.Malformed { at: 0 }
+        }
+        let on = !toggle && fields[1] == "on"
+        let (x1, y1) = point(fields[start])?
+        let (x2, y2) = point(fields[start + 2])?
+        if x1 > x2 || y1 > y2 || x2 >= 1000 || y2 >= 1000 { fail std.Malformed { at: 0 } }
+        for y in y1..=y2 {
+            for x in x1..=x2 {
+                let i = y * 1000 + x
+                lights[i] = if part == 1 {
+                    if toggle { 1 - lights[i] } else { if on { 1 } else { 0 } }
+                } else {
+                    if toggle { lights[i] + 2 } else { if on { lights[i] + 1 } else { std.num.max(0, lights[i] - 1) } }
+                }
+            }
+        }
+    }
+    let total: i64 = 0
+    for light in lights { total = total + light }
+    total
+}
+
+test "light brightness never goes negative" {
+    assert solve("turn off 0,0 through 0,0", 2)? == 0
+    assert solve("turn on 999,999 through 999,999\ntoggle 999,999 through 999,999", 1)? == 0
+}

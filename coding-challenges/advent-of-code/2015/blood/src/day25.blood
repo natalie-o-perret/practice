@@ -1,0 +1,52 @@
+namespace aoc2015.d25
+
+pub fn code(row: u64, column: u64) -> u64 fails { std.Malformed } {
+    if row == 0 || column == 0 { fail std.Malformed { at: 0 } }
+    let diagonal = row + column - 2
+    let exponent = diagonal * (diagonal + 1) / 2 + column - 1
+    let base: u64 = 252533
+    let value: u64 = 20151125
+    while exponent > 0 {
+        if exponent % 2 == 1 { value = value * base % 33554393 }
+        base = base * base % 33554393
+        exponent = exponent / 2
+    }
+    value
+}
+
+pub fn solve(source: str) -> u64 fails { std.Malformed, std.Overflow } {
+    let normalized = std.bytes.Bytes.new()
+    for c in std.bytes.of_str(source) {
+        normalized.push_byte(if c >= 65 && c <= 90 { c + 32 } else { c })
+    }
+    let fields = aoc2015.words(normalized.to_str()?.replace("\n", " ").replace("\r", " ").replace(",", " ").replace(".", " ").replace(":", " "))
+    if fields.len() == 2 {
+        return code(aoc2015.natural(fields[0])?.to_u64(), aoc2015.natural(fields[1])?.to_u64())?
+    }
+    let row: Option<u64> = .None
+    let column: Option<u64> = .None
+    for i in 0..fields.len() {
+        if fields[i] == "row" || fields[i] == "column" {
+            if i + 1 >= fields.len() { fail std.Malformed { at: 0 } }
+            let value = aoc2015.natural(fields[i + 1])?.to_u64()
+            if fields[i] == "row" {
+                if row.is_some() { fail std.Malformed { at: 0 } }
+                row = .Some(value)
+            } else {
+                if column.is_some() { fail std.Malformed { at: 0 } }
+                column = .Some(value)
+            }
+        }
+    }
+    let .Some(r) = row else { fail std.Malformed { at: 0 } }
+    let .Some(c) = column else { fail std.Malformed { at: 0 } }
+    code(r, c)?
+}
+
+test "diagonal code coordinates" {
+    assert code(1, 1)? == 20151125
+    assert code(2, 1)? == 31916031
+    assert code(1, 2)? == 18749137
+    assert solve("row 6, column 6")? == 27995004
+    assert solve("Ignore 17: column 2, row 1.")? == 18749137
+}

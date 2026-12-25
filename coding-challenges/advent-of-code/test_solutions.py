@@ -20,6 +20,7 @@ LANGUAGES = {
     "zig": "Zig",
     "go": "Go",
     "gleam": "Gleam",
+    "blood": "Blood",
 }
 
 
@@ -70,6 +71,7 @@ def copy_solutions(source, sandbox, years):
         "zig-out",
         "__pycache__",
         ".cpcache",
+        ".blood",
     }
 
     def excluded(directory, names):
@@ -115,7 +117,10 @@ def run_command(command, cwd, environment):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "--language", nargs="+", choices=LANGUAGES, default=list(LANGUAGES)
+        "--language",
+        nargs="+",
+        choices=LANGUAGES,
+        default=[language for language in LANGUAGES if language != "blood"],
     )
     parser.add_argument("--year", type=int)
     parser.add_argument("--day", type=int, nargs="+")

@@ -1,0 +1,48 @@
+namespace aoc2015.d09
+
+fn visit(edges: Map<(str, str), i64>, cities: Vec<str>, mut used: Vec<bool>, last: u64, count: u64, total: i64, longest: bool, mut best: Option<i64>) {
+    if count == cities.len() {
+        if best is .Some(value) { best = .Some(if longest { std.num.max(value, total) } else { std.num.min(value, total) }) }
+        else { best = .Some(total) }
+        return
+    }
+    for next in 0..cities.len() {
+        if used[next] { continue }
+        let distance: i64 = 0
+        if count > 0 {
+            let .Some(value) = edges.lookup((cities[last].clone(), cities[next].clone())) else { continue }
+            distance = value
+        }
+        used[next] = true
+        visit(edges, cities, mut used, next, count + 1, total + distance, longest, mut best)
+        used[next] = false
+    }
+}
+
+pub fn solve(source: str, part: u64) -> i64 fails { std.Malformed, std.Overflow } {
+    let edges = Map.new<(str, str), i64>()
+    let cities: Vec<str> = []
+    for line in aoc2015.lines(source) {
+        let fields = aoc2015.words(line)
+        if fields.len() != 5 || fields[1] != "to" || fields[3] != "=" { fail std.Malformed { at: 0 } }
+        let distance = aoc2015.natural(fields[4])?
+        edges.insert((fields[0].clone(), fields[2].clone()), distance)
+        edges.insert((fields[2].clone(), fields[0].clone()), distance)
+        for name in [fields[0].clone(), fields[2].clone()] {
+            if !cities.contains(name) { cities.push(name.clone()) }
+        }
+    }
+    if cities.is_empty() { fail std.Malformed { at: 0 } }
+    let used = Vec.filled(cities.len(), false)
+    let best: Option<i64> = .None
+    visit(edges, cities, mut used, 0, 0, 0, part == 2, mut best)
+    let .Some(value) = best else { fail std.Malformed { at: 0 } }
+    value
+}
+
+test "shortest and longest open routes" {
+    let sample = "London to Dublin = 464\nLondon to Belfast = 518\nDublin to Belfast = 141"
+    assert solve(sample, 1)? == 605
+    assert solve(sample, 2)? == 982
+    assert solve("A to B = 0\nB to C = 5", 1)? == 5
+}

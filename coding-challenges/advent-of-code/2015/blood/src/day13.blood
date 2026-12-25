@@ -1,0 +1,60 @@
+namespace aoc2015.d13
+
+fn visit(weights: Vec<Vec<i64>>, mut order: Vec<u64>, mut used: Vec<bool>, mut best: Option<i64>) {
+    if order.len() == weights.len() {
+        let score: i64 = 0
+        for i in 0..order.len() {
+            let a = order[i]
+            let b = order[(i + 1) % order.len()]
+            score = score + weights[a][b] + weights[b][a]
+        }
+        best = .Some(if best is .Some(previous) { std.num.max(previous, score) } else { score })
+        return
+    }
+    for i in 1..weights.len() {
+        if used[i] { continue }
+        used[i] = true
+        order.push(i)
+        visit(weights, mut order, mut used, mut best)
+        order.pop() ?? 0
+        used[i] = false
+    }
+}
+
+pub fn solve(source: str, part: u64) -> i64 fails { std.Malformed, std.Overflow } {
+    let edges = Map.new<(str, str), i64>()
+    let guests: Vec<str> = []
+    for line in aoc2015.lines(source) {
+        let fields = aoc2015.words(line)
+        if fields.len() != 11 || fields[1] != "would" || (fields[2] != "gain" && fields[2] != "lose") || !line.ends_with(".") || std.text.join(fields.slice(4, 10), " ") != "happiness units by sitting next to" {
+            fail std.Malformed { at: 0 }
+        }
+        let a = fields[0].clone()
+        let b = fields[10].replace(".", "")
+        if a == b || a.is_empty() || b.is_empty() || edges.contains((a.clone(), b.clone())) { fail std.Malformed { at: 0 } }
+        let amount = aoc2015.natural(fields[3])? * if fields[2] == "gain" { 1 } else { -1 }
+        edges.insert((a.clone(), b.clone()), amount)
+        for name in [a, b] { if !guests.contains(name) { guests.push(name.clone()) } }
+    }
+    if guests.len() < 2 { fail std.Malformed { at: 0 } }
+    let n = guests.len() + if part == 2 { 1u64 } else { 0u64 }
+    let weights = Vec.filled(n, Vec.filled<i64>(n, 0))
+    for a in 0..guests.len() {
+        for b in 0..guests.len() {
+            if a == b { continue }
+            let .Some(value) = edges.lookup((guests[a].clone(), guests[b].clone())) else { fail std.Malformed { at: 0 } }
+            weights[a][b] = value
+        }
+    }
+    let order: Vec<u64> = [0]
+    let used = Vec.filled(n, false)
+    let best: Option<i64> = .None
+    visit(weights, mut order, mut used, mut best)
+    let .Some(value) = best else { fail std.Malformed { at: 0 } }
+    value
+}
+
+test "negative happiness is not clamped to zero" {
+    assert solve("A would lose 1 happiness units by sitting next to B.\nB would lose 2 happiness units by sitting next to A.", 1)? == -6
+    assert solve("A would lose 1 happiness units by sitting next to B.\nB would lose 2 happiness units by sitting next to A.", 2)? == -3
+}

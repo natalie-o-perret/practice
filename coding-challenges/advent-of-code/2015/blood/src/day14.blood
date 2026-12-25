@@ -1,0 +1,47 @@
+namespace aoc2015.d14
+
+fn distance(racer: (i64, i64, i64), seconds: i64) -> i64 {
+    let (speed, flying, resting) = racer
+    speed * (seconds / (flying + resting) * flying + std.num.min(seconds % (flying + resting), flying))
+}
+
+pub fn race(source: str, seconds: i64, part: u64) -> i64 fails { std.Malformed, std.Overflow } {
+    let racers: Vec<(i64, i64, i64)> = []
+    for line in aoc2015.lines(source) {
+        let fields = aoc2015.words(line)
+        if fields.len() != 15 || std.text.join(fields.slice(1, 3), " ") != "can fly" || fields[4] != "km/s" || fields[5] != "for" || std.text.join(fields.slice(7, 13), " ") != "seconds, but then must rest for" || fields[14] != "seconds." {
+            fail std.Malformed { at: 0 }
+        }
+        let flying = aoc2015.natural(fields[6])?
+        if flying == 0 { fail std.Malformed { at: 0 } }
+        racers.push((aoc2015.natural(fields[3])?, flying, aoc2015.natural(fields[13])?))
+    }
+    if racers.is_empty() || seconds < 0 { fail std.Malformed { at: 0 } }
+    let best: i64 = 0
+    if part == 1 {
+        for racer in racers { best = std.num.max(best, distance(racer, seconds)) }
+    } else {
+        let points = Vec.filled<i64>(racers.len(), 0)
+        for second in 1..=seconds {
+            let lead: i64 = 0
+            for racer in racers { lead = std.num.max(lead, distance(racer, second)) }
+            for i in 0..racers.len() {
+                if distance(racers[i], second) == lead { points[i] = points[i] + 1 }
+            }
+        }
+        for point in points { best = std.num.max(best, point) }
+    }
+    best
+}
+
+pub fn solve(source: str, part: u64) -> i64 fails { std.Malformed, std.Overflow } {
+    race(source, 2503, part)?
+}
+
+test "race distance and tied points" {
+    let sample = "Comet can fly 14 km/s for 10 seconds, but then must rest for 127 seconds.\nDancer can fly 16 km/s for 11 seconds, but then must rest for 162 seconds."
+    assert race(sample, 1000, 1)? == 1120
+    assert race(sample, 1000, 2)? == 689
+    let tied = "A can fly 2 km/s for 1 seconds, but then must rest for 1 seconds.\nB can fly 2 km/s for 1 seconds, but then must rest for 1 seconds."
+    assert race(tied, 5, 2)? == 5
+}

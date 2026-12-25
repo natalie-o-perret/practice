@@ -1,0 +1,31 @@
+namespace aoc2015.d10
+
+pub fn step(text: str) -> str fails { std.Malformed } {
+    let out = std.bytes.Bytes.new()
+    let start: u64 = 0
+    while start < text.len() {
+        let end = start + 1
+        while end < text.len() && text.byte(end) == text.byte(start) { end = end + 1 }
+        out.push_u64(end - start)
+        out.push_byte(text.byte(start))
+        start = end
+    }
+    out.to_str()?
+}
+
+pub fn solve(source: str, part: u64) -> u64 fails { std.Malformed } {
+    let text = source.trim()
+    if text.is_empty() { fail std.Malformed { at: 0 } }
+    for c in text.chars() {
+        if c < 48 || c > 57 { fail std.Malformed { at: 0 } }
+    }
+    let rounds: u64 = if part == 1 { 40 } else { 50 }
+    for _ in 0..rounds { text = step(text)? }
+    text.len()
+}
+
+test "look and say multi-digit runs" {
+    assert step("111221")? == "312211"
+    assert step("111111111111")? == "121"
+    assert step("")? == ""
+}

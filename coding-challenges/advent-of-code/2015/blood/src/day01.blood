@@ -1,0 +1,20 @@
+namespace aoc2015.d01
+
+pub fn solve(source: str, part: u64) -> i64 {
+    let floor: i64 = 0
+    let position: i64 = 0
+    for c in source.chars() {
+        position = position + 1
+        if c == 40 { floor = floor + 1 }
+        if c == 41 { floor = floor - 1 }
+        if part == 2 && floor == -1 { return position }
+    }
+    if part == 1 { floor } else { 0 }
+}
+
+test "floor and basement positions" {
+    assert solve("(())", 1) == 0
+    assert solve(")))", 1) == -3
+    assert solve("()())", 2) == 5
+    assert solve("(())", 2) == 0
+}

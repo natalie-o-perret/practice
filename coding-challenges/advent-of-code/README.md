@@ -31,6 +31,25 @@ Available names: `fsharp`, `csharp`, `python`, `clojure`, `rust`, `zig`, `go`, `
 Missing tools and failed assertions stop the runner rather than being silently skipped.
 F# scripts run with `DEBUG` defined so their `assert` checks actually execute.
 
+### Blood port
+
+Blood is opt-in while the port is in progress. The default eight languages are
+unchanged. All 49 computational parts of 2015 have native Blood solutions in
+`2015/blood/src/dayNN.blood`, with a shared CLI in `2015/blood/src/app.blood`.
+The 2016-2025 Blood solutions are not implemented yet. Selecting `blood` for an
+unimplemented year fails rather than falling back to another language.
+
+```sh
+bash advent-of-code/2015/01/01/run_all.sh blood
+python3 advent-of-code/test_solutions.py --year 2015 --language blood
+python3 advent-of-code/test_solutions.py --year 2015 --language blood --slow
+```
+
+From `advent-of-code/2015/blood`, run `blood check`, `blood test` and `blood lint`.
+The CLI also runs directly with `blood run --release -- DAY PART INPUT_PATH`.
+Blood's checked 64-bit arithmetic rejects out-of-range numbers rather than
+silently wrapping. The port does not copy personal inputs or puzzle descriptions.
+
 Toolchains used here: .NET 10, Python 3, Clojure 1.12, Rust, Zig 0.16, Go 1.27,
 Gleam 1.18 and Erlang/OTP 28. C# uses .NET's file-based apps, not `dotnet-script`.
 Rust's MD5 and JSON solutions use Cargo. JSON dependencies for Clojure and Gleam

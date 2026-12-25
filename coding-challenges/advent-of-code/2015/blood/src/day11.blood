@@ -1,0 +1,57 @@
+namespace aoc2015.d11
+
+fn valid(letters: Vec<u8>) -> bool {
+    let straight = false
+    let pairs = Set.new<u8>()
+    let i: u64 = 0
+    while i < letters.len() {
+        let c = letters[i]
+        if c == 105 || c == 111 || c == 108 { return false }
+        if i + 2 < letters.len() && c + 1 == letters[i + 1] && c + 2 == letters[i + 2] { straight = true }
+        i = i + 1
+    }
+    i = 0
+    while i + 1 < letters.len() {
+        if letters[i] == letters[i + 1] {
+            pairs.insert(letters[i])
+            i = i + 2
+        } else { i = i + 1 }
+    }
+    straight && pairs.len() >= 2
+}
+
+pub fn next_password(source: str) -> str fails { std.Malformed } {
+    let letters = std.bytes.of_str(source)
+    if letters.len() != 8 { fail std.Malformed { at: 0 } }
+    for c in letters {
+        if c < 97 || c > 122 { fail std.Malformed { at: 0 } }
+    }
+    loop {
+        let i: u64 = letters.len()
+        while i > 0 && letters[i - 1] == 122 {
+            letters[i - 1] = 97
+            i = i - 1
+        }
+        if i == 0 { fail std.Malformed { at: 0 } }
+        letters[i - 1] = letters[i - 1] + 1
+        for j in 0..letters.len() {
+            if letters[j] == 105 || letters[j] == 111 || letters[j] == 108 {
+                letters[j] = letters[j] + 1
+                for k in j + 1..letters.len() { letters[k] = 97 }
+                break
+            }
+        }
+        if valid(letters) { return std.text.from_utf8(letters)? }
+    }
+}
+
+pub fn solve(source: str, part: u64) -> str fails { std.Malformed } {
+    let answer = next_password(source.trim())?
+    if part == 2 { next_password(answer)? } else { answer }
+}
+
+test "password pairs must be distinct" {
+    assert !valid(std.bytes.of_str("abcaaaaa"))
+    assert next_password("abcdefgh")? == "abcdffaa"
+    assert next_password("ghijklmn")? == "ghjaabcc"
+}
