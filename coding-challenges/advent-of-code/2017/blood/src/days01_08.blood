@@ -1,0 +1,223 @@
+namespace aoc2017
+
+fn day01(source: str, part: u64) -> i64 fails { std.Malformed } {
+    let s = source.trim()
+    let n = s.len()
+    require(n > 0 && (part == 1 || n % 2 == 0))?
+    let shift = if part == 1 { 1 } else { n / 2 }
+    let total: i64 = 0
+    for i in 0..n {
+        let c = s.byte(i)
+        require(c >= 48 && c <= 57)?
+        if c == s.byte((i + shift) % n) { total = total + c.to_i64() - 48 }
+    }
+    total
+}
+fn day02(s: str, part: u64) -> i64 fails { std.Malformed, std.Overflow } {
+    let total: i64 = 0
+    let rows = lines(s)
+    require(!rows.is_empty())?
+    for row in rows {
+        let a = nums(row)?
+        require(!a.is_empty())?
+        a.sort()
+        require(a[0] > 0)?
+        if part == 1 { total = total + a[a.len() - 1] - a[0] }
+        else {
+            let found: u64 = 0
+            for i in 0..a.len() {
+                for j in i + 1..a.len() {
+                    if a[j] % a[i] == 0 { found = found + 1; total = total + a[j] / a[i] }
+                }
+            }
+            require(found == 1)?
+        }
+    }
+    total
+}
+fn day03(s: str, part: u64) -> i64 fails { std.Malformed, std.Overflow } {
+    let n = natural(s.trim())?
+    require(n > 0)?
+    if part == 1 {
+        let r = (isqrt(n - 1) + 1) / 2
+        return if r == 0 { 0 } else { r + abs((n - (2 * r - 1) * (2 * r - 1)) % (2 * r) - r) }
+    }
+    let cells = Map.new<Point, i64>()
+    cells.insert(Point { x: 0, y: 0 }, 1)
+    let x: i64 = 0
+    let y: i64 = 0
+    let length: u64 = 1
+    let dx: [i64; 4] = [1, 0, -1, 0]
+    let dy: [i64; 4] = [0, 1, 0, -1]
+    loop {
+        for d in 0..4 {
+            for i in 0..length {
+                x = x + dx[d]; y = y + dy[d]
+                let value: i64 = 0
+                for ox in 0u64..3 {
+                    for oy in 0u64..3 { value = value + (cells.lookup(Point { x: x + ox.to_i64() - 1, y: y + oy.to_i64() - 1 }) ?? 0) }
+                }
+                if value > n { return value }
+                cells.insert(Point { x, y }, value)
+            }
+            if d % 2 == 1 { length = length + 1 }
+        }
+        continue
+    }
+}
+fn day04(s: str, part: u64) -> i64 {
+    let total: i64 = 0
+    for row in s.lines() {
+        let seen = Set.new<Vec<u64>>()
+        let valid = true
+        for v in words(row) {
+            let key: Vec<u64> = []
+            for c in v.chars() { key.push(c.to_u64()) }
+            if part == 2 { key.sort() }
+            if seen.contains(key) { valid = false }
+            seen.insert(move key)
+        }
+        if valid { total = total + 1 }
+    }
+    total
+}
+fn day05(s: str, part: u64) -> i64 fails { std.Malformed, std.Overflow } {
+    let a = nums(s)?
+    require(!a.is_empty())?
+    let ip: i64 = 0
+    let steps: i64 = 0
+    while ip >= 0 && ip < a.len().to_i64() {
+        let i = ip.to_u64()
+        let offset = a[i]
+        a[i] = a[i] + if part == 2 && offset >= 3 { -1 } else { 1 }
+        ip = ip + offset
+        steps = steps + 1
+    }
+    steps
+}
+fn day06(s: str, part: u64) -> i64 fails { std.Malformed, std.Overflow } {
+    let a = nums(s)?
+    require(!a.is_empty())?
+    for v in a { require(v >= 0)? }
+    let seen = Map.new<str, i64>()
+    let steps: i64 = 0
+    loop {
+        let key = ""
+        let index: u64 = 0
+        for i in 0..a.len() {
+            key = "$key,${a[i]}"
+            if a[i] > a[index] { index = i }
+        }
+        if seen.lookup(key) is .Some(old) { return if part == 1 { steps } else { steps - old } }
+        seen.insert(move key, steps)
+        let blocks = a[index].to_u64()
+        a[index] = 0
+        for i in 0..a.len() { a[i] = a[i] + (blocks / a.len()).to_i64() }
+        for i in 1..=blocks % a.len() { let j = (index + i) % a.len(); a[j] = a[j] + 1 }
+        steps = steps + 1
+        continue
+    }
+}
+fn tower_total(i: u64, weights: Vec<i64>, children: Vec<Vec<u64>>, mut active: Vec<i64>, mut totals: Vec<i64>, changed: u64, delta: i64, mut balanced: bool) -> i64 fails { std.Malformed } {
+    require(active[i] == 0)?
+    active[i] = 1
+    let total = weights[i] + if i == changed { delta } else { 0 }
+    let previous: i64 = -1
+    for child in children[i] {
+        let n = tower_total(child, weights, children, mut active, mut totals, changed, delta, mut balanced)?
+        if previous != -1 && n != previous { balanced = false }
+        previous = n; total = total + n
+    }
+    active[i] = 2; totals[i] = total
+    total
+}
+fn day07(s: str, part: u64) -> str fails { std.Malformed, std.Overflow } {
+    let rows = lines(s)
+    let names: Vec<str> = []
+    let weights: Vec<i64> = []
+    for row in rows {
+        let f = words(row)
+        require(f.len() >= 2)?
+        alphabet(f[0])?
+        require(!names.contains(f[0]) && f[1].starts_with("(") && f[1].ends_with(")"))?
+        names.push(f[0].clone())
+        weights.push(natural(text(f[1], 1, f[1].len() - 1))?)
+    }
+    require(!names.is_empty())?
+    let children: Vec<Vec<u64>> = []
+    let parent = Vec.filled(names.len(), -1i64)
+    for i in 0..rows.len() {
+        let sections = rows[i].split(" -> ")
+        require(sections.len() <= 2 && words(sections[0]).len() == 2)?
+        let list: Vec<u64> = []
+        if sections.len() == 2 {
+            for name in sections[1].split(", ") {
+                alphabet(name)?
+                let child = index(names, name)?
+                require(parent[child] == -1)?
+                parent[child] = i.to_i64(); list.push(child)
+            }
+        }
+        children.push(move list)
+    }
+    let roots: u64 = 0
+    let root: u64 = 0
+    for i in 0..names.len() { if parent[i] == -1 { root = i; roots = roots + 1 } }
+    require(roots == 1)?
+    let active = Vec.filled(names.len(), 0i64)
+    let totals = Vec.filled(names.len(), 0i64)
+    let balanced = true
+    tower_total(root, weights, children, mut active, mut totals, names.len(), 0, mut balanced)?
+    for v in active { require(v == 2)? }
+    if part == 1 { return names[root].clone() }
+    let answers: u64 = 0
+    let answer: i64 = 0
+    for i in 0..names.len() {
+        let branch = i
+        let found = false
+        while parent[branch] != -1 && !found {
+            let p = parent[branch].to_u64()
+            for sibling in children[p] {
+                if sibling != branch && !found {
+                    found = true
+                    let delta = totals[sibling] - totals[branch]
+                    if delta != 0 && weights[i] + delta >= 0 {
+                        let visits = Vec.filled(names.len(), 0i64)
+                        let scratch = Vec.filled(names.len(), 0i64)
+                        let ok = true
+                        tower_total(root, weights, children, mut visits, mut scratch, i, delta, mut ok)?
+                        if ok { answers = answers + 1; answer = weights[i] + delta }
+                    }
+                }
+            }
+            branch = p
+        }
+    }
+    require(answers == 1)?
+    "$answer"
+}
+fn day08(s: str, part: u64) -> i64 fails { std.Malformed, std.Overflow } {
+    let regs = Map.new<str, i64>()
+    let names: Vec<str> = []
+    let peak: i64 = 0
+    for row in lines(s) {
+        let f = words(row)
+        require(f.len() == 7 && f[3] == "if" && (f[1] == "inc" || f[1] == "dec"))?
+        alphabet(f[0])?; alphabet(f[4])?
+        symbol(mut names, f[0]); symbol(mut names, f[4])
+        let a = regs.lookup(f[4]) ?? 0
+        let b = number(f[6])?
+        let op = f[5].clone()
+        require(op == ">" || op == "<" || op == ">=" || op == "<=" || op == "==" || op == "!=")?
+        let ok = if op == ">" { a > b } else if op == "<" { a < b } else if op == ">=" { a >= b } else if op == "<=" { a <= b } else if op == "==" { a == b } else { a != b }
+        let amount = number(f[2])?
+        if ok {
+            let n = (regs.lookup(f[0]) ?? 0) + amount * if f[1] == "inc" { 1 } else { -1 }
+            regs.insert(f[0].clone(), n); peak = high(peak, n)
+        }
+    }
+    if part == 2 || names.is_empty() { return peak }
+    let best = regs.lookup(names[0]) ?? 0
+    for name in names { best = high(best, regs.lookup(name) ?? 0) }
+    best
+}

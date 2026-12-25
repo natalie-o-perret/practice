@@ -1,0 +1,277 @@
+namespace aoc2017
+
+fn day09(source: str, part: u64) -> i64 fails { std.Malformed } {
+    let s = source.trim()
+    let depth: i64 = 0
+    let score: i64 = 0
+    let garbage: i64 = 0
+    let inside = false
+    let cancel = false
+    for c in s.chars() {
+        if cancel { cancel = false }
+        else if inside {
+            if c == 33 { cancel = true } else if c == 62 { inside = false } else { garbage = garbage + 1 }
+        } else if c == 60 { inside = true }
+        else if c == 123 { depth = depth + 1; score = score + depth }
+        else if c == 125 { depth = depth - 1; require(depth >= 0)? }
+        else { require(c == 44)? }
+    }
+    require(depth == 0 && !inside && !cancel && !s.is_empty())?
+    if part == 1 { score } else { garbage }
+}
+fn knot(lengths: Vec<i64>, size: u64, rounds: u64) -> Vec<i64> fails { std.Malformed } {
+    require(size > 0)?
+    let a: Vec<i64> = []
+    for i in 0..size { a.push(i.to_i64()) }
+    let position: u64 = 0
+    let skip: u64 = 0
+    for round in 0..rounds {
+        for n in lengths {
+            require(n >= 0 && n <= size.to_i64())?
+            let length = n.to_u64()
+            for i in 0..length / 2 {
+                let x = (position + i) % size
+                let y = (position + length - 1 - i) % size
+                let old = a[x]; a[x] = a[y]; a[y] = old
+            }
+            position = (position + length + skip) % size
+            skip = (skip + 1) % size
+        }
+    }
+    a
+}
+fn digest(s: str) -> Vec<i64> fails { std.Malformed } {
+    let lengths: Vec<i64> = []
+    for i in 0..s.len() { lengths.push(s.byte(i).to_i64()) }
+    lengths.push(17); lengths.push(31); lengths.push(73); lengths.push(47); lengths.push(23)
+    let sparse = knot(lengths, 256, 64)?
+    let out: Vec<i64> = []
+    for i in 0..16 {
+        let n: i64 = 0
+        for j in 0..16 { n = n ^ sparse[i * 16 + j] }
+        out.push(n)
+    }
+    out
+}
+fn trim_endings(source: str) -> str {
+    let n = source.len()
+    while n > 0 && (source.byte(n - 1) == 10 || source.byte(n - 1) == 13) { n = n - 1 }
+    text(source, 0, n)
+}
+fn day10(source: str, part: u64) -> str fails { std.Malformed, std.Overflow } {
+    let s = trim_endings(source)
+    if part == 1 {
+        let lengths: Vec<i64> = []
+        for v in s.split(",") { lengths.push(natural(v)?) }
+        let a = knot(lengths, 256, 1)?
+        return "${a[0] * a[1]}"
+    }
+    let hex = "0123456789abcdef"
+    let out = ""
+    for n in digest(s)? {
+        out.push(text(hex, (n / 16).to_u64(), (n / 16 + 1).to_u64()))
+        out.push(text(hex, (n % 16).to_u64(), (n % 16 + 1).to_u64()))
+    }
+    out
+}
+fn day11(s: str, part: u64) -> i64 fails { std.Malformed } {
+    let x: i64 = 0
+    let y: i64 = 0
+    let peak: i64 = 0
+    for step in s.trim().split(",") {
+        if step == "n" { y = y + 1 } else if step == "ne" { x = x + 1 }
+        else if step == "se" { x = x + 1; y = y - 1 } else if step == "s" { y = y - 1 }
+        else if step == "sw" { x = x - 1 } else { require(step == "nw")?; x = x - 1; y = y + 1 }
+        peak = high(peak, high(abs(x), high(abs(y), abs(x + y))))
+    }
+    if part == 1 { high(abs(x), high(abs(y), abs(x + y))) } else { peak }
+}
+fn root(parent: Vec<i64>, node: u64) -> u64 {
+    let i = node
+    while parent[i] != i.to_i64() { i = parent[i].to_u64() }
+    i
+}
+fn day12(s: str, part: u64) -> i64 fails { std.Malformed, std.Overflow } {
+    let names: Vec<str> = []
+    let edges: Vec<Point> = []
+    for row in lines(s) {
+        let f = row.split(" <-> ")
+        require(f.len() == 2)?
+        let a = natural(f[0])?
+        let left = symbol(mut names, "$a")
+        for v in f[1].split(", ") {
+            let n = natural(v)?
+            edges.push(Point { x: left.to_i64(), y: symbol(mut names, "$n").to_i64() })
+        }
+    }
+    let zero = index(names, "0")?
+    let parent: Vec<i64> = []
+    for i in 0..names.len() { parent.push(i.to_i64()) }
+    for edge in edges { parent[root(parent, edge.x.to_u64())] = root(parent, edge.y.to_u64()).to_i64() }
+    let groups = Set.new<u64>()
+    let count: i64 = 0
+    let target = root(parent, zero)
+    for i in 0..names.len() {
+        let r = root(parent, i)
+        groups.insert(r)
+        if r == target { count = count + 1 }
+    }
+    if part == 1 { count } else { groups.len().to_i64() }
+}
+fn gcd(a: i64, b: i64) -> i64 {
+    let x = a
+    let y = b
+    while y != 0 { let n = x % y; x = y; y = n }
+    x
+}
+fn day13(s: str, part: u64) -> i64 fails { std.Malformed, std.Overflow } {
+    let depths: Vec<i64> = []
+    let sizes: Vec<i64> = []
+    let period: i64 = 1
+    let bounded = true
+    let severity: i64 = 0
+    let impossible = false
+    for row in lines(s) {
+        let f = row.split(": ")
+        require(f.len() == 2)?
+        let d = natural(f[0])?
+        let r = natural(f[1])?
+        require(r > 0 && !depths.contains(d))?
+        let p = 2 * (r - 1)
+        depths.push(d); sizes.push(p)
+        if p == 0 || d % p == 0 { severity = severity + d * r }
+        if p == 0 { impossible = true }
+        else if part == 2 && bounded {
+            let factor = p / gcd(period, p)
+            if period <= 9223372036854775807i64 / factor { period = period * factor }
+            else { bounded = false }
+        }
+    }
+    if part == 1 { return severity }
+    if impossible { return -1 }
+    let delay: i64 = 0
+    while !bounded || delay < period {
+        let ok = true
+        for i in 0..depths.len() { if delay % sizes[i] == (sizes[i] - depths[i] % sizes[i]) % sizes[i] { ok = false } }
+        if ok { return delay }
+        delay = delay + 1
+    }
+    -1
+}
+fn day14(source: str, part: u64) -> i64 fails { std.Malformed } {
+    let s = trim_endings(source)
+    require(!s.is_empty() && !s.contains("\n") && !s.contains("\r"))?
+    let grid = Vec.filled(16384, 0i64)
+    let used: i64 = 0
+    for y in 0u64..128 {
+        let hash = digest("$s-$y")?
+        for i in 0..16 {
+            for bit in 0..8 {
+                if (hash[i] & (128i64 >> bit.to_i64())) != 0 { grid[y * 128 + i * 8 + bit] = 1; used = used + 1 }
+            }
+        }
+    }
+    if part == 1 { return used }
+    let groups: i64 = 0
+    for start in 0..16384 {
+        if grid[start] == 1 {
+            groups = groups + 1
+            grid[start] = 0
+            let queue: Vec<u64> = [start]
+            let head: u64 = 0
+            while head < queue.len() {
+                let p = queue[head]; head = head + 1
+                for d in 0u64..4 {
+                    let next: u64 = 16384
+                    if d == 0 && p >= 128 { next = p - 128 }
+                    if d == 1 && p < 16256 { next = p + 128 }
+                    if d == 2 && p % 128 > 0 { next = p - 1 }
+                    if d == 3 && p % 128 < 127 { next = p + 1 }
+                    if next < 16384 && grid[next] == 1 { grid[next] = 0; queue.push(next) }
+                }
+            }
+        }
+    }
+    groups
+}
+fn judge(seed_a: i64, seed_b: i64, pairs: u64, ma: i64, mb: i64) -> i64 {
+    let a = seed_a
+    let b = seed_b
+    let count: i64 = 0
+    for i in 0..pairs {
+        a = a * 16807 % 2147483647
+        while a % ma != 0 { a = a * 16807 % 2147483647 }
+        b = b * 48271 % 2147483647
+        while b % mb != 0 { b = b * 48271 % 2147483647 }
+        if (a & 65535) == (b & 65535) { count = count + 1 }
+    }
+    count
+}
+fn day15(s: str, part: u64) -> i64 fails { std.Malformed, std.Overflow } {
+    let rows = lines(s)
+    require(rows.len() == 2 && rows[0].starts_with("Generator A starts with ") && rows[1].starts_with("Generator B starts with "))?
+    let a = natural(text(rows[0], 24, rows[0].len()))?
+    let b = natural(text(rows[1], 24, rows[1].len()))?
+    require(a > 0 && b > 0 && a < 2147483647 && b < 2147483647)?
+    if part == 1 { judge(a, b, 40000000, 1, 1) } else { judge(a, b, 5000000, 4, 8) }
+}
+fn permute(p: Vec<i64>, index: u64, rounds: u64) -> u64 fails { std.Malformed } {
+    let cycle: Vec<u64> = [index]
+    let at = p[index].to_u64()
+    while at != index { require(cycle.len() < p.len())?; cycle.push(at); at = p[at].to_u64() }
+    cycle[rounds % cycle.len()]
+}
+fn dance(s: str, size: u64, rounds: u64) -> str fails { std.Malformed, std.Overflow } {
+    require(size > 0 && size <= 26)?
+    let positions: Vec<i64> = []
+    let labels: Vec<i64> = []
+    for i in 0..size { positions.push(i.to_i64()); labels.push(i.to_i64()) }
+    for m in s.trim().split(",") {
+        require(m.len() >= 2)?
+        let op = m.byte(0)
+        let rest = text(m, 1, m.len())
+        if op == 115 {
+            let shift = natural(rest)?.to_u64() % size
+            let old = positions.clone()
+            for i in 0..size { positions[i] = old[(i + size - shift) % size] }
+        } else {
+            let f = rest.split("/")
+            require(f.len() == 2)?
+            if op == 120 {
+                let a = natural(f[0])?.to_u64()
+                let b = natural(f[1])?.to_u64()
+                require(a < size && b < size)?
+                let old = positions[a]; positions[a] = positions[b]; positions[b] = old
+            } else {
+                require(op == 112 && f[0].len() == 1 && f[1].len() == 1)?
+                let a = f[0].byte(0).to_i64() - 97
+                let b = f[1].byte(0).to_i64() - 97
+                require(a >= 0 && b >= 0 && a < size.to_i64() && b < size.to_i64())?
+                for i in 0..size { if labels[i] == a { labels[i] = b } else if labels[i] == b { labels[i] = a } }
+            }
+        }
+    }
+    let letters = "abcdefghijklmnopqrstuvwxyz"
+    let answer = ""
+    for i in 0..size {
+        let n = permute(labels, permute(positions, i, rounds)?, rounds)?
+        answer.push(text(letters, n, n + 1))
+    }
+    answer
+}
+fn spinlock(step: u64, count: u64, after_zero: bool) -> i64 {
+    let position: u64 = 0
+    let answer: i64 = 0
+    let a: Vec<i64> = [0]
+    for v in 1..=count {
+        position = (position + step) % v + 1
+        if after_zero { if position == 1 { answer = v.to_i64() } }
+        else {
+            a.push(0)
+            let i = v
+            while i > position { a[i] = a[i - 1]; i = i - 1 }
+            a[position] = v.to_i64()
+        }
+    }
+    if after_zero { answer } else { a[(position + 1) % a.len()] }
+}

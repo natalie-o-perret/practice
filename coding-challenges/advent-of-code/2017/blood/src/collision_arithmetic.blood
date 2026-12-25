@@ -1,0 +1,34 @@
+namespace aoc2017
+
+// Signed magnitudes keep quadratic discriminants exact without floating point.
+@derive(Copy)
+struct Wide { negative: bool, magnitude: uint.U256 }
+
+fn wide(n: i64) -> Wide {
+    Wide {
+        negative: n < 0,
+        magnitude: uint.U256.from_u64(if n < 0 { (-(n + 1)).to_u64() + 1 } else { n.to_u64() }),
+    }
+}
+fn wide_neg(n: Wide) -> Wide { Wide { negative: !n.negative && !n.magnitude.is_zero(), magnitude: n.magnitude } }
+fn wide_add(a: Wide, b: Wide) -> Wide fails { std.Overflow } {
+    if a.negative == b.negative {
+        return Wide { negative: a.negative, magnitude: a.magnitude.checked_add(b.magnitude)? }
+    }
+    if a.magnitude >= b.magnitude {
+        Wide { negative: a.negative && a.magnitude != b.magnitude, magnitude: a.magnitude.checked_sub(b.magnitude)? }
+    } else {
+        Wide { negative: b.negative, magnitude: b.magnitude.checked_sub(a.magnitude)? }
+    }
+}
+fn wide_mul(a: Wide, b: Wide) -> Wide fails { std.Overflow } {
+    Wide { negative: a.negative != b.negative && !a.magnitude.is_zero() && !b.magnitude.is_zero(), magnitude: a.magnitude.checked_mul(b.magnitude)? }
+}
+fn add_root(mut out: Vec<i64>, numerator: Wide, denominator: Wide) fails { std.Overflow } {
+    if numerator.negative != denominator.negative && !numerator.magnitude.is_zero() { return }
+    let (q, r) = numerator.magnitude.div_rem(denominator.magnitude) ?? fail std.Overflow {}
+    if !r.is_zero() { return }
+    let n = q.to_u64_checked()?
+    if n > 9223372036854775807u64 { fail std.Overflow {} }
+    if !out.contains(n.to_i64()) { out.push(n.to_i64()) }
+}

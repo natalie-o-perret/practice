@@ -1,0 +1,1208 @@
+import std.strings.*
+import std.collections.*
+import std.hash.*
+
+fun demand(ok: Bool) requires ok {}
+fun low(a: I64, b: I64): I64 = if (a < b) a else b
+fun high(a: I64, b: I64): I64 = if (a > b) a else b
+fun abs(a: I64): I64 = if (a < 0) -a else a
+fun text(s: &String, a: U64, b: U64): String = s.slice(a, b)!!
+fun byte(s: &String, i: U64): U8 { val b = s.utf8; b[i] }
+fun number(s: &String): I64 = parseI64(s, 10u32)!!
+fun natural(s: &String): I64 {
+  demand(s.utf8.len > 0)
+  val b = s.utf8
+  for (c in b) { demand(c >= 48u8 && c <= 57u8) }
+  number(s)
+}
+fun split(s: &String, sep: &String): Buf<String> {
+  val f = s.split(sep)
+  var out = Buf<String>()
+  for (i in 0u64 until f.size()) { out.push(f.at(i)) }
+  out
+}
+fun lines(s: &String): Buf<String> {
+  var out = Buf<String>()
+  val f = s.lines()
+  for (i in 0u64 until f.size()) {
+    val row = f.at(i).trim()
+    if (row.utf8.len > 0) { out.push(row) }
+  }
+  out
+}
+fun words(s: &String): Buf<String> {
+  var out = split(s.replace("\t", " ").replace("\n", " ").replace("\r", " "), " ")
+  out.retain { v -> v.utf8.len > 0 }
+  out
+}
+fun ints(n: U64, value: I64): Buf<I64> {
+  var out = Buf<I64>()
+  out.resize(n, value)
+  out
+}
+fun nums(s: &String): Buf<I64> {
+  var out = Buf<I64>()
+  val f = words(s)
+  for (v in f) { out.push(number(v)) }
+  out
+}
+fun symbol(names: &mut Buf<String>, s: &String): U64 {
+  val old = names.indexOf(s)
+  if (old != null) { return old }
+  val id = names.len
+  names.push(s.share())
+  id
+}
+fun alphabet(s: &String) {
+  demand(s.utf8.len > 0)
+  val b = s.utf8
+  for (c in b) { demand(c >= 97u8 && c <= 122u8) }
+}
+fun stateName(s: &String) {
+  demand(s.utf8.len > 0)
+  val b = s.utf8
+  for (c in b) { demand(c >= 65u8 && c <= 90u8) }
+}
+@derive(Eq, Ord, Hash)
+data Point(val x: I64, val y: I64)
+
+fun day01(source: &String, part: U64): I64 {
+  val s = source.trim()
+  val n = s.utf8.len
+  demand(n > 0 && (part == 1 || n % 2 == 0))
+  val shift = if (part == 1) { 1u64 } else { n / 2 }
+  var total = 0i64
+  for (i in 0u64 until n) {
+    val c = byte(s, i)
+    demand(c >= 48u8 && c <= 57u8)
+    if (c == byte(s, (i + shift) % n)) { total = total + c.toI64() - 48 }
+  }
+  total
+}
+fun day02(s: &String, part: U64): I64 {
+  var total = 0i64
+  val rows = lines(s)
+  demand(rows.len > 0)
+  for (row in rows) {
+    var a = nums(row)
+    demand(a.len > 0)
+    a.sort()
+    demand(a[0] > 0)
+    if (part == 1) { total = total + a[a.len - 1] - a[0] }
+    else {
+      var found = 0u64
+      for (i in 0u64 until a.len) {
+        for (j in i + 1 until a.len) {
+          if (a[j] % a[i] == 0) { found = found + 1; total = total + a[j] / a[i] }
+        }
+      }
+      demand(found == 1)
+    }
+  }
+  total
+}
+partial fun day03(s: &String, part: U64): I64 {
+  val n = natural(s.trim())
+  demand(n > 0)
+  if (part == 1) {
+    val r = (isqrt(n - 1) + 1) / 2
+    return if (r == 0) { 0i64 } else { r + abs((n - (2 * r - 1) * (2 * r - 1)) % (2 * r) - r) }
+  }
+  var cells = Map<Point, I64>()
+  cells.set(Point(0, 0), 1)
+  var x = 0i64
+  var y = 0i64
+  var length = 1u64
+  val dx: Array<I64, 4> = [1, 0, -1, 0]
+  val dy: Array<I64, 4> = [0, 1, 0, -1]
+  while (true) {
+    for (d in 0u64 until 4u64) {
+      for (i in 0u64 until length) {
+        x = x + dx[d]; y = y + dy[d]
+        var value = 0i64
+        for (ox in 0u64 until 3u64) {
+          for (oy in 0u64 until 3u64) { value = value + (cells.get(Point(
+            x + ox.checkedI64() - 1,
+            y + oy.checkedI64() - 1
+          )) ?: 0i64) }
+        }
+        if (value > n) { return value }
+        cells.set(Point(x, y), value)
+      }
+      if (d % 2 == 1) { length = length + 1 }
+    }
+  }
+  0i64
+}
+fun day04(s: &String, part: U64): I64 {
+  var total = 0i64
+  val rows = s.lines()
+  for (i in 0u64 until rows.size()) {
+    val f = words(rows.at(i))
+    var seen = Set<String>()
+    var valid = true
+    for (v in f) {
+      var key = v.share()
+      if (part == 2) {
+        val raw = v.utf8
+        var chars = Buf<U32>()
+        var at = 0u64
+        while (at < raw.len) decreases (raw.len - at) {
+          val decoded = utf8DecodeAt(raw, at)!!
+          chars.push(decoded.c)
+          at = at + decoded.len
+        }
+        chars.sort()
+        var encoded = Bytes()
+        for (c in chars) { demand(utf8Encode(encoded, c)) }
+        key = String(encoded)
+      }
+      if (seen.contains(key)) { valid = false }
+      seen.add(key)
+    }
+    if (valid) { total = total + 1 }
+  }
+  total
+}
+partial fun day05(s: &String, part: U64): I64 {
+  var a = nums(s)
+  demand(a.len > 0)
+  var ip = 0i64
+  var steps = 0i64
+  while (ip >= 0 && ip < a.len.checkedI64()) {
+    val i = ip.checkedU64()
+    val offset = a[i]
+    a[i] = a[i] + if (part == 2 && offset >= 3) { -1i64 } else { 1i64 }
+    ip = ip + offset
+    steps = steps + 1
+  }
+  steps
+}
+partial fun day06(s: &String, part: U64): I64 {
+  var a = nums(s)
+  demand(a.len > 0)
+  for (v in a) { demand(v >= 0) }
+  var seen = Map<String, I64>()
+  var steps = 0i64
+  while (true) {
+    var key = ""
+    var index = 0u64
+    for (i in 0u64 until a.len) {
+      key = "$key,${a[i]}"
+      if (a[i] > a[index]) { index = i }
+    }
+    val old = seen.get(key)
+    if (old != null) { return if (part == 1) { steps } else { steps - old } }
+    seen.set(key, steps)
+    val blocks = a[index].checkedU64()
+    a[index] = 0
+    for (i in 0u64 until a.len) { a[i] = a[i] + (blocks / a.len).checkedI64() }
+    for (i in 1u64 until blocks % a.len + 1) { val j = (index + i) % a.len; a[j] = a[j] + 1 }
+    steps = steps + 1
+  }
+  0i64
+}
+partial fun towerTotal(
+  i: U64,
+  weights: &Buf<I64>,
+  children: &Buf<Buf<U64>>,
+  active: &mut Buf<I64>,
+  totals: &mut Buf<I64>,
+  changed: U64,
+  delta: I64,
+  balanced: &mut Bool
+): I64 {
+  demand(active[i] == 0)
+  active[i] = 1
+  var total = weights[i] + if (i == changed) { delta } else { 0i64 }
+  var previous = -1i64
+  val list = children[i].share()
+  for (child in list) {
+    val n = towerTotal(child, weights, children, active, totals, changed, delta, balanced)
+    if (previous != -1 && n != previous) { balanced = false }
+    previous = n
+    total = total + n
+  }
+  active[i] = 2
+  totals[i] = total
+  total
+}
+partial fun day07(s: &String, part: U64): String {
+  val rows = lines(s)
+  var names = Buf<String>()
+  var weights = Buf<I64>()
+  for (row in rows) {
+    val f = words(row)
+    demand(f.len >= 2)
+    alphabet(f[0])
+    demand(names.indexOf(f[0]) == null && f[1].startsWith("(") && f[1].endsWith(")"))
+    names.push(f[0].share())
+    weights.push(natural(text(f[1], 1, f[1].utf8.len - 1)))
+  }
+  demand(names.len > 0)
+  var children = Buf<Buf<U64>>()
+  var parent = ints(names.len, -1)
+  for (i in 0u64 until rows.len) {
+    val sections = split(rows[i], " -> ")
+    demand(sections.len <= 2 && words(sections[0]).len == 2)
+    var list = Buf<U64>()
+    if (sections.len == 2) {
+      val childrenNames = split(sections[1], ", ")
+      for (name in childrenNames) {
+        alphabet(name)
+        val child = names.indexOf(name)!!
+        demand(parent[child] == -1)
+        parent[child] = i.checkedI64()
+        list.push(child)
+      }
+    }
+    children.push(list)
+  }
+  var roots = 0u64
+  var root = 0u64
+  for (i in 0u64 until names.len) { if (parent[i] == -1) { root = i; roots = roots + 1 } }
+  demand(roots == 1)
+  var active = ints(names.len, 0)
+  var totals = ints(names.len, 0)
+  var balanced = true
+  towerTotal(root, weights, children, active, totals, names.len, 0, balanced)
+  for (v in active) { demand(v == 2) }
+  if (part == 1) { return names[root].share() }
+  var answers = 0u64
+  var answer = 0i64
+  for (i in 0u64 until names.len) {
+    var branch = i
+    var found = false
+    while (parent[branch] != -1 && !found) {
+      val p = parent[branch].checkedU64()
+      val list = children[p].share()
+      for (sibling in list) {
+        if (sibling != branch && !found) {
+          found = true
+          val delta = totals[sibling] - totals[branch]
+          if (delta != 0 && weights[i] + delta >= 0) {
+            var visits = ints(names.len, 0)
+            var scratch = ints(names.len, 0)
+            var ok = true
+            towerTotal(root, weights, children, visits, scratch, i, delta, ok)
+            if (ok) { answers = answers + 1; answer = weights[i] + delta }
+          }
+        }
+      }
+      branch = p
+    }
+  }
+  demand(answers == 1)
+  "$answer"
+}
+fun day08(s: &String, part: U64): I64 {
+  var regs = Map<String, I64>()
+  var names = Buf<String>()
+  var peak = 0i64
+  val rows = lines(s)
+  for (row in rows) {
+    val f = words(row)
+    demand(f.len == 7 && f[3] == "if" && (f[1] == "inc" || f[1] == "dec"))
+    alphabet(f[0]); alphabet(f[4])
+    symbol(names, f[0]); symbol(names, f[4])
+    val a = regs.get(f[4]) ?: 0i64
+    val b = number(f[6])
+    val op = f[5].share()
+    demand(op == ">" || op == "<" || op == ">=" || op == "<=" || op == "==" || op == "!=")
+    val ok =
+      if (op == ">") { a > b } else if (op == "<") { a < b } else if (op == ">=") { a >= b } else if (op == "<=") { a <= b } else if (op == "==") { a == b } else { a != b }
+    val amount = number(f[2])
+    if (ok) {
+      val n = (regs.get(f[0]) ?: 0i64) + amount * if (f[1] == "inc") { 1i64 } else { -1i64 }
+      regs.set(f[0].share(), n)
+      peak = high(peak, n)
+    }
+  }
+  if (part == 2 || names.len == 0) { return peak }
+  var best = regs.get(names[0]) ?: 0i64
+  for (name in names) { best = high(best, regs.get(name) ?: 0i64) }
+  best
+}
+fun day09(source: &String, part: U64): I64 {
+  val s = source.trim()
+  var depth = 0i64
+  var score = 0i64
+  var garbage = 0i64
+  var inside = false
+  var cancel = false
+  val b = s.utf8
+  for (c in b) {
+    if (cancel) { cancel = false }
+    else if (inside) {
+      if (c == 33u8) { cancel = true } else if (c == 62u8) { inside = false } else if ((c & 0xc0u8) != 0x80u8) { garbage = garbage + 1 }
+    } else if (c == 60u8) { inside = true }
+    else if (c == 123u8) { depth = depth + 1; score = score + depth }
+    else if (c == 125u8) { depth = depth - 1; demand(depth >= 0) }
+    else { demand(c == 44u8) }
+  }
+  demand(depth == 0 && !inside && !cancel && b.len > 0)
+  if (part == 1) { score } else { garbage }
+}
+fun knot(lengths: &Buf<I64>, size: U64, rounds: U64): Buf<I64> {
+  demand(size > 0)
+  var a = Buf<I64>()
+  for (i in 0u64 until size) { a.push(i.checkedI64()) }
+  var position = 0u64
+  var skip = 0u64
+  for (round in 0u64 until rounds) {
+    for (n in lengths) {
+      demand(n >= 0 && n <= size.checkedI64())
+      val length = n.checkedU64()
+      for (i in 0u64 until length / 2) {
+        val x = (position + i) % size
+        val y = (position + length - 1 - i) % size
+        val old = a[x]; a[x] = a[y]; a[y] = old
+      }
+      position = (position + length + skip) % size
+      skip = (skip + 1) % size
+    }
+  }
+  a
+}
+fun digest(s: &String): Buf<I64> {
+  var lengths = Buf<I64>()
+  val b = s.utf8
+  for (c in b) { lengths.push(c.toI64()) }
+  lengths.push(17); lengths.push(31); lengths.push(73); lengths.push(47); lengths.push(23)
+  val sparse = knot(lengths, 256, 64)
+  var out = Buf<I64>()
+  for (i in 0u64 until 16u64) {
+    var n = 0i64
+    for (j in 0u64 until 16u64) { n = n ^ sparse[i * 16 + j] }
+    out.push(n)
+  }
+  out
+}
+fun trimEndings(source: &String): String {
+  var n = source.utf8.len
+  while (n > 0 && (byte(
+    source,
+    n - 1
+  ) == 10u8 || byte(source, n - 1) == 13u8)) decreases (n) { n = n - 1 }
+  text(source, 0, n)
+}
+fun day10(source: &String, part: U64): String {
+  val s = trimEndings(source)
+  if (part == 1) {
+    var lengths = Buf<I64>()
+    val f = split(s, ",")
+    for (v in f) { lengths.push(natural(v)) }
+    val a = knot(lengths, 256, 1)
+    return "${a[0] * a[1]}"
+  }
+  val hex = "0123456789abcdef"
+  var out = ""
+  val hash = digest(s)
+  for (n in hash) { out = "$out${text(hex, (n / 16).checkedU64(), (n / 16 + 1).checkedU64())}${text(hex, (n % 16).checkedU64(), (n % 16 + 1).checkedU64())}" }
+  out
+}
+fun day11(s: &String, part: U64): I64 {
+  var x = 0i64
+  var y = 0i64
+  var peak = 0i64
+  val steps = split(s.trim(), ",")
+  for (step in steps) {
+    if (step == "n") { y = y + 1 } else if (step == "ne") { x = x + 1 }
+    else if (step == "se") { x = x + 1; y = y - 1 } else if (step == "s") { y = y - 1 }
+    else if (step == "sw") { x = x - 1 } else { demand(step == "nw"); x = x - 1; y = y + 1 }
+    peak = high(peak, high(abs(x), high(abs(y), abs(x + y))))
+  }
+  if (part == 1) { high(abs(x), high(abs(y), abs(x + y))) } else { peak }
+}
+partial fun root(parent: &Buf<I64>, node: U64): U64 {
+  var i = node
+  while (parent[i] != i.checkedI64()) { i = parent[i].checkedU64() }
+  i
+}
+partial fun day12(s: &String, part: U64): I64 {
+  var names = Buf<String>()
+  var edges = Buf<Point>()
+  val rows = lines(s)
+  for (row in rows) {
+    val f = split(row, " <-> ")
+    demand(f.len == 2)
+    val a = natural(f[0])
+    val left = symbol(names, "$a")
+    val others = split(f[1], ", ")
+    for (v in others) { val n = natural(v); edges.push(Point(
+      left.checkedI64(),
+      symbol(names, "$n").checkedI64()
+    )) }
+  }
+  val zero = names.indexOf("0")!!
+  var parent = Buf<I64>()
+  for (i in 0u64 until names.len) { parent.push(i.checkedI64()) }
+  for (edge in edges) { parent[root(
+    parent,
+    edge.x.checkedU64()
+  )] = root(parent, edge.y.checkedU64()).checkedI64() }
+  var groups = Set<U64>()
+  var count = 0i64
+  val target = root(parent, zero)
+  for (i in 0u64 until names.len) { val r = root(
+    parent,
+    i
+  ); groups.add(r); if (r == target) { count = count + 1 } }
+  if (part == 1) { count } else { groups.len.checkedI64() }
+}
+partial fun gcd(a: I64, b: I64): I64 {
+  var x = a
+  var y = b
+  while (y != 0) { val n = x % y; x = y; y = n }
+  x
+}
+partial fun day13(s: &String, part: U64): I64 {
+  var depths = Buf<I64>()
+  var sizes = Buf<I64>()
+  var period = 1i64
+  var bounded = true
+  var severity = 0i64
+  var impossible = false
+  val rows = lines(s)
+  for (row in rows) {
+    val f = split(row, ": ")
+    demand(f.len == 2)
+    val d = natural(f[0]); val r = natural(f[1])
+    demand(r > 0 && !depths.contains(d))
+    val p = 2 * (r - 1)
+    depths.push(d); sizes.push(p)
+    if (p == 0 || d % p == 0) { severity = severity + d * r }
+    if (p == 0) { impossible = true }
+    else if (part == 2 && bounded) {
+      val factor = p / gcd(period, p)
+      if (period <= 9223372036854775807i64 / factor) { period = period * factor }
+      else { bounded = false }
+    }
+  }
+  if (part == 1) { return severity }
+  if (impossible) { return -1i64 }
+  var delay = 0i64
+  while (!bounded || delay < period) {
+    var ok = true
+    for (i in 0u64 until depths.len) { if (delay % sizes[i] == (sizes[i] - depths[i] % sizes[i]) % sizes[i]) { ok = false } }
+    if (ok) { return delay }
+    delay = delay + 1
+  }
+  -1i64
+}
+
+fun day14(source: &String, part: U64): I64 {
+  val s = trimEndings(source)
+  demand(s.utf8.len > 0 && !s.contains("\n") && !s.contains("\r"))
+  var grid = ints(16384, 0)
+  var used = 0i64
+  for (y in 0u64 until 128u64) {
+    val hash = digest("$s-$y")
+    for (i in 0u64 until 16u64) {
+      for (bit in 0u64 until 8u64) {
+        if ((hash[i] & (128i64 >> bit)) != 0) { grid[y * 128 + i * 8 + bit] = 1; used = used + 1 }
+      }
+    }
+  }
+  if (part == 1) { return used }
+  var groups = 0i64
+  for (start in 0u64 until 16384u64) {
+    if (grid[start] == 1) {
+      groups = groups + 1
+      grid[start] = 0
+      var queue = Buf<U64>()
+      queue.push(start)
+      var head = 0u64
+      while (head < queue.len) decreases (16385u64 - head) {
+        val p = queue[head]; head = head + 1
+        for (d in 0u64 until 4u64) {
+          var next = 16384u64
+          if (d == 0 && p >= 128) { next = p - 128 }
+          if (d == 1 && p < 16256) { next = p + 128 }
+          if (d == 2 && p % 128 > 0) { next = p - 1 }
+          if (d == 3 && p % 128 < 127) { next = p + 1 }
+          if (next < 16384 && grid[next] == 1) { grid[next] = 0; queue.push(next) }
+        }
+      }
+    }
+  }
+  groups
+}
+partial fun judge(seedA: I64, seedB: I64, pairs: U64, ma: I64, mb: I64): I64 {
+  var a = seedA
+  var b = seedB
+  var count = 0i64
+  for (i in 0u64 until pairs) {
+    a = a * 16807 % 2147483647
+    while (a % ma != 0) { a = a * 16807 % 2147483647 }
+    b = b * 48271 % 2147483647
+    while (b % mb != 0) { b = b * 48271 % 2147483647 }
+    if ((a & 65535) == (b & 65535)) { count = count + 1 }
+  }
+  count
+}
+partial fun day15(s: &String, part: U64): I64 {
+  val rows = lines(s)
+  demand(rows.len == 2 && rows[0].startsWith("Generator A starts with ") && rows[1].startsWith("Generator B starts with "))
+  val a = natural(text(rows[0], 24, rows[0].utf8.len))
+  val b = natural(text(rows[1], 24, rows[1].utf8.len))
+  demand(a > 0 && b > 0 && a < 2147483647 && b < 2147483647)
+  if (part == 1) { judge(a, b, 40000000, 1, 1) } else { judge(a, b, 5000000, 4, 8) }
+}
+partial fun permute(p: &Buf<I64>, index: U64, rounds: U64): U64 {
+  var cycle = Buf<U64>()
+  cycle.push(index)
+  var at = p[index].checkedU64()
+  while (at != index) { demand(cycle.len < p.len); cycle.push(at); at = p[at].checkedU64() }
+  cycle[rounds % cycle.len]
+}
+partial fun dance(s: &String, size: U64, rounds: U64): String {
+  demand(size > 0 && size <= 26)
+  var positions = Buf<I64>()
+  var labels = Buf<I64>()
+  for (i in 0u64 until size) { positions.push(i.checkedI64()); labels.push(i.checkedI64()) }
+  val moves = split(s.trim(), ",")
+  for (m in moves) {
+    demand(m.utf8.len >= 2)
+    val op = byte(m, 0)
+    val rest = text(m, 1, m.utf8.len)
+    if (op == 115u8) {
+      val shift = natural(rest).checkedU64() % size
+      val old = positions.sub(0, size).toBuf()
+      for (i in 0u64 until size) { positions[i] = old[(i + size - shift) % size] }
+    } else {
+      val f = split(rest, "/")
+      demand(f.len == 2)
+      if (op == 120u8) {
+        val a = natural(f[0]).checkedU64(); val b = natural(f[1]).checkedU64()
+        demand(a < size && b < size)
+        val old = positions[a]; positions[a] = positions[b]; positions[b] = old
+      } else {
+        demand(op == 112u8 && f[0].utf8.len == 1 && f[1].utf8.len == 1)
+        val a = byte(f[0], 0).toI64() - 97; val b = byte(f[1], 0).toI64() - 97
+        demand(a >= 0 && b >= 0 && a < size.checkedI64() && b < size.checkedI64())
+        for (i in 0u64 until size) { if (labels[i] == a) { labels[i] = b } else if (labels[i] == b) { labels[i] = a } }
+      }
+    }
+  }
+  val alphabet = "abcdefghijklmnopqrstuvwxyz"
+  var answer = ""
+  for (i in 0u64 until size) {
+    val n = permute(labels, permute(positions, i, rounds), rounds)
+    answer = "$answer${text(alphabet, n, n + 1)}"
+  }
+  answer
+}
+fun spinlock(step: U64, count: U64, afterZero: Bool): I64 {
+  var position = 0u64
+  var answer = 0i64
+  var a = Buf<I64>()
+  a.push(0)
+  for (v in 1u64 until count + 1) {
+    position = (position + step) % v + 1
+    if (afterZero) { if (position == 1) { answer = v.checkedI64() } }
+    else {
+      a.push(0)
+      var i = v
+      while (i > position) decreases (i) { a[i] = a[i - 1]; i = i - 1 }
+      a[position] = v.checkedI64()
+    }
+  }
+  if (afterZero) { answer } else { a[(position + 1) % a.len] }
+}
+@derive(Eq, Ord)
+data Operand(val reg: I64, val n: I64)
+@derive(Eq, Ord)
+data Instruction(val op: String, val x: Operand, val y: Operand)
+fun operand(s: &String): Operand {
+  if (s.utf8.len == 1 && byte(s, 0) >= 97u8 && byte(s, 0) <= 122u8) { return Operand(
+    byte(s, 0).toI64() - 97,
+    0
+  ) }
+  Operand(-1, number(s))
+}
+fun program(s: &String): Buf<Instruction> {
+  var out = Buf<Instruction>()
+  val rows = lines(s)
+  for (row in rows) {
+    val f = words(row)
+    demand(f.len >= 2)
+    val op = f[0].share()
+    val message = op == "snd" || op == "rcv"
+    demand(f.len == if (message) { 2u64 } else { 3u64 })
+    demand(message || op == "set" || op == "add" || op == "sub" || op == "mul" || op == "mod" || op == "jgz" || op == "jnz")
+    val x = operand(f[1])
+    val y = if (message) { Operand(-1, 0) } else { operand(f[2]) }
+    demand(message || op == "jgz" || op == "jnz" || x.reg >= 0)
+    out.push(Instruction(op, x, y))
+  }
+  demand(out.len > 0)
+  out
+}
+fun value(a: &Operand, regs: &Buf<I64>, base: U64): I64 {
+  if (a.reg == -1) { a.n } else { regs[base + a.reg.checkedU64()] }
+}
+fun advance(ins: &Instruction, regs: &mut Buf<I64>, base: U64, ip: I64): I64 {
+  val a = value(ins.x, regs, base)
+  val b = value(ins.y, regs, base)
+  val op = ins.op.share()
+  if (op == "jgz" || op == "jnz") {
+    if ((op == "jgz" && a > 0) || (op == "jnz" && a != 0)) { return ip + b }
+  } else {
+    val i = base + ins.x.reg.checkedU64()
+    if (op == "set") { regs[i] = b } else if (op == "add") { regs[i] = a + b }
+    else if (op == "sub") { regs[i] = a - b } else if (op == "mul") { regs[i] = a * b }
+    else { demand(op == "mod" && b != 0); regs[i] = a % b }
+  }
+  ip + 1
+}
+partial fun day18(s: &String, part: U64): I64 {
+  val code = program(s)
+  var regs = ints(52, 0)
+  if (part == 1) {
+    var ip = 0i64
+    var sound = 0i64
+    var sounded = false
+    while (ip >= 0 && ip < code.len.checkedI64()) {
+      val ins = code[ip.checkedU64()].share()
+      if (ins.op == "snd") { sound = value(ins.x, regs, 0); sounded = true; ip = ip + 1 }
+      else if (ins.op == "rcv") {
+        if (value(ins.x, regs, 0) != 0) { demand(sounded); return sound }
+        ip = ip + 1
+      } else { ip = advance(ins, regs, 0, ip) }
+    }
+    demand(false)
+    return 0i64
+  }
+  for (ins in code) { demand(ins.op != "rcv" || ins.x.reg >= 0) }
+  regs[41] = 1
+  var ips = ints(2, 0)
+  var heads = ints(2, 0)
+  var queues = Buf<Buf<I64>>()
+  queues.push(Buf<I64>()); queues.push(Buf<I64>())
+  var sent = 0i64
+  while (true) {
+    var progress = false
+    for (p in 0u64 until 2u64) {
+      val ip = ips[p]
+      if (ip >= 0 && ip < code.len.checkedI64()) {
+        val ins = code[ip.checkedU64()].share()
+        val base = p * 26
+        if (ins.op == "snd") {
+          queues[1 - p].push(value(ins.x, regs, base))
+          if (p == 1) { sent = sent + 1 }
+          ips[p] = ip + 1; progress = true
+        } else if (ins.op == "rcv") {
+          if (heads[p].checkedU64() < queues[p].len) {
+            regs[base + ins.x.reg.checkedU64()] = queues[p][heads[p].checkedU64()]
+            heads[p] = heads[p] + 1; ips[p] = ip + 1; progress = true
+          }
+        } else { ips[p] = advance(ins, regs, base, ip); progress = true }
+      }
+    }
+    if (!progress) { return sent }
+  }
+  0i64
+}
+fun cell(rows: &Buf<String>, x: I64, y: I64): U8 {
+  if (y < 0 || y >= rows.len.checkedI64() || x < 0) { return 32u8 }
+  val row = rows[y.checkedU64()].share()
+  if (x >= row.utf8.len.checkedI64()) { 32u8 } else { byte(row, x.checkedU64()) }
+}
+partial fun day19(s: &String, part: U64): String {
+  val rows = split(trimEndings(s.replace("\r\n", "\n")), "\n")
+  demand(rows.len > 0)
+  var x = 0i64
+  var entrances = 0u64
+  for (i in 0u64 until rows[0].utf8.len) { if (byte(
+    rows[0],
+    i
+  ) == 124u8) { entrances = entrances + 1; x = i.checkedI64() } }
+  demand(entrances == 1)
+  var y = 0i64
+  var dx = 0i64
+  var dy = 1i64
+  var steps = 0i64
+  var letters = ""
+  var visited = Set<String>()
+  while (cell(rows, x, y) != 32u8) {
+    val key = "$x,$y,$dx,$dy"
+    demand(!visited.contains(key)); visited.add(key)
+    val c = cell(rows, x, y)
+    if ((c >= 65u8 && c <= 90u8) || (c >= 97u8 && c <= 122u8)) { letters = "$letters${text(rows[y.checkedU64()], x.checkedU64(), x.checkedU64() + 1)}" }
+    else if (c == 43u8) {
+      val a = cell(rows, x + dy, y + dx) != 32u8
+      val b = cell(rows, x - dy, y - dx) != 32u8
+      demand(a != b)
+      val old = dx
+      dx = if (a) { dy } else { -dy }; dy = if (a) { old } else { -old }
+    } else { demand(c == 124u8 || c == 45u8) }
+    x = x + dx; y = y + dy; steps = steps + 1
+  }
+  if (part == 1) { letters } else { "$steps" }
+}
+
+fun particles(s: &String): Buf<Buf<I64>> {
+  var out = Buf<Buf<I64>>()
+  val rows = lines(s)
+  val prefixes = split("p=< v=< a=<", " ")
+  for (row in rows) {
+    val f = split(row.replace(" ", "").replace("\t", ""), ">,")
+    demand(f.len == 3 && f[2].endsWith(">"))
+    var p = Buf<I64>()
+    for (i in 0u64 until 3u64) {
+      demand(f[i].startsWith(prefixes[i]))
+      val end = f[i].utf8.len - if (i == 2) { 1u64 } else { 0u64 }
+      val values = split(text(f[i], 3, end), ",")
+      demand(values.len == 3)
+      for (v in values) { p.push(number(v)) }
+    }
+    out.push(p)
+  }
+  demand(out.len > 0)
+  out
+}
+partial fun isqrt(n: I64): I64 {
+  demand(n >= 0)
+  var lo = 0i64
+  var hi = low(n, 3037000499) + 1
+  while (hi - lo > 1) {
+    val mid = lo + (hi - lo) / 2
+    if (mid <= n / mid) { lo = mid } else { hi = mid }
+  }
+  lo
+}
+partial fun isqrt128(n: I128): I128 {
+  demand(n >= 0)
+  var lo = 0i128
+  var hi = if (n < 18446744073709551616i128) { n + 1 } else { 18446744073709551616i128 }
+  while (hi - lo > 1) {
+    val mid = lo + (hi - lo) / 2
+    if (mid <= n / mid) { lo = mid } else { hi = mid }
+  }
+  lo
+}
+partial fun roots(a64: I64, b64: I64, c64: I64): Buf<I64> {
+  val a = a64.toI128()
+  val b = b64.toI128()
+  val c = c64.toI128()
+  var out = Buf<I64>()
+  if (a == 0) {
+    if (b == 0) { if (c == 0) { out.push(-1) } }
+    else if (c % b == 0 && -c / b >= 0) { out.push((-c / b).checkedI64()) }
+    return out
+  }
+  val d = b * b - 4 * a * c
+  if (d < 0) { return out }
+  val root = isqrt128(d)
+  if (root * root != d) { return out }
+  val den = 2 * a
+  val x = -b - root
+  val y = -b + root
+  if (x % den == 0 && x / den >= 0) { out.push((x / den).checkedI64()) }
+  if (y % den == 0 && y / den >= 0 && !out.contains((y / den).checkedI64())) { out.push((y / den).checkedI64()) }
+  out
+}
+@derive(Eq, Ord)
+data Event(val time: I64, val left: U64, val right: U64)
+partial fun day20(s: &String, part: U64): I64 {
+  val ps = particles(s)
+  if (part == 1) {
+    var best = 0u64
+    var bestKey = ints(3, 9223372036854775807i64)
+    for (i in 0u64 until ps.len) {
+      val p = ps[i].share()
+      var key = ints(3, 0)
+      for (axis in 0u64 until 3u64) {
+        val first =
+          if (p[axis + 6] != 0) { p[axis + 6] } else if (p[axis + 3] != 0) { p[axis + 3] } else { p[axis] }
+        val sign = if (first < 0) { -1i64 } else { 1i64 }
+        key[0] = key[0] + sign * p[axis + 6]
+        key[1] = key[1] + sign * (p[axis + 6] + 2 * p[axis + 3])
+        key[2] = key[2] + sign * 2 * p[axis]
+      }
+      if (key[0] < bestKey[0] || (key[0] == bestKey[0] && (key[1] < bestKey[1] || (key[1] == bestKey[1] && key[2] < bestKey[2])))) { bestKey = key; best = i }
+    }
+    return best.checkedI64()
+  }
+  var events = Buf<Event>()
+  for (i in 0u64 until ps.len) {
+    val left = ps[i].share()
+    for (j in 0u64 until i) {
+      val right = ps[j].share()
+      var times = Buf<I64>()
+      times.push(-1)
+      for (axis in 0u64 until 3u64) {
+        val p = left[axis] - right[axis]
+        val v = left[axis + 3] - right[axis + 3]
+        val a = left[axis + 6] - right[axis + 6]
+        val candidates = roots(a, a + 2 * v, 2 * p)
+        if (times.contains(-1)) { times = candidates.sub(0, candidates.len).toBuf() }
+        else if (!candidates.contains(-1)) {
+          var common = Buf<I64>()
+          for (t in times) { if (candidates.contains(t)) { common.push(t) } }
+          times = common
+        }
+      }
+      for (t in times) { events.push(Event(high(0, t), i, j)) }
+    }
+  }
+  events.sort()
+  var alive = ints(ps.len, 1)
+  var head = 0u64
+  while (head < events.len) {
+    val t = events[head].time
+    var remove = Set<U64>()
+    while (head < events.len && events[head].time == t) {
+      val event = events[head].share()
+      if (alive[event.left] == 1 && alive[event.right] == 1) { remove.add(event.left); remove.add(event.right) }
+      head = head + 1
+    }
+    for (i in remove) { alive[i] = 0 }
+  }
+  var count = 0i64
+  for (v in alive) { count = count + v }
+  count
+}
+fun pattern(s: &String): (U64, I64) {
+  val rows = split(s, "/")
+  val n = rows.len
+  demand(n >= 2 && n <= 4)
+  var bits = 0i64
+  for (y in 0u64 until n) {
+    demand(rows[y].utf8.len == n)
+    for (x in 0u64 until n) {
+      val c = byte(rows[y], x)
+      demand(c == 35u8 || c == 46u8)
+      if (c == 35u8) { bits = bits | (1i64 << (y * n + x)) }
+    }
+  }
+  (n, bits)
+}
+fun transform(bits: I64, n: U64, flip: Bool): I64 {
+  var out = 0i64
+  for (y in 0u64 until n) {
+    for (x in 0u64 until n) {
+      if ((bits & (1i64 << (y * n + x))) != 0) {
+        val target = if (flip) { y * n + n - 1 - x } else { x * n + n - 1 - y }
+        out = out | (1i64 << target)
+      }
+    }
+  }
+  out
+}
+fun enhance(source: &String, rounds: U64): I64 {
+  var rules = ints(528, -1)
+  val rows = lines(source)
+  for (row in rows) {
+    val f = split(row, " => ")
+    demand(f.len == 2)
+    val (n, initial) = pattern(f[0])
+    val (m, output) = pattern(f[1])
+    demand(n <= 3 && m == n + 1)
+    var bits = initial
+    for (r in 0u64 until 4u64) {
+      for (flip in 0u64 until 2u64) {
+        val variant = if (flip == 0) { bits } else { transform(bits, n, true) }
+        val key = variant.checkedU64() + if (n == 3) { 16u64 } else { 0u64 }
+        demand(rules[key] == -1 || rules[key] == output)
+        rules[key] = output
+      }
+      bits = transform(bits, n, false)
+    }
+  }
+  var grid = ints(9, 0)
+  val (_, initial) = pattern(".#./..#/###")
+  for (i in 0u64 until 9u64) { grid[i] = (initial >> i) & 1 }
+  var size = 3u64
+  for (round in 0u64 until rounds) {
+    val block = if (size % 2 == 0) { 2u64 } else { 3u64 }
+    val blocks = size / block
+    val nextSize = blocks * (block + 1)
+    var next = ints(nextSize * nextSize, 0)
+    for (by in 0u64 until blocks) {
+      for (bx in 0u64 until blocks) {
+        var bits = 0i64
+        for (y in 0u64 until block) {
+          for (x in 0u64 until block) { bits = bits | (grid[(by * block + y) * size + bx * block + x] << (y * block + x)) }
+        }
+        val key = bits.checkedU64() + if (block == 3) { 16u64 } else { 0u64 }
+        val output = rules[key]
+        demand(output >= 0)
+        for (y in 0u64 until block + 1) {
+          for (x in 0u64 until block + 1) { next[(by * (block + 1) + y) * nextSize + bx * (block + 1) + x] = (output >> (y * (block + 1) + x)) & 1 }
+        }
+      }
+    }
+    grid = next; size = nextSize
+  }
+  var total = 0i64
+  for (v in grid) { total = total + v }
+  total
+}
+fun infect(s: &String, bursts: U64, evolved: Bool): I64 {
+  val rows = lines(s)
+  val n = rows.len
+  demand(n > 0 && n % 2 == 1)
+  var nodes = hashMapOf<Point, I64>()
+  val centre = (n / 2).checkedI64()
+  for (y in 0u64 until n) {
+    demand(rows[y].utf8.len == n)
+    for (x in 0u64 until n) {
+      val c = byte(rows[y], x)
+      demand(c == 35u8 || c == 46u8)
+      if (c == 35u8) { nodes.set(Point(x.checkedI64() - centre, y.checkedI64() - centre), 2) }
+    }
+  }
+  val dx: Array<I64, 4> = [0, 1, 0, -1]
+  val dy: Array<I64, 4> = [-1, 0, 1, 0]
+  var x = 0i64
+  var y = 0i64
+  var direction = 0i64
+  var count = 0i64
+  for (burst in 0u64 until bursts) {
+    val p = Point(x, y)
+    val old = nodes.get(p) ?: 0i64
+    val turn = if (evolved) { old - 1 } else if (old == 2) { 1i64 } else { -1i64 }
+    direction = (direction + turn + 4) % 4
+    val state = (old + if (evolved) { 1i64 } else { 2i64 }) % 4
+    if (state == 0) { nodes.remove(p) } else { nodes.set(p, state) }
+    if (state == 2) { count = count + 1 }
+    x = x + dx[direction.checkedU64()]; y = y + dy[direction.checkedU64()]
+  }
+  count
+}
+partial fun composite(n: I64): Bool {
+  var d = 2i64
+  while (d <= n / d) { if (n % d == 0) { return true }; d = d + 1 }
+  false
+}
+partial fun coprocessor(code: &Buf<Instruction>, initial: I64, part: U64): I64 {
+  var regs = ints(26, 0)
+  regs[0] = initial
+  var ip = 0i64
+  var count = 0i64
+  while (ip >= 0 && ip < code.len.checkedI64()) {
+    val ins = code[ip.checkedU64()].share()
+    demand(ins.op != "snd" && ins.op != "rcv")
+    if (ins.op == "mul") { count = count + 1 }
+    ip = advance(ins, regs, 0, ip)
+  }
+  if (part == 1) { count } else { regs[7] }
+}
+partial fun day23(s: &String, part: U64): I64 {
+  val code = program(s)
+  for (ins in code) { demand(ins.op != "snd" && ins.op != "rcv") }
+  if (part == 1) { return coprocessor(code, 0, 1) }
+  val template =
+    program("set b 0\nset c b\njnz a 2\njnz 1 5\nmul b 0\nsub b 0\nset c b\nsub c 0\nset f 1\nset d 2\nset e 2\nset g d\nmul g e\nsub g b\njnz g 2\nset f 0\nsub e -1\nset g e\nsub g b\njnz g -8\nsub d -1\nset g d\nsub g b\njnz g -13\njnz f 2\nsub h 0\nset g b\nsub g c\njnz g 2\njnz 1 3\nsub b 0\njnz 1 -23")
+  var matches = code.len == template.len
+  if (matches) {
+    for (i in 0u64 until code.len) {
+      val ins = code[i].share(); val expected = template[i].share()
+      val varying = i == 0 || i == 4 || i == 5 || i == 7 || i == 25 || i == 30
+      if (ins.op != expected.op || ins.x != expected.x || (if (varying) { ins.y.reg != -1 } else { ins.y != expected.y })) { matches = false }
+    }
+  }
+  if (matches) {
+    val start = code[0].y.n * code[4].y.n - code[5].y.n
+    val end = start - code[7].y.n
+    val delta = code[30].y.n
+    // Rewrite only the complete recognised factor loop with terminating bounds.
+    if (start >= 3 && end >= start && delta < 0 && (start == end || (delta != -9223372036854775807i64 - 1 && (end - start) % (-delta) == 0))) {
+      var n = start
+      var answer = 0i64
+      while (true) {
+        if (composite(n)) { answer = answer - code[25].y.n }
+        if (n == end) { return answer }
+        n = n - delta
+      }
+    }
+  }
+  coprocessor(code, 1, 2)
+}
+partial fun bridge(
+  components: &Buf<Point>,
+  used: &mut Buf<I64>,
+  port: I64,
+  length: I64,
+  strength: I64,
+  part: U64,
+  bestLength: &mut I64,
+  best: &mut I64
+) {
+  if ((part == 1 && strength > best) || (part == 2 && (length > bestLength || (length == bestLength && strength > best)))) { best = strength; bestLength = length }
+  for (i in 0u64 until components.len) {
+    val p = components[i].share()
+    if (used[i] == 0 && (p.x == port || p.y == port)) {
+      used[i] = 1
+      bridge(
+        components,
+        used,
+        if (p.x == port) { p.y } else { p.x },
+        length + 1,
+        strength + p.x + p.y,
+        part,
+        bestLength,
+        best
+      )
+      used[i] = 0
+    }
+  }
+}
+partial fun day24(s: &String, part: U64): I64 {
+  var components = Buf<Point>()
+  val rows = lines(s)
+  for (row in rows) { val f = split(row, "/"); demand(f.len == 2); components.push(Point(
+    natural(f[0]),
+    natural(f[1])
+  )) }
+  demand(components.len > 0)
+  var used = ints(components.len, 0)
+  var best = 0i64
+  var length = 0i64
+  bridge(components, used, 0, 0, 0, part, length, best)
+  best
+}
+data Rule(val write: I64, val direction: I64, val next: String)
+fun day25(s: &String): I64 {
+  val rows = lines(s)
+  demand(rows.len >= 11 && (rows.len - 2) % 9 == 0)
+  demand(rows[0].startsWith("Begin in state ") && rows[0].endsWith(".") && rows[1].startsWith("Perform a diagnostic checksum after ") && rows[1].endsWith(" steps."))
+  var state = text(rows[0], 15, rows[0].utf8.len - 1)
+  stateName(state)
+  val steps = natural(text(rows[1], 36, rows[1].utf8.len - 7)).checkedU64()
+  var rules = Map<String, Buf<Rule>>()
+  var names = Buf<String>()
+  for (i in 0u64 until (rows.len - 2) / 9) {
+    val at = 2 + i * 9
+    demand(rows[at].startsWith("In state ") && rows[at].endsWith(":"))
+    val name = text(rows[at], 9, rows[at].utf8.len - 1)
+    stateName(name)
+    demand(name.utf8.len > 0 && !rules.contains(name))
+    var pair = Buf<Rule>()
+    for (v in 0u64 until 2u64) {
+      val j = at + 1 + v * 4
+      demand(rows[j] == "If the current value is $v:")
+      val writeLine = rows[j + 1].share()
+      val moveLine = rows[j + 2].share()
+      val nextLine = rows[j + 3].share()
+      demand(writeLine == "- Write the value 0." || writeLine == "- Write the value 1.")
+      demand(moveLine == "- Move one slot to the left." || moveLine == "- Move one slot to the right.")
+      demand(nextLine.startsWith("- Continue with state ") && nextLine.endsWith("."))
+      val next = text(nextLine, 22, nextLine.utf8.len - 1)
+      stateName(next)
+      pair.push(Rule(
+        if (writeLine == "- Write the value 1.") { 1i64 } else { 0i64 },
+        if (moveLine == "- Move one slot to the left.") { -1i64 } else { 1i64 },
+        next
+      ))
+    }
+    names.push(name.share()); rules.set(name, pair)
+  }
+  demand(rules.contains(state))
+  for (name in names) {
+    val pair = rules.get(name)!!
+    for (rule in pair) { demand(rules.contains(rule.next)) }
+  }
+  var tape = Set<I64>()
+  var position = 0i64
+  for (i in 0u64 until steps) {
+    val pair = rules.get(state)!!
+    val rule = pair[if (tape.contains(position)) { 1u64 } else { 0u64 }].share()
+    if (rule.write == 1) { tape.add(position) } else { tape.remove(position) }
+    state = rule.next.share(); position = position + rule.direction
+  }
+  tape.len.checkedI64()
+}
+partial fun solve(s: &String, day: U64, part: U64): String {
+  demand(day >= 1 && day <= 25 && part >= 1 && part <= 2 && (day != 25 || part == 1))
+  when (day) {
+    1u64 -> "${day01(s, part)}"
+    2u64 -> "${day02(s, part)}"
+    3u64 -> "${day03(s, part)}"
+    4u64 -> "${day04(s, part)}"
+    5u64 -> "${day05(s, part)}"
+    6u64 -> "${day06(s, part)}"
+    7u64 -> day07(s, part)
+    8u64 -> "${day08(s, part)}"
+    9u64 -> "${day09(s, part)}"
+    10u64 -> day10(s, part)
+    11u64 -> "${day11(s, part)}"
+    12u64 -> "${day12(s, part)}"
+    13u64 -> "${day13(s, part)}"
+    14u64 -> "${day14(s, part)}"
+    15u64 -> "${day15(s, part)}"
+    16u64 -> dance(s, 16, if (part == 1) { 1u64 } else { 1000000000u64 })
+    17u64 -> "${spinlock(natural(s.trim()).checkedU64(), if (part == 1) { 2017u64 } else { 50000000u64 }, part == 2)}"
+    18u64 -> "${day18(s, part)}"
+    19u64 -> day19(s, part)
+    20u64 -> "${day20(s, part)}"
+    21u64 -> "${enhance(s, if (part == 1) { 5u64 } else { 18u64 })}"
+    22u64 -> "${infect(s, if (part == 1) { 10000u64 } else { 10000000u64 }, part == 2)}"
+    23u64 -> "${day23(s, part)}"
+    24u64 -> "${day24(s, part)}"
+    else -> "${day25(s)}"
+  }
+}
+partial fun selfTest() {
+  demand(day01("1122", 1) == 3 && day01("1212", 2) == 6)
+  demand(day02("2 4\n3 9", 1) == 8 && day02("2 4\n3 9", 2) == 5)
+  demand(day03("1", 1) == 0 && day03("12", 1) == 3 && day03("1", 2) == 2)
+  demand(day03("9223372036854775807", 1) == 2891526306)
+  demand(day04("abc bca\nfoo bar\nx x\nabc cab bca", 2) == 1)
+  demand(day04("éa aé", 2) == 0 && day04("éê ëè", 2) == 1)
+  demand(day05("-1", 1) == 1 && day05("0\n3\n0\n1\n-3", 2) == 10)
+  demand(day06("0", 2) == 1 && day06("0 2 7 0", 1) == 5)
+  demand(day07(
+    "root (1) -> left, right\nleft (1) -> a, b, c\na (2)\nb (2)\nc (3)\nright (7)",
+    2
+  ) == "2")
+  demand(day08("a inc 5 if a == 0\na dec 10 if a == 5", 1) == -5)
+  demand(day08("a dec 1 if b == 0", 1) == 0)
+  demand(day08("a inc -9223372036854775808 if a == 0", 1) == -9223372036854775807i64 - 1)
+  demand(day09("{{<!!>},{<!!>},{<!!>},{<!!>}}", 1) == 9)
+  demand(day09("<{o\"i!a,<{i<a>", 2) == 10)
+  val lengths = nums("3 4 1 5")
+  val sparse = knot(lengths, 5, 1)
+  demand(sparse[0] * sparse[1] == 12)
+  demand(day10("", 2) == "a2582a3a0e66e6e86e3812dcb672a272")
+  demand(day11("ne,ne,sw,sw", 2) == 2)
+  demand(day12("0 <-> 2\n2 <-> 0\n1 <-> 1", 1) == 2)
+  demand(day13("0: 1", 2) == -1 && day13("0: 2\n1: 2", 2) == -1)
+  demand(day13("1: 1000000000\n2: 1000000001\n3: 1000000002", 2) == 0)
+  demand(day14("flqrgnkx", 2) == 1242)
+  demand(judge(65, 8921, 5, 1, 1) == 1)
+  demand(dance("s1,x3/4,pe/b", 5, 2) == "ceadb")
+  demand(spinlock(3, 2017, false) == 638 && spinlock(0, 9, true) == 1)
+  demand(day18("snd 7\nrcv 1", 1) == 7)
+  demand(day18("snd 1\nsnd 2\nsnd p\nrcv a\nrcv b\nrcv c\nrcv d", 2) == 3)
+  demand(day19(" |\n A", 1) == "A" && day19(" |\n A", 2) == "2")
+  demand(isqrt(9223372036854775807i64) == 3037000499)
+  val wideRoots = roots(2000000000, -2000000000, -4000000000)
+  demand(wideRoots.len == 1 && wideRoots[0] == 2)
+  demand(day20("p=<0,0,0>, v=<1,0,0>, a=<0,0,0>\np=<4000,0,0>, v=<-1,0,0>, a=<0,0,0>", 2) == 0)
+  demand(day20("p=<0,0,0>, v=<0,0,0>, a=<0,0,0>\np=<2,0,0>, v=<0,0,0>, a=<-1,0,0>", 2) == 2)
+  demand(enhance("../.# => ##./#../...\n.#./..#/### => #..#/..../..../#..#", 2) == 12)
+  demand(infect("..#\n#..\n...", 7, false) == 5 && infect("..#\n#..\n...", 100, true) == 26)
+  demand(day23("set h 2\nmul h 3\nsub h -1", 1) == 1 && day23("set h 2\nmul h 3\nsub h -1", 2) == 7)
+  demand(day24("0/1\n0/1\n1/1", 2) == 4)
+  demand(day25("Begin in state A.\nPerform a diagnostic checksum after 2 steps.\n\nIn state A:\nIf the current value is 0:\n- Write the value 1.\n- Move one slot to the right.\n- Continue with state A.\nIf the current value is 1:\n- Write the value 0.\n- Move one slot to the left.\n- Continue with state A.") == 2)
+}
+partial fun main(io: Io): U8 {
+  if (io.args.len() == 1 && io.args.bytes(0) == b"--self-test") {
+    selfTest()
+    io.out.println(b"PASS CleverLang self-tests")
+    return 0u8
+  }
+  if (io.args.len() != 2) { io.err.println(b"usage: solution DAY PART < input.txt"); return 2u8 }
+  val day = natural(String(io.args.bytes(0))).checkedU64()
+  val part = natural(String(io.args.bytes(1))).checkedU64()
+  var input = Bytes()
+  var chunk = Bytes.zeros(65536)
+  var n = io.inp.read(chunk)
+  while (n > 0) { input.append(chunk.sub(0, n)); n = io.inp.read(chunk) }
+  val answer = solve(String(input), day, part)
+  io.out.println("CleverLang: $answer")
+  0u8
+}
