@@ -1,0 +1,331 @@
+namespace aoc2016
+
+pub fn day01(source: str, part: u64) -> str {
+    let s = source.trim()
+    let x: i64 = 0
+    let y: i64 = 0
+    let facing: u64 = 0
+    let seen = Set.new<str>()
+    seen.insert("0,0")
+    let found: i64 = -1
+    let tokens = s.split(",")
+    demand(!s.is_empty())
+    for token in tokens {
+        let t = token.trim()
+        demand(t.len() >= 2 && (ch(t, 0) == "R" || ch(t, 0) == "L"))
+        facing = (facing + if ch(t, 0) == "R" { 1 } else { 3 }) % 4
+        let n = natural(text(t, 1, t.len()))
+        for i in 0..n.to_u64() {
+            if facing == 0 { y = y + 1 }
+            if facing == 1 { x = x + 1 }
+            if facing == 2 { y = y - 1 }
+            if facing == 3 { x = x - 1 }
+            let k = "$x,$y"
+            if seen.contains(k) && found < 0 { found = abs(x) + abs(y) }
+            seen.insert(move k)
+        }
+    }
+    if part == 2 { demand(found >= 0); "$found" } else { "${abs(x) + abs(y)}" }
+}
+
+pub fn day02(s: str, part: u64) -> str {
+    let layout = if part == 1 { "123456789" } else { "..1...234.56789.ABC...D.." }
+    let width: i64 = if part == 1 { 3 } else { 5 }
+    let position: i64 = if part == 1 { 4 } else { 10 }
+    let answer = ""
+    let rows = lines(s)
+    demand(!rows.is_empty())
+    for row in rows {
+        for c in row.chars() {
+            demand(c == 85 || c == 68 || c == 76 || c == 82)
+            let x = position % width + if c == 76 { -1 } else if c == 82 { 1 } else { 0 }
+            let y = position / width + if c == 85 { -1 } else if c == 68 { 1 } else { 0 }
+            if x >= 0 && x < width && y >= 0 && y < width && ch(layout, (y * width + x).to_u64()) != "." {
+                position = y * width + x
+            }
+        }
+        answer.push(ch(layout, position.to_u64()))
+    }
+    answer
+}
+
+pub fn triangle(a: i64, b: i64, c: i64) -> i64 {
+    demand(a > 0 && b > 0 && c > 0)
+    if a + b > c && a + c > b && b + c > a { 1 } else { 0 }
+}
+pub fn day03(s: str, part: u64) -> str {
+    let rows = lines(s)
+    demand(!rows.is_empty() && (part == 1 || rows.len() % 3 == 0))
+    let a: Vec<i64> = []
+    for row in rows {
+        let w = words(row)
+        demand(w.len() == 3)
+        for v in w { a.push(natural(v)) }
+    }
+    let total: i64 = 0
+    if part == 1 {
+        for i in 0..a.len() / 3 { total = total + triangle(a[3*i], a[3*i+1], a[3*i+2]) }
+    } else {
+        for i in 0..a.len() / 9 {
+            for j in 0..3 { total = total + triangle(a[9*i+j], a[9*i+j+3], a[9*i+j+6]) }
+        }
+    }
+    "$total"
+}
+
+pub fn day04(s: str, part: u64) -> str {
+    let alphabet = "abcdefghijklmnopqrstuvwxyz"
+    let total: i64 = 0
+    let found: i64 = -1
+    let rows = lines(s)
+    demand(!rows.is_empty())
+    for row in rows {
+        let p = row.split("[")
+        demand(p.len() == 2 && p[1].len() == 6 && p[1].ends_with("]"))
+        lower(text(p[1], 0, 5))
+        let chunks = p[0].split("-")
+        demand(chunks.len() >= 2)
+        let sector = natural(chunks[chunks.len()-1])
+        let counts = ints(26, 0)
+        let decoded = ""
+        for i in 0..chunks.len()-1 {
+            lower(chunks[i])
+            if i > 0 { decoded.push(" ") }
+            for c in chunks[i].chars() {
+                let j = (c - 97).to_u64()
+                counts[j] = counts[j] + 1
+                decoded.push(ch(alphabet, (j + sector.to_u64() % 26) % 26))
+            }
+        }
+        let expected = ""
+        for n in 0..5 {
+            let best: u64 = 0
+            for j in 0..26 { if counts[j] > counts[best] { best = j } }
+            demand(counts[best] > 0)
+            expected.push(ch(alphabet, best))
+            counts[best] = -1
+        }
+        if expected == text(p[1], 0, 5) {
+            total = total + sector
+            if decoded == "northpole object storage" { found = sector }
+        }
+    }
+    if part == 1 { "$total" } else { demand(found >= 0); "$found" }
+}
+
+pub fn hexhash(s: str) -> str {
+    let digest = std.crypto.md5(std.bytes.of_str(s))
+    let hex = "0123456789abcdef"
+    let out = ""
+    for c in digest { out.push(ch(hex, (c / 16).to_u64())); out.push(ch(hex, (c % 16).to_u64())) }
+    out
+}
+pub fn day05(source: str, part: u64) -> str {
+    let s = source.trim()
+    demand(!s.is_empty())
+    let out = ints(8, -1)
+    let n: u64 = 0
+    let count: u64 = 0
+    let hex = "0123456789abcdef"
+    while count < 8 {
+        let digest = std.crypto.md5(std.bytes.of_str("$s$n"))
+        if digest[0] == 0 && digest[1] == 0 && digest[2] < 16 {
+            let position = if part == 1 { count } else { digest[2].to_u64() }
+            if position < 8 && out[position] < 0 {
+                out[position] = if part == 1 { digest[2].to_i64() } else { (digest[3] / 16).to_i64() }
+                count = count + 1
+            }
+        }
+        n = n + 1
+    }
+    let answer = ""
+    for c in out { answer.push(ch(hex, c.to_u64())) }
+    answer
+}
+
+pub fn day06(s: str, part: u64) -> str {
+    let rows = lines(s)
+    demand(!rows.is_empty())
+    let width = rows[0].len()
+    for row in rows { demand(row.len() == width); lower(row) }
+    let answer = ""
+    for x in 0..width {
+        let count = ints(26, 0)
+        for row in rows { let j = (row.byte(x) - 97).to_u64(); count[j] = count[j] + 1 }
+        let best: u64 = 0
+        for j in 0..26 {
+            if count[j] > 0 && (count[best] == 0 || (if part == 1 { count[j] > count[best] } else { count[j] < count[best] })) { best = j }
+        }
+        answer.push(ch("abcdefghijklmnopqrstuvwxyz", best))
+    }
+    answer
+}
+
+pub fn day07(s: str, part: u64) -> str {
+    let total: i64 = 0
+    let rows = lines(s)
+    demand(!rows.is_empty())
+    for row in rows {
+        let inside = false
+        let run: u64 = 0
+        let outer = false
+        let inner = false
+        let a = Set.new<str>()
+        let b = Set.new<str>()
+        for i in 0..row.len() {
+            let c = row.byte(i)
+            if c == 91 || c == 93 {
+                demand(run > 0 && ((c == 91 && !inside) || (c == 93 && inside)))
+                inside = !inside
+                run = 0
+            } else {
+                demand(c >= 97 && c <= 122)
+                run = run + 1
+                if run >= 4 && row.byte(i) == row.byte(i-3) && row.byte(i-1) == row.byte(i-2) && row.byte(i) != row.byte(i-1) {
+                    if inside { inner = true } else { outer = true }
+                }
+                if run >= 3 && row.byte(i) == row.byte(i-2) && row.byte(i) != row.byte(i-1) {
+                    if inside { b.insert("${ch(row,i-1)}${ch(row,i)}") }
+                    else { a.insert(text(row, i-2, i)) }
+                }
+            }
+        }
+        demand(!inside && run > 0)
+        let ssl = false
+        for v in a.items_view() { if b.contains(v) { ssl = true } }
+        if if part == 1 { outer && !inner } else { ssl } { total = total + 1 }
+    }
+    "$total"
+}
+
+pub fn day08(s: str, part: u64) -> str {
+    let pixels = ints(300, 0)
+    let rows = lines(s)
+    demand(!rows.is_empty())
+    for row in rows {
+        let w = words(row)
+        if w.len() == 2 && w[0] == "rect" {
+            let d = w[1].split("x")
+            demand(d.len() == 2)
+            let x = natural(d[0]).to_u64()
+            let y = natural(d[1]).to_u64()
+            demand(x <= 50 && y <= 6)
+            for j in 0..y { for i in 0..x { pixels[j*50+i] = 1 } }
+        } else {
+            demand(w.len() == 5 && w[0] == "rotate" && w[3] == "by")
+            let p = w[2].split("=")
+            demand(p.len() == 2)
+            let index = natural(p[1]).to_u64()
+            let n = natural(w[4]).to_u64()
+            let old = pixels.clone()
+            if w[1] == "row" {
+                demand(p[0] == "y" && index < 6)
+                for x in 0..50 { pixels[index*50+(x+n%50)%50] = old[index*50+x] }
+            } else {
+                demand(w[1] == "column" && p[0] == "x" && index < 50)
+                for y in 0..6 { pixels[((y+n%6)%6)*50+index] = old[y*50+index] }
+            }
+        }
+    }
+    let count: i64 = 0
+    let out = ""
+    for y in 0..6 {
+        if y > 0 { out.push("\n") }
+        for x in 0..50 {
+            count = count + pixels[y*50+x]
+            out.push(if pixels[y*50+x] == 1 { "#" } else { "." })
+        }
+    }
+    if part == 1 { "$count" } else { out }
+}
+
+pub fn unpack(s: str, start: u64, end: u64, recursive: bool) -> i64 {
+    let i = start
+    let total: i64 = 0
+    while i < end {
+        if ch(s, i) != "(" { total = total + 1; i = i + 1 }
+        else {
+            let close = i + 1
+            while close < end && ch(s, close) != ")" { close = close + 1 }
+            demand(close < end)
+            let w = text(s, i+1, close).split("x")
+            demand(w.len() == 2)
+            let n = natural(w[0]).to_u64()
+            let repeat = natural(w[1])
+            demand(n <= end - close - 1)
+            total = total + repeat * if recursive { unpack(s, close+1, close+1+n, true) } else { n.to_i64() }
+            i = close + 1 + n
+        }
+    }
+    total
+}
+pub fn day09(source: str, part: u64) -> str {
+    let s = ""
+    for i in 0..source.len() { if source.byte(i) > 32 { demand(source.byte(i) < 127); s.push(ch(source, i)) } }
+    "${unpack(s, 0, s.len(), part == 2)}"
+}
+
+pub fn day10(s: str, part: u64) -> str {
+    let rows = lines(s)
+    demand(!rows.is_empty())
+    let maxid: u64 = 0
+    for row in rows {
+        let w = words(row)
+        if w[0] == "bot" {
+            demand(w.len() == 12)
+            maxid = high(maxid.to_i64(), high(natural(w[1]), high(natural(w[6]), natural(w[11])))).to_u64()
+        } else {
+            demand(w.len() == 6 && w[0] == "value")
+            maxid = high(maxid.to_i64(), natural(w[5])).to_u64()
+        }
+    }
+    let rules = ints((maxid+1)*4, -1)
+    let first = ints(maxid+1, -1)
+    let second = ints(maxid+1, -1)
+    let output = ints(maxid+1, -1)
+    for row in rows {
+        let w = words(row)
+        if w[0] == "bot" {
+            demand(w.len() == 12 && w[2] == "gives" && w[3] == "low" && w[4] == "to" && w[7] == "and" && w[8] == "high" && w[9] == "to")
+            let b = natural(w[1]).to_u64()
+            demand(rules[b*4] < 0 && (w[5] == "bot" || w[5] == "output") && (w[10] == "bot" || w[10] == "output"))
+            rules[b*4] = if w[5] == "bot" { 0 } else { 1 }
+            rules[b*4+1] = natural(w[6])
+            rules[b*4+2] = if w[10] == "bot" { 0 } else { 1 }
+            rules[b*4+3] = natural(w[11])
+        } else {
+            demand(w.len() == 6 && w[0] == "value" && w[2] == "goes" && w[3] == "to" && w[4] == "bot")
+            let b = natural(w[5]).to_u64()
+            let v = natural(w[1])
+            if first[b] < 0 { first[b] = v } else { demand(second[b] < 0); second[b] = v }
+        }
+    }
+    let compared: i64 = -1
+    let progress = true
+    let seen = Set.new<str>()
+    while progress {
+        let state = "${key(first)}|${key(second)}"
+        demand(!seen.contains(state))
+        seen.insert(move state)
+        progress = false
+        for b in 0..maxid+1 {
+            if second[b] >= 0 {
+                progress = true
+                demand(rules[b*4] >= 0)
+                let lo = low(first[b], second[b])
+                let hi = high(first[b], second[b])
+                first[b] = -1; second[b] = -1
+                if lo == 17 && hi == 61 { compared = b.to_i64() }
+                for j in 0..2 {
+                    let v = if j == 0 { lo } else { hi }
+                    let dest = rules[b*4+j*2+1].to_u64()
+                    if rules[b*4+j*2] == 1 { demand(output[dest] < 0); output[dest] = v }
+                    else if first[dest] < 0 { first[dest] = v }
+                    else { demand(second[dest] < 0); second[dest] = v }
+                }
+            }
+        }
+    }
+    if part == 1 { demand(compared >= 0); "$compared" }
+    else { demand(output.len() >= 3 && output[0] >= 0 && output[1] >= 0 && output[2] >= 0); "${output[0]*output[1]*output[2]}" }
+}

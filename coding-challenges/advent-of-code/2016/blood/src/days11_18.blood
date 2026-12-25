@@ -1,0 +1,270 @@
+namespace aoc2016
+
+pub fn liftkey(elevator: i64, pairs: Vec<i64>) -> str {
+    let sorted = pairs.clone()
+    sorted.sort()
+    "$elevator|${key(sorted)}"
+}
+pub fn safe(pairs: Vec<i64>) -> bool {
+    for pair in pairs {
+        if pair / 4 != pair % 4 {
+            for other in pairs { if other / 4 == pair % 4 { return false } }
+        }
+    }
+    true
+}
+pub fn day11(s: str, part: u64) -> str {
+    let rows = lines(s)
+    demand(rows.len() == 4)
+    let names: Vec<str> = []
+    let generators: Vec<i64> = []
+    let chips: Vec<i64> = []
+    let ordinals = "first second third fourth".split(" ")
+    for floor in 0..4 {
+        let prefix = "The ${ordinals[floor]} floor contains "
+        demand(rows[floor].starts_with(prefix) && rows[floor].ends_with("."))
+        let body = text(rows[floor], prefix.len(), rows[floor].len()-1)
+        if body != "nothing relevant" {
+            let items = body.replace(", and ", ", ").replace(" and ", ", ").split(", ")
+            for item in items {
+                let w = words(item)
+                demand(w.len() == 3 && w[0] == "a" && (w[2] == "generator" || w[2] == "microchip"))
+                let name = w[1].clone()
+                if w[2] == "microchip" {
+                    demand(name.ends_with("-compatible"))
+                    name = text(name, 0, name.len()-11)
+                }
+                lower(name)
+                let index = names.len()
+                for j in 0..names.len() { if names[j] == name { index = j } }
+                if index == names.len() { names.push(name.clone()); generators.push(-1); chips.push(-1) }
+                if w[2] == "generator" { demand(generators[index] < 0); generators[index] = floor.to_i64() }
+                else { demand(chips[index] < 0); chips[index] = floor.to_i64() }
+            }
+        }
+    }
+    let pairs: Vec<i64> = []
+    demand(!names.is_empty())
+    for i in 0..names.len() { demand(generators[i] >= 0 && chips[i] >= 0); pairs.push(generators[i]*4+chips[i]) }
+    if part == 2 { pairs.push(0); pairs.push(0) }
+    demand(safe(pairs))
+    let queue: Vec<Vec<i64>> = []
+    let elevators: Vec<i64> = []
+    let distance: Vec<i64> = []
+    let seen = Set.new<str>()
+    seen.insert(liftkey(0, pairs))
+    queue.push(pairs.clone()); elevators.push(0); distance.push(0)
+    let head: u64 = 0
+    while head < queue.len() {
+        let state = queue[head].clone()
+        let e = elevators[head]
+        let d = distance[head]
+        head = head + 1
+        let done = true
+        let below = false
+        let items: Vec<u64> = []
+        for i in 0..state.len() {
+            if state[i] != 15 { done = false }
+            if state[i]/4 < e || state[i]%4 < e { below = true }
+            if state[i]/4 == e { items.push(i*2) }
+            if state[i]%4 == e { items.push(i*2+1) }
+        }
+        if done { return "$d" }
+        for direction in 0..2 {
+            let dest = e + if direction == 0 { 1 } else { -1 }
+            if dest >= 0 && dest < 4 && (dest > e || below) {
+                for a in 0..items.len() {
+                    for b in a..items.len() {
+                        let moved = state.clone()
+                        let ia = items[a]
+                        moved[ia/2] = moved[ia/2] + (dest-e)*if ia%2 == 0 { 4 } else { 1 }
+                        if b != a {
+                            let ib = items[b]
+                            moved[ib/2] = moved[ib/2] + (dest-e)*if ib%2 == 0 { 4 } else { 1 }
+                        }
+                        if safe(moved) {
+                            let k = liftkey(dest, moved)
+                            if !seen.contains(k) {
+                                seen.insert(move k); queue.push(move moved); elevators.push(dest); distance.push(d+1)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    demand(false)
+    ""
+}
+
+pub fn maze(favourite: i64, tx: i64, ty: i64, reachable: bool) -> i64 {
+    demand(favourite >= 0)
+    let xs: Vec<i64> = [1]
+    let ys: Vec<i64> = [1]
+    let ds: Vec<i64> = [0]
+    let seen = Set.new<str>()
+    seen.insert("1,1")
+    let head: u64 = 0
+    while head < xs.len() {
+        let x = xs[head]; let y = ys[head]; let d = ds[head]
+        head = head + 1
+        if !reachable && x == tx && y == ty { return d }
+        if !reachable || d < 50 {
+            for direction in 0..4 {
+                let nx = x + if direction == 0 { -1 } else if direction == 1 { 1 } else { 0 }
+                let ny = y + if direction == 2 { -1 } else if direction == 3 { 1 } else { 0 }
+                if nx >= 0 && ny >= 0 {
+                    let k = "$nx,$ny"
+                    if !seen.contains(k) {
+                        let n = nx*nx+3*nx+2*nx*ny+ny+ny*ny+favourite
+                        let bits: i64 = 0
+                        while n > 0 { bits = bits + n%2; n = n/2 }
+                        if bits%2 == 0 { seen.insert(move k); xs.push(nx); ys.push(ny); ds.push(d+1) }
+                    }
+                }
+            }
+        }
+    }
+    demand(reachable)
+    seen.len().to_i64()
+}
+pub fn day13(s: str, part: u64) -> str { "${maze(natural(s.trim()), 31, 39, part == 2)}" }
+
+pub fn hashinfo(s: str, index: u64, rounds: u64) -> Vec<i64> {
+    let hash = "$s$index"
+    for r in 0..rounds { hash = hexhash(hash) }
+    let triple: i64 = -1
+    let mask: i64 = 0
+    for i in 0..30 {
+        if hash.byte(i) == hash.byte(i+1) && hash.byte(i) == hash.byte(i+2) {
+            let c = hash.byte(i)
+            let v = if c <= 57 { (c-48).to_u64() } else { (c-87).to_u64() }
+            if triple < 0 { triple = v.to_i64() }
+            if i < 28 && c == hash.byte(i+3) && c == hash.byte(i+4) { mask = mask | (1i64 << v.to_i64()) }
+        }
+    }
+    [triple, mask]
+}
+pub fn pad(s: str, rounds: u64, needed: i64) -> i64 {
+    demand(!s.is_empty() && rounds > 0 && needed > 0)
+    let triples: Vec<i64> = []
+    let masks: Vec<i64> = []
+    let counts = ints(16, 0)
+    for i in 0..1001 {
+        let info = hashinfo(s, i, rounds)
+        triples.push(info[0]); masks.push(info[1])
+        if i > 0 { for c in 0..16 { if (info[1] & (1i64 << c.to_i64())) != 0 { counts[c] = counts[c]+1 } } }
+    }
+    let index: u64 = 0
+    let found: i64 = 0
+    while found < needed {
+        if triples[index] >= 0 && counts[triples[index].to_u64()] > 0 {
+            found = found + 1
+            if found == needed { return index.to_i64() }
+        }
+        let info = hashinfo(s, index+1001, rounds)
+        for c in 0..16 {
+            if (masks[index+1] & (1i64 << c.to_i64())) != 0 { counts[c] = counts[c]-1 }
+            if (info[1] & (1i64 << c.to_i64())) != 0 { counts[c] = counts[c]+1 }
+        }
+        triples.push(info[0]); masks.push(info[1])
+        index = index + 1
+    }
+    -1
+}
+pub fn day14(s: str, part: u64) -> str { "${pad(s.trim(), if part == 1 { 1 } else { 2017 }, 64)}" }
+
+pub fn gcd(a: i64, b: i64) -> i64 {
+    let x = a; let y = b
+    while y != 0 { let r = x%y; x = y; y = r }
+    x
+}
+pub fn day15(s: str, part: u64) -> str {
+    let rows = lines(s)
+    demand(!rows.is_empty())
+    let sizes: Vec<i64> = []
+    let positions: Vec<i64> = []
+    for i in 0..rows.len() {
+        let d = digits(rows[i])
+        demand(d.len() == 4 && rows[i] == "Disc #${d[0]} has ${d[1]} positions; at time=0, it is at position ${d[3]}." && d[0] == i.to_i64()+1 && d[1] > 0 && d[2] == 0 && d[3] < d[1])
+        sizes.push(d[1]); positions.push(d[3])
+    }
+    if part == 2 { sizes.push(11); positions.push(0) }
+    let time: i64 = 0; let step: i64 = 1
+    for i in 0..sizes.len() {
+        let size = sizes[i]
+        let divisor = gcd(step, size)
+        demand((time+i.to_i64()+1+positions[i])%divisor == 0)
+        while (time+i.to_i64()+1+positions[i])%size != 0 { time = time + step }
+        step = step/divisor*size
+    }
+    "$time"
+}
+
+pub fn parity(seed: str, lengths: Vec<u64>, level: u64, count: u64) -> i64 {
+    if level == 0 {
+        let result: i64 = 0
+        for i in 0..count { if ch(seed, i) == "1" { result = 1-result } }
+        return result
+    }
+    let n = lengths[level-1]
+    if count <= n { parity(seed, lengths, level-1, count) }
+    else { let rest = count-n-1; parity(seed, lengths, level-1, n-rest) ^ (rest%2).to_i64() }
+}
+pub fn dragon(seed: str, size: u64) -> str {
+    demand(!seed.is_empty() && size > 0)
+    for c in seed.chars() { demand(c == 48 || c == 49) }
+    let lengths: Vec<u64> = [seed.len()]
+    while lengths[lengths.len()-1] < size { lengths.push(2*lengths[lengths.len()-1]+1) }
+    let block: u64 = 1
+    while size%(block*2) == 0 { block = block*2 }
+    let out = ""
+    for i in 0..size/block {
+        let p = parity(seed, lengths, lengths.len()-1, i*block) ^ parity(seed, lengths, lengths.len()-1, (i+1)*block) ^ if block > 1 { 1 } else { 0 }
+        out.push("$p")
+    }
+    out
+}
+
+pub fn day17(source: str, part: u64) -> str {
+    let s = source.trim()
+    demand(!s.is_empty())
+    for c in s.chars() { demand(c > 32 && c < 127) }
+    let xs: Vec<i64> = [0]; let ys: Vec<i64> = [0]; let paths: Vec<str> = [""]
+    let head: u64 = 0
+    let best: i64 = -1
+    while head < paths.len() {
+        let x = xs[head]; let y = ys[head]; let path = paths[head].clone()
+        head = head+1
+        if x == 3 && y == 3 {
+            if part == 1 { return path }
+            best = path.len().to_i64()
+        } else {
+            let digest = hexhash("$s$path")
+            for dir in 0..4 {
+                let nx = x + if dir == 2 { -1 } else if dir == 3 { 1 } else { 0 }
+                let ny = y + if dir == 0 { -1 } else if dir == 1 { 1 } else { 0 }
+                if digest.byte(dir) >= 98 && nx >= 0 && nx < 4 && ny >= 0 && ny < 4 {
+                    xs.push(nx); ys.push(ny); paths.push("$path${ch("UDLR",dir)}")
+                }
+            }
+        }
+    }
+    demand(best >= 0)
+    "$best"
+}
+pub fn tiles(s: str, rows: u64) -> str {
+    demand(!s.is_empty())
+    let row: Vec<i64> = []
+    for c in s.chars() { demand(c == 46 || c == 94); row.push(if c == 94 { 1 } else { 0 }) }
+    let total: i64 = 0
+    for n in 0..rows {
+        let next = ints(row.len(), 0)
+        for i in 0..row.len() {
+            total = total+1-row[i]
+            next[i] = (if i == 0 { 0 } else { row[i-1] }) ^ (if i+1 == row.len() { 0 } else { row[i+1] })
+        }
+        row = move next
+    }
+    "$total"
+}
