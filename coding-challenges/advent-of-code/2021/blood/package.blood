@@ -1,0 +1,4 @@
+Package {
+    name: "aoc2021"
+    entry: "aoc2021.main"
+}

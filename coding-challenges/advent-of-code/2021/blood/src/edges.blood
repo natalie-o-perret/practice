@@ -1,0 +1,83 @@
+namespace aoc2021
+
+priv fn repeated(s: str, times: u64) -> str {
+    let result = ""
+    for i in 0..times { result.push(s) }
+    result
+}
+priv fn scanner_text(points: Vec<Point>, id: u64) -> str {
+    let result = ""
+    result.push("--- scanner $id ---\n")
+    for p in points { result.push("${p.x},${p.y},${p.z}\n") }
+    result
+}
+
+priv fn edge_cases() -> bool {
+    demand(day01("1\n2", 2) == 0)
+    demand(day03("111\n111", 2) == 49)
+    demand(day05("-1,-1 -> 1,1\n0,0 -> 0,0", 2) == 1)
+    demand(day07("-4,-2", 1) == 2 && day07("-4,-2", 2) == 2)
+    demand(day09("01221012210", 1) == 3 && day09("01221012210", 2) == 45)
+    demand(day10(")\n(", 1) == 3 && day10(")\n(", 2) == 1)
+    demand(day11("9", 1) == 10 && day11("9", 2) == 1)
+    demand(day12("start-A\nA-B\nstart-end", 1) == 1)
+    demand(day12("start-A\nA-B\nstart-end", 2) == 1)
+    demand(day12("start-a\na-A\nA-B\na-end", 1) == 1)
+    demand(day13("-1,0\n1,0\nfold along x=0", 2) == "#")
+    demand(day14("ABC\nAB -> D", 2) == 0)
+    demand(day15("1", 1) == 0)
+    demand(day16("C200B40A82", 2) == 3)
+    demand(day16("04005AC33890", 2) == 54)
+    demand(day16("880086C3E88112", 2) == 7)
+    demand(day16("CE00C43D881120", 2) == 9)
+    demand(day16("D8005AC2A8F0", 2) == 1)
+    demand(day16("F600BC2D8F", 2) == 0)
+    demand(day16("9C005AC2F8F0", 2) == 0)
+    demand(magnitude(snail_add(snail("[[[[4,3],4],4],[7,[[8,4],9]]]"), snail("[1,1]"))) == 1384)
+    demand(magnitude(snail("[10,11]")) == 52)
+    let rotations = Set.new<Point>()
+    let points: Vec<Point> = []
+    for i in 0..12 {
+        let n = i.to_i64()
+        points.push(Point { x: n, y: n * n % 17, z: n * n * n % 23 })
+    }
+    let first = scanner_text(points, 0)
+    for a in 0..3 { for b in 0..3 { if a != b {
+        for signs in 0..4 {
+            let sa: i64 = if signs % 2 == 0 { -1 } else { 1 }
+            let sb: i64 = if signs / 2 == 0 { -1 } else { 1 }
+            demand(rotations.insert(rotate(Point { x: 1, y: 2, z: 3 }, a, b, sa, sb)))
+            let moved: Vec<Point> = []
+            for p in points { moved.push(add(rotate(p, a, b, sa, sb), Point { x: 100, y: -50, z: 20 })) }
+            let second = scanner_text(moved, 1)
+            let input = "$first\n$second"
+            demand(day19(input, 1) == 12 && day19(input, 2) == 170)
+        }
+    } } }
+    demand(rotations.len() == 24)
+    let dark = repeated(".", 511)
+    let image = "#$dark\n\n.\n"
+    demand(day20(image, 1) == 0 && day20(image, 2) == 0)
+    demand(day22("on x=0..0,y=0..0,z=0..0\non x=0..0,y=0..0,z=0..0", 2) == 1)
+    demand(day22("on x=-51..-49,y=0..0,z=0..0", 1) == 2)
+    demand(day23("#############\n#...........#\n###A#B#C#D###\n  #A#B#C#D#\n  #########", 1) == 0)
+    demand(day23("#############\n#...........#\n###A#B#C#D###\n  #A#B#C#D#\n  #A#B#C#D#\n  #A#B#C#D#\n  #########", 2) == 0)
+    demand(day24("add z 3\ninp w\nadd z w\nmod z 2", 1) == "9")
+    demand(day24("add z 3\ninp w\nadd z w\nmod z 2", 2) == "1")
+    demand(day24("inp x\nmul x -1\ndiv x 2\nadd z x\nadd z 1", 1) == "3")
+    let push_block = "inp w\nmul x 0\nadd x z\nmod x 26\ndiv z 1\nadd x 11\neql x w\neql x 0\nmul y 0\nadd y 25\nmul y x\nadd y 1\nmul z y\nmul y 0\nadd y w\nadd y 5\nmul y x\nadd z y\n"
+    let pop_block = push_block.replace("div z 1", "div z 26").replace("add x 11", "add x -5").replace("add y 5", "add y 7")
+    let pushes = repeated(push_block, 7)
+    let pops = repeated(pop_block, 7)
+    let program = "$pushes$pops"
+    demand(day24(program, 1) == "99999999999999" && day24(program, 2) == "11111111111111")
+    let spaced = program.replace(" ", "  ")
+    demand(day24(spaced, 1) == "99999999999999" && day24(spaced, 2) == "11111111111111")
+    let pair = "$push_block$pop_block"
+    let fallback = pair.replace("add y 25", "add y 24")
+    demand(day24(fallback, 1) == "99" && day24(fallback, 2) == "11")
+    demand(day25(".") == 1)
+    true
+}
+
+test "algorithm edge cases" { assert edge_cases() }

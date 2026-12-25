@@ -1,0 +1,515 @@
+namespace aoc2021
+
+fn coordinate(p: Point, axis: u64) -> i64 { if axis == 0 { p.x } else { if axis == 1 { p.y } else { p.z } } }
+fn rotate(p: Point, a: u64, b: u64, sa: i64, sb: i64) -> Point {
+    let c = 3 - a - b
+    let inversions: u64 = (if a > b { 1 } else { 0 }) + (if a > c { 1 } else { 0 }) + (if b > c { 1 } else { 0 })
+    let parity: i64 = if inversions % 2 == 0 { 1 } else { -1 }
+    Point { x: coordinate(p, a) * sa, y: coordinate(p, b) * sb, z: coordinate(p, c) * parity * sa * sb }
+}
+fn day19(s: str, part: u64) -> i64 {
+    let scanners: Vec<Vec<Point>> = []
+    let identifiers = Set.new<i64>()
+    for row in lines(s) {
+        if row.starts_with("--- scanner ") && row.ends_with(" ---") {
+            let id = number(row[12..row.len() - 4])
+            demand(id >= 0 && identifiers.insert(id))
+            let empty: Vec<Point> = []
+            scanners.push(move empty)
+        } else {
+            demand(scanners.len() > 0)
+            let f = nums(row, ",")
+            demand(f.len() == 3)
+            let p = Point { x: f[0], y: f[1], z: f[2] }
+            let index = scanners.len() - 1
+            demand(!scanners[index].contains(p))
+            scanners[index].push(p)
+        }
+    }
+    demand(scanners.len() > 0)
+    for scanner in scanners { demand(scanner.len() > 0) }
+    let beacons = Set.new<Point>()
+    for p in scanners[0] { beacons.insert(p) }
+    let positions: Vec<Point> = [point(0, 0)]
+    let done = ints(scanners.len(), 0)
+    done[0] = 1
+    let remaining = scanners.len() - 1
+    while remaining > 0 {
+        let progress = false
+        for i in 1..scanners.len() {
+            if done[i] == 0 {
+                let found = false
+                let offset = point(0, 0)
+                let transformed: Vec<Point> = []
+                for a in 0..3 { for b in 0..3 {
+                    if a != b {
+                        for signs in 0..4 {
+                            if !found {
+                                let sa: i64 = if signs % 2 == 0 { -1 } else { 1 }
+                                let sb: i64 = if signs / 2 == 0 { -1 } else { 1 }
+                                let rotated: Vec<Point> = []
+                                for p in scanners[i] { rotated.push(rotate(p, a, b, sa, sb)) }
+                                let counts = Map.new<Point, i64>()
+                                for p in beacons.items_view() { for q in rotated {
+                                    let d = sub(p, q)
+                                    let n = (counts.lookup(d) ?? 0) + 1
+                                    counts.insert(d, n)
+                                    if n >= 12 { offset = d; found = true }
+                                } }
+                                if found { transformed = move rotated }
+                            }
+                        }
+                    }
+                } }
+                if found {
+                    for p in transformed { beacons.insert(add(p, offset)) }
+                    positions.push(offset)
+                    done[i] = 1
+                    remaining = remaining - 1
+                    progress = true
+                }
+            }
+        }
+        demand(progress)
+    }
+    if part == 1 { return beacons.len().to_i64() }
+    let best: i64 = 0
+    for a in positions { for b in positions { let d = sub(a, b); best = high(best, abs(d.x) + abs(d.y) + abs(d.z)) } }
+    best
+}
+
+fn day20(s: str, part: u64) -> i64 {
+    let rows = lines(s)
+    demand(rows.len() >= 2 && rows[0].len() == 512)
+    let algorithm = rows[0].clone()
+    for i in 0..algorithm.len() { demand(algorithm.byte(i) == 35 || algorithm.byte(i) == 46) }
+    let w = rows[1].len()
+    let h = rows.len() - 1
+    let image = ints(w * h, 0)
+    for y in 0..h {
+        demand(rows[y + 1].len() == w)
+        for x in 0..w {
+            let c = rows[y + 1].byte(x)
+            demand(c == 35 || c == 46)
+            image[y * w + x] = if c == 35 { 1 } else { 0 }
+        }
+    }
+    let background: i64 = 0
+    for step in 0..(if part == 1 { 2u64 } else { 50u64 }) {
+        let next = ints((w + 2) * (h + 2), 0)
+        for y in 0..h + 2 { for x in 0..w + 2 {
+            let index: u64 = 0
+            for dy in 0..3 { for dx in 0..3 {
+                let xx = x.to_i64() + dx.to_i64() - 2
+                let yy = y.to_i64() + dy.to_i64() - 2
+                let bit = if xx >= 0 && yy >= 0 && xx < w.to_i64() && yy < h.to_i64() { image[yy.to_u64() * w + xx.to_u64()] } else { background }
+                index = index * 2 + bit.to_u64()
+            } }
+            next[y * (w + 2) + x] = if algorithm.byte(index) == 35 { 1 } else { 0 }
+        } }
+        background = if algorithm.byte(if background == 0 { 0 } else { 511 }) == 35 { 1 } else { 0 }
+        image = move next
+        w = w + 2
+        h = h + 2
+    }
+    demand(background == 0)
+    let total: i64 = 0
+    for n in image { total = total + n }
+    total
+}
+
+@derive(Copy)
+struct Wins { first: i64, second: i64 }
+fn universes(p: u64, q: u64, a: u64, b: u64, mut memo: Map<u64, Wins>) -> Wins {
+    if b >= 21 { return Wins { first: 0, second: 1 } }
+    let key = ((p * 11 + q) * 21 + a) * 21 + b
+    if memo.lookup(key) is .Some(w) { return w }
+    let frequencies: Vec<i64> = [1, 3, 6, 7, 6, 3, 1]
+    let first: i64 = 0
+    let second: i64 = 0
+    for i in 0..7 {
+        let position = (p + i + 2) % 10 + 1
+        let w = universes(q, position, b, a + position, mut memo)
+        first = first + w.second * frequencies[i]
+        second = second + w.first * frequencies[i]
+    }
+    let result = Wins { first, second }
+    memo.insert(key, result)
+    result
+}
+fn day21(s: str, part: u64) -> i64 {
+    let rows = lines(s)
+    demand(rows.len() == 2)
+    let positions = ints(2, 0)
+    for i in 0..2 {
+        let player = i + 1
+        let prefix = "Player $player starting position: "
+        demand(rows[i].starts_with(prefix))
+        positions[i] = number(rows[i][prefix.len()..rows[i].len()])
+        demand(positions[i] >= 1 && positions[i] <= 10)
+    }
+    if part == 2 {
+        let memo = Map.new<u64, Wins>()
+        let w = universes(positions[0].to_u64(), positions[1].to_u64(), 0, 0, mut memo)
+        return high(w.first, w.second)
+    }
+    let scores = ints(2, 0)
+    let die: i64 = 1
+    let rolls: i64 = 0
+    let turn: u64 = 0
+    while scores[0] < 1000 && scores[1] < 1000 {
+        let movement: i64 = 0
+        for i in 0..3 { movement = movement + die; die = die % 100 + 1 }
+        rolls = rolls + 3
+        positions[turn] = (positions[turn] + movement - 1) % 10 + 1
+        scores[turn] = scores[turn] + positions[turn]
+        turn = 1 - turn
+    }
+    low(scores[0], scores[1]) * rolls
+}
+
+@derive(Copy, Eq, Hash)
+struct Cube { x0: i64, x1: i64, y0: i64, y1: i64, z0: i64, z1: i64 }
+fn overlap(a: Cube, b: Cube) -> Cube {
+    Cube { x0: high(a.x0, b.x0), x1: low(a.x1, b.x1), y0: high(a.y0, b.y0), y1: low(a.y1, b.y1), z0: high(a.z0, b.z0), z1: low(a.z1, b.z1) }
+}
+fn valid(c: Cube) -> bool { c.x0 <= c.x1 && c.y0 <= c.y1 && c.z0 <= c.z1 }
+fn day22(s: str, part: u64) -> i64 {
+    let cubes = Map.new<Cube, i64>()
+    for row in lines(s) {
+        let f = words(row)
+        demand(f.len() == 2 && (f[0] == "on" || f[0] == "off"))
+        let axes = f[1].split(",")
+        demand(axes.len() == 3)
+        let v: Vec<i64> = []
+        let prefixes: Vec<str> = ["x=", "y=", "z="]
+        for i in 0..3 {
+            demand(axes[i].starts_with(prefixes[i]))
+            let bounds = nums(axes[i][2..axes[i].len()], "..")
+            demand(bounds.len() == 2 && bounds[0] <= bounds[1])
+            v.push(bounds[0])
+            v.push(bounds[1])
+        }
+        let cube = Cube { x0: v[0], x1: v[1], y0: v[2], y1: v[3], z0: v[4], z1: v[5] }
+        if part == 1 { cube = overlap(cube, Cube { x0: -50, x1: 50, y0: -50, y1: 50, z0: -50, z1: 50 }) }
+        if valid(cube) {
+            let updates = Map.new<Cube, i64>()
+            for old in cubes.keys_view() {
+                let intersection = overlap(old, cube)
+                if valid(intersection) { updates.insert(intersection, (updates.lookup(intersection) ?? 0) - (cubes.lookup(old) ?? 0)) }
+            }
+            if f[0] == "on" { updates.insert(cube, (updates.lookup(cube) ?? 0) + 1) }
+            for c in updates.keys_view() {
+                let n = (cubes.lookup(c) ?? 0) + (updates.lookup(c) ?? 0)
+                if n == 0 { cubes.remove(c) } else { cubes.insert(c, n) }
+            }
+        }
+    }
+    let total: i64 = 0
+    for c in cubes.keys_view() { total = total + (cubes.lookup(c) ?? 0) * (c.x1 - c.x0 + 1) * (c.y1 - c.y0 + 1) * (c.z1 - c.z0 + 1) }
+    total
+}
+
+fn encode(a: Vec<i64>) -> u64 {
+    let key: u64 = 0
+    let power: u64 = 1
+    for n in a { key = key + n.to_u64() * power; power = power * 5 }
+    key
+}
+fn decode(key: u64, n: u64) -> Vec<i64> {
+    let rest = key
+    let a: Vec<i64> = []
+    for i in 0..n { a.push((rest % 5).to_i64()); rest = rest / 5 }
+    a
+}
+fn clear(a: Vec<i64>, from: u64, to: u64) -> bool {
+    let position = from
+    while position != to {
+        if position < to { position = position + 1 } else { position = position - 1 }
+        if a[position] != 0 { return false }
+    }
+    true
+}
+fn destination(a: Vec<i64>, room: u64, depth: u64, kind: i64) -> i64 {
+    let target: i64 = -1
+    for d in 0..depth {
+        let cell = a[11 + room * depth + d]
+        if cell != 0 && cell != kind { return -1 }
+        if cell == 0 { target = d.to_i64() }
+    }
+    target
+}
+fn amph_move(a: Vec<i64>, from: u64, to: u64, distance: i64, spent: i64, mut costs: Map<u64, i64>, mut queue: Vec<Item>) {
+    let next = a.clone()
+    let energies: Vec<i64> = [0, 1, 10, 100, 1000]
+    let cost = spent + distance * energies[a[from].to_u64()]
+    next[to] = next[from]
+    next[from] = 0
+    let key = encode(next)
+    if cost < (costs.lookup(key) ?? 9223372036854775807) {
+        costs.insert(key, cost)
+        push(mut queue, cost, key)
+    }
+}
+fn amph_cell(c: u8) -> i64 {
+    demand(c == 46 || (c >= 65 && c <= 68))
+    if c == 46 { 0 } else { (c - 64).to_i64() }
+}
+fn day23(s: str, part: u64) -> i64 {
+    let rows = lines(s)
+    demand((rows.len() == 5 || rows.len() == 7) && rows[0] == "#############" && rows[rows.len() - 1] == "#########")
+    demand(rows[1].len() == 13 && rows[1].byte(0) == 35 && rows[1].byte(12) == 35)
+    let a: Vec<i64> = []
+    for i in 1..12 { a.push(amph_cell(rows[1].byte(i))) }
+    let room_rows: Vec<Vec<i64>> = []
+    for i in 2..rows.len() - 1 {
+        let row: Vec<i64> = []
+        let start: u64 = if i == 2 { 3 } else { 1 }
+        demand(rows[i].len() == if i == 2 { 13 } else { 9 })
+        for c in 0..rows[i].len() {
+            if c >= start && c <= start + 6 && (c - start) % 2 == 0 { row.push(amph_cell(rows[i].byte(c))) }
+            else { demand(rows[i].byte(c) == 35) }
+        }
+        if i == 3 && rows.len() == 5 && part == 2 {
+            let first: Vec<i64> = [4, 3, 2, 1]
+            let second: Vec<i64> = [4, 2, 1, 3]
+            room_rows.push(move first)
+            room_rows.push(move second)
+        }
+        room_rows.push(move row)
+    }
+    let depth = room_rows.len()
+    let counts = ints(5, 0)
+    for n in a { counts[n.to_u64()] = counts[n.to_u64()] + 1 }
+    for r in 0..4 {
+        demand(a[2 + 2 * r] == 0)
+        let occupied = false
+        for d in 0..depth {
+            let n = room_rows[d][r]
+            if n > 0 { occupied = true } else { demand(!occupied) }
+            a.push(n)
+            counts[n.to_u64()] = counts[n.to_u64()] + 1
+        }
+    }
+    for k in 1..5 { demand(counts[k] == depth.to_i64()) }
+    let goal = ints(11, 0)
+    for r in 0..4 { for d in 0..depth { goal.push(r.to_i64() + 1) } }
+    let target = encode(goal)
+    let start = encode(a)
+    let costs = Map.new<u64, i64>()
+    costs.insert(start, 0)
+    let queue: Vec<Item> = []
+    push(mut queue, 0, start)
+    let stops: Vec<u64> = [0, 1, 3, 5, 7, 9, 10]
+    while queue.len() > 0 {
+        let item = pop(mut queue)
+        if item.cost == (costs.lookup(item.key) ?? -1) {
+            if item.key == target { return item.cost }
+            let state = decode(item.key, 11 + 4 * depth)
+            for p in 0..11 {
+                if state[p] > 0 {
+                    let home = state[p].to_u64() - 1
+                    let door = 2 + 2 * home
+                    let dest = destination(state, home, depth, state[p])
+                    if dest >= 0 && clear(state, p, door) {
+                        amph_move(state, p, 11 + home * depth + dest.to_u64(), abs(p.to_i64() - door.to_i64()) + dest + 1, item.cost, mut costs, mut queue)
+                    }
+                }
+            }
+            for r in 0..4 {
+                let top: u64 = 0
+                while top < depth && state[11 + r * depth + top] == 0 { top = top + 1 }
+                if top < depth {
+                    let origin = 11 + r * depth + top
+                    let kind = state[origin]
+                    let home = kind.to_u64() - 1
+                    let settled = r == home
+                    for d in top..depth { if state[11 + r * depth + d] != kind { settled = false } }
+                    if !settled {
+                        let door = 2 + 2 * r
+                        if r != home {
+                            let dest = destination(state, home, depth, kind)
+                            let other = 2 + 2 * home
+                            if dest >= 0 && clear(state, door, other) {
+                                amph_move(state, origin, 11 + home * depth + dest.to_u64(), top.to_i64() + dest + 2 + abs(door.to_i64() - other.to_i64()), item.cost, mut costs, mut queue)
+                            }
+                        }
+                        for p in stops {
+                            if clear(state, door, p) { amph_move(state, origin, p, top.to_i64() + 1 + abs(door.to_i64() - p.to_i64()), item.cost, mut costs, mut queue) }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    demand(false)
+    0
+}
+
+@derive(Copy)
+struct Instruction { op: u64, target: u64, reg: i64, value: i64 }
+@derive(Copy, Eq, Hash)
+struct Registers { w: i64, x: i64, y: i64, z: i64 }
+fn register(s: str) -> i64 {
+    if s == "w" { 0 } else { if s == "x" { 1 } else { if s == "y" { 2 } else { if s == "z" { 3 } else { -1 } } } }
+}
+fn canonical_row(s: str) -> str {
+    let result = ""
+    let first = true
+    for word in words(s) {
+        if !first { result.push(" ") }
+        result.push(word)
+        first = false
+    }
+    result
+}
+fn execute(program: Vec<Instruction>, initial: Registers, digit: i64) -> Option<Registers> {
+    let values: Vec<i64> = [initial.w, initial.x, initial.y, initial.z]
+    for ins in program {
+        let a = values[ins.target]
+        let b = if ins.reg >= 0 { values[ins.reg.to_u64()] } else { ins.value }
+        if ins.op == 0 { values[ins.target] = digit }
+        if ins.op == 1 { values[ins.target] = a + b }
+        if ins.op == 2 { values[ins.target] = a * b }
+        if ins.op == 3 {
+            if b == 0 { return .None }
+            values[ins.target] = a / b
+        }
+        if ins.op == 4 {
+            if a < 0 || b <= 0 { return .None }
+            values[ins.target] = a % b
+        }
+        if ins.op == 5 { values[ins.target] = if a == b { 1 } else { 0 } }
+    }
+    .Some(Registers { w: values[0], x: values[1], y: values[2], z: values[3] })
+}
+fn monad(rows: Vec<str>, blocks: Vec<Vec<Instruction>>, part: u64) -> str {
+    if rows.len() % 18 != 0 || blocks.len() * 18 != rows.len() { return "" }
+    let pattern: Vec<str> = ["inp w", "mul x 0", "add x z", "mod x 26", "", "", "eql x w", "eql x 0", "mul y 0", "add y 25", "mul y x", "add y 1", "mul z y", "mul y 0", "add y w", "", "mul y x", "add z y"]
+    let stack: Vec<Item> = []
+    let digits = ints(blocks.len(), 0)
+    for i in 0..blocks.len() {
+        if blocks[i].len() != 18 { return "" }
+        for j in 0..18 { if pattern[j] != "" && canonical_row(rows[i * 18 + j]) != pattern[j] { return "" } }
+        let a = blocks[i][4]
+        let b = blocks[i][5]
+        let c = blocks[i][15]
+        if a.op != 3 || a.target != 3 || b.op != 1 || b.target != 1 || c.op != 1 || c.target != 2 || a.reg >= 0 || b.reg >= 0 || c.reg >= 0 { return "" }
+        if (a.value != 1 && a.value != 26) || c.value < 0 || c.value > 16 || (a.value == 1 && b.value <= 9 && b.value > -25) { return "" }
+        if a.value == 1 { stack.push(Item { cost: c.value, key: i }) }
+        else {
+            if stack.len() == 0 { return "" }
+            let previous = stack[stack.len() - 1]
+            stack.truncate(stack.len() - 1)
+            let delta = previous.cost + b.value
+            let lo = high(1, 1 - delta)
+            let hi = low(9, 9 - delta)
+            demand(lo <= hi)
+            digits[previous.key] = if part == 1 { hi } else { lo }
+            digits[i] = digits[previous.key] + delta
+        }
+    }
+    if stack.len() > 0 { return "" }
+    let result = ""
+    for n in digits { result.push("$n") }
+    result
+}
+fn day24(s: str, part: u64) -> str {
+    let rows = lines(s)
+    let blocks: Vec<Vec<Instruction>> = []
+    let preamble: Vec<Instruction> = []
+    let operations: Vec<str> = ["inp", "add", "mul", "div", "mod", "eql"]
+    for row in rows {
+        let f = words(row)
+        demand(f.len() >= 2)
+        let op: u64 = 6
+        for i in 0..6 { if f[0] == operations[i] { op = i } }
+        let target = register(f[1])
+        demand(op < 6 && target >= 0 && f.len() == if op == 0 { 2 } else { 3 })
+        let reg: i64 = -1
+        let value: i64 = 0
+        if op != 0 { reg = register(f[2]); if reg < 0 { value = number(f[2]) } }
+        let ins = Instruction { op, target: target.to_u64(), reg, value }
+        if op == 0 { let empty: Vec<Instruction> = []; blocks.push(move empty) }
+        if blocks.len() == 0 { preamble.push(ins) } else { blocks[blocks.len() - 1].push(ins) }
+    }
+    demand(blocks.len() > 0)
+    let zero = Registers { w: 0, x: 0, y: 0, z: 0 }
+    let model = monad(rows, blocks, part)
+    if model.len() == 0 {
+        let states = Map.new<Registers, str>()
+        let initial = execute(preamble, zero, 0)
+        demand(initial.is_some())
+        if initial is .Some(v) { states.insert(v, "") }
+        for block in blocks {
+            let following = Map.new<Registers, str>()
+            for state in states.keys_view() {
+                let prefix = states.lookup(state) ?? ""
+                for digit in 1..10 {
+                    if execute(block, state, digit.to_i64()) is .Some(result) {
+                        let candidate = "$prefix$digit"
+                        let previous = following.lookup(result) ?? ""
+                        if previous == "" || (part == 1 && candidate > previous) || (part == 2 && candidate < previous) { following.insert(result, candidate.clone()) }
+                    }
+                }
+            }
+            states = move following
+        }
+        for state in states.keys_view() {
+            if state.z == 0 {
+                let candidate = states.lookup(state) ?? ""
+                if model == "" || (part == 1 && candidate > model) || (part == 2 && candidate < model) { model = candidate.clone() }
+            }
+        }
+    }
+    demand(model.len() == blocks.len())
+    let verified = execute(preamble, zero, 0)
+    demand(verified.is_some())
+    let state = zero
+    if verified is .Some(v) { state = v }
+    for i in 0..blocks.len() {
+        let result = execute(blocks[i], state, (model.byte(i) - 48).to_i64())
+        demand(result.is_some())
+        if result is .Some(v) { state = v }
+    }
+    demand(state.z == 0)
+    model
+}
+
+fn day25(s: str) -> i64 {
+    let rows = lines(s)
+    demand(rows.len() > 0)
+    let w = rows[0].len()
+    let h = rows.len()
+    let a: Vec<i64> = []
+    for row in rows {
+        demand(row.len() == w)
+        for i in 0..w {
+            let c = row.byte(i)
+            demand(c == 46 || c == 62 || c == 118)
+            a.push(if c == 46 { 0 } else { if c == 62 { 1 } else { 2 } })
+        }
+    }
+    let seen = Set.new<str>()
+    let step: i64 = 0
+    while true {
+        demand(seen.insert(state_key(a)))
+        step = step + 1
+        let moved = false
+        let east = a.clone()
+        for y in 0..h { for x in 0..w {
+            let i = y * w + x
+            let j = y * w + (x + 1) % w
+            if a[i] == 1 && a[j] == 0 { east[i] = 0; east[j] = 1; moved = true }
+        } }
+        let south = east.clone()
+        for y in 0..h { for x in 0..w {
+            let i = y * w + x
+            let j = (y + 1) % h * w + x
+            if east[i] == 2 && east[j] == 0 { south[i] = 0; south[j] = 2; moved = true }
+        } }
+        if !moved { return step }
+        a = move south
+    }
+    0
+}

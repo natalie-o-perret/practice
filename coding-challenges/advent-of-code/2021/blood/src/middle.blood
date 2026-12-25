@@ -1,0 +1,445 @@
+namespace aoc2021
+
+@derive(Copy, Eq, Hash)
+struct Walk { cave: u64, mask: u64, used: bool }
+
+fn cave_id(mut names: Vec<str>, name: str) -> u64 {
+    demand(name.len() > 0)
+    let lower = name.byte(0) >= 97
+    for i in 0..name.len() {
+        let c = name.byte(i)
+        demand(if lower { c >= 97 && c <= 122 } else { c >= 65 && c <= 90 })
+    }
+    for i in 0..names.len() { if names[i] == name { return i } }
+    names.push(name.clone())
+    names.len() - 1
+}
+
+fn day12(s: str, part: u64) -> i64 {
+    let names: Vec<str> = []
+    let edges: Vec<Item> = []
+    for row in lines(s) {
+        let f = row.split("-")
+        demand(f.len() == 2)
+        let a = cave_id(mut names, f[0])
+        let b = cave_id(mut names, f[1])
+        edges.push(Item { cost: a.to_i64(), key: b })
+        edges.push(Item { cost: b.to_i64(), key: a })
+    }
+    let count = names.len()
+    let start = cave_id(mut names, "start")
+    let end = cave_id(mut names, "end")
+    demand(names.len() == count)
+    let flags: Vec<u64> = []
+    let next: u64 = 1
+    for name in names {
+        let bit: u64 = 0
+        if name.byte(0) >= 97 {
+            demand(next < (1u64 << 63))
+            bit = next
+            next = next * 2
+        }
+        flags.push(bit)
+    }
+    let states: Vec<Walk> = [Walk { cave: start, mask: flags[start], used: part == 1 }]
+    let indexes = Map.new<Walk, u64>()
+    indexes.insert(states[0], 0)
+    let graph: Vec<Vec<u64>> = []
+    let at: u64 = 0
+    while at < states.len() {
+        let state = states[at]
+        let following: Vec<u64> = []
+        if state.cave != end {
+            for edge in edges {
+                if edge.cost.to_u64() == state.cave && edge.key != start {
+                    let bit = flags[edge.key]
+                    let visited = (state.mask & bit) != 0
+                    if !visited || !state.used {
+                        let dest = Walk { cave: edge.key, mask: state.mask | bit, used: state.used || visited }
+                        let index = indexes.lookup(dest) ?? states.len()
+                        if index == states.len() {
+                            indexes.insert(dest, index)
+                            states.push(dest)
+                        }
+                        if !following.contains(index) { following.push(index) }
+                    }
+                }
+            }
+        }
+        graph.push(move following)
+        at = at + 1
+    }
+    let relevant = ints(states.len(), 0)
+    for i in 0..states.len() { if states[i].cave == end { relevant[i] = 1 } }
+    let changed = true
+    while changed {
+        changed = false
+        for i in 0..states.len() {
+            if relevant[i] == 0 {
+                for j in graph[i] {
+                    if relevant[j] != 0 { relevant[i] = 1; changed = true }
+                }
+            }
+        }
+    }
+    let degree = ints(states.len(), 0)
+    let counts = ints(states.len(), 0)
+    counts[0] = 1
+    let expected: u64 = 0
+    for i in 0..states.len() {
+        if relevant[i] != 0 {
+            expected = expected + 1
+            for j in graph[i] { if relevant[j] != 0 { degree[j] = degree[j] + 1 } }
+        }
+    }
+    let queue: Vec<u64> = []
+    for i in 0..states.len() { if relevant[i] != 0 && degree[i] == 0 { queue.push(i) } }
+    at = 0
+    let total: i64 = 0
+    while at < queue.len() {
+        let i = queue[at]
+        if states[i].cave == end { total = total + counts[i] }
+        for j in graph[i] {
+            if relevant[j] != 0 {
+                counts[j] = counts[j] + counts[i]
+                degree[j] = degree[j] - 1
+                if degree[j] == 0 { queue.push(j) }
+            }
+        }
+        at = at + 1
+    }
+    demand(at == expected)
+    total
+}
+
+fn day13(s: str, part: u64) -> str {
+    let dots = Set.new<Point>()
+    let folds: Vec<Item> = []
+    for row in lines(s) {
+        if row.starts_with("fold along ") {
+            let tail = row[11..row.len()].clone()
+            let f = tail.split("=")
+            demand(f.len() == 2 && (f[0] == "x" || f[0] == "y"))
+            folds.push(Item { cost: number(f[1]), key: if f[0] == "x" { 0 } else { 1 } })
+        } else {
+            let f = nums(row, ",")
+            demand(f.len() == 2)
+            dots.insert(point(f[0], f[1]))
+        }
+    }
+    demand(dots.len() > 0 && folds.len() > 0)
+    for fold in folds {
+        let next = Set.new<Point>()
+        for p in dots.items_view() {
+            let x = if fold.key == 0 && p.x > fold.cost { 2 * fold.cost - p.x } else { p.x }
+            let y = if fold.key == 1 && p.y > fold.cost { 2 * fold.cost - p.y } else { p.y }
+            next.insert(point(x, y))
+        }
+        dots = move next
+        if part == 1 { return "${dots.len()}" }
+    }
+    let minx: i64 = 0
+    let miny: i64 = 0
+    let maxx: i64 = -9223372036854775807
+    let maxy: i64 = -9223372036854775807
+    for p in dots.items_view() {
+        minx = low(minx, p.x)
+        miny = low(miny, p.y)
+        maxx = high(maxx, p.x)
+        maxy = high(maxy, p.y)
+    }
+    let out = ""
+    for yy in 0..(maxy - miny + 1).to_u64() {
+        if yy > 0 { out.push("\n") }
+        for xx in 0..(maxx - minx + 1).to_u64() {
+            out.push(if dots.contains(point(minx + xx.to_i64(), miny + yy.to_i64())) { "#" } else { "." })
+        }
+    }
+    out
+}
+
+fn letter(c: u8) -> u64 {
+    demand(c >= 65 && c <= 90)
+    (c - 65).to_u64()
+}
+fn day14(s: str, part: u64) -> i64 {
+    let rows = lines(s)
+    demand(rows.len() > 0)
+    let template = rows[0].clone()
+    let rules = ints(676, -1)
+    for i in 1..rows.len() {
+        let f = rows[i].split(" -> ")
+        demand(f.len() == 2 && f[0].len() == 2 && f[1].len() == 1)
+        let k = letter(f[0].byte(0)) * 26 + letter(f[0].byte(1))
+        demand(rules[k] == -1)
+        rules[k] = letter(f[1].byte(0)).to_i64()
+    }
+    let pairs = ints(676, 0)
+    for i in 0..template.len() {
+        let a = letter(template.byte(i))
+        if i + 1 < template.len() {
+            let k = a * 26 + letter(template.byte(i + 1))
+            pairs[k] = pairs[k] + 1
+        }
+    }
+    for step in 0..(if part == 1 { 10u64 } else { 40u64 }) {
+        let next = ints(676, 0)
+        for k in 0..676 {
+            if rules[k] < 0 { next[k] = next[k] + pairs[k] }
+            else {
+                let a = k / 26 * 26 + rules[k].to_u64()
+                let b = rules[k].to_u64() * 26 + k % 26
+                next[a] = next[a] + pairs[k]
+                next[b] = next[b] + pairs[k]
+            }
+        }
+        pairs = move next
+    }
+    let counts = ints(26, 0)
+    counts[letter(template.byte(template.len() - 1))] = 1
+    for k in 0..676 { counts[k / 26] = counts[k / 26] + pairs[k] }
+    let smallest: i64 = 9223372036854775807
+    let largest: i64 = 0
+    for n in counts { if n > 0 { smallest = low(smallest, n); largest = high(largest, n) } }
+    largest - smallest
+}
+
+fn day15(s: str, part: u64) -> i64 {
+    let rows = grid(s)
+    let ow = rows[0].len()
+    let oh = rows.len()
+    for row in rows { for n in row { demand(n > 0) } }
+    let factor: u64 = if part == 1 { 1 } else { 5 }
+    let w = ow * factor
+    let h = oh * factor
+    let distances = ints(w * h, 9223372036854775807)
+    distances[0] = 0
+    let queue: Vec<Item> = []
+    push(mut queue, 0, 0)
+    while queue.len() > 0 {
+        let item = pop(mut queue)
+        if distances[item.key] == item.cost {
+            if item.key == w * h - 1 { return item.cost }
+            let ns = neighbours(item.key, w, h)
+            for j in ns {
+                let x = j % w
+                let y = j / w
+                let risk = (rows[y % oh][x % ow] + (x / ow + y / oh).to_i64() - 1) % 9 + 1
+                let candidate = item.cost + risk
+                if candidate < distances[j] {
+                    distances[j] = candidate
+                    push(mut queue, candidate, j)
+                }
+            }
+        }
+    }
+    demand(false)
+    0
+}
+
+@derive(Copy)
+struct Packet { at: u64, versions: i64, value: i64 }
+fn read_bits(a: Vec<i64>, at: u64, n: u64) -> i64 {
+    demand(at + n <= a.len())
+    let value: i64 = 0
+    for i in at..at + n { value = value * 2 + a[i] }
+    value
+}
+fn packet(a: Vec<i64>, start: u64) -> Packet {
+    let versions = read_bits(a, start, 3)
+    let kind = read_bits(a, start + 3, 3)
+    let at = start + 6
+    if kind == 4 {
+        let value: i64 = 0
+        while true {
+            let more = read_bits(a, at, 1)
+            value = value * 16 + read_bits(a, at + 1, 4)
+            at = at + 5
+            if more == 0 { break }
+        }
+        return Packet { at, versions, value }
+    }
+    let mode = read_bits(a, at, 1)
+    at = at + 1
+    let end = a.len()
+    let count: u64 = 0
+    if mode == 0 {
+        let size = read_bits(a, at, 15).to_u64()
+        at = at + 15
+        end = at + size
+        demand(end <= a.len())
+    } else {
+        count = read_bits(a, at, 11).to_u64()
+        at = at + 11
+    }
+    let children: Vec<i64> = []
+    while (mode == 0 && at < end) || (mode == 1 && children.len() < count) {
+        let p = packet(a, at)
+        at = p.at
+        versions = versions + p.versions
+        children.push(p.value)
+    }
+    demand((mode != 0 || at == end) && children.len() > 0 && (kind < 5 || children.len() == 2))
+    let value = children[0]
+    if kind == 0 || kind == 1 {
+        value = if kind == 0 { 0 } else { 1 }
+        for n in children { value = if kind == 0 { value + n } else { value * n } }
+    }
+    if kind == 2 { for n in children { value = low(value, n) } }
+    if kind == 3 { for n in children { value = high(value, n) } }
+    if kind >= 5 {
+        let yes = if kind == 5 { children[0] > children[1] } else { if kind == 6 { children[0] < children[1] } else { children[0] == children[1] } }
+        value = if yes { 1 } else { 0 }
+    }
+    Packet { at, versions, value }
+}
+fn day16(source: str, part: u64) -> i64 {
+    let s = source.trim()
+    demand(s.len() > 0)
+    let a: Vec<i64> = []
+    for i in 0..s.len() {
+        let c = s.byte(i)
+        let n: i64 = if c >= 48 && c <= 57 { (c - 48).to_i64() } else { if c >= 65 && c <= 70 { (c - 55).to_i64() } else { if c >= 97 && c <= 102 { (c - 87).to_i64() } else { -1 } } }
+        demand(n >= 0)
+        for j in 0..4 { a.push(((n.to_u64() >> (3 - j)) & 1).to_i64()) }
+    }
+    let p = packet(a, 0)
+    for i in p.at..a.len() { demand(a[i] == 0) }
+    if part == 1 { p.versions } else { p.value }
+}
+
+fn floor_div(a: i64, b: i64) -> i64 {
+    let q = a / b
+    if a < 0 && a % b != 0 { q - 1 } else { q }
+}
+fn day17(source: str, part: u64) -> i64 {
+    let s = source.trim()
+    demand(s.starts_with("target area: x="))
+    let tail = s[15..s.len()].clone()
+    let f = tail.split(", y=")
+    demand(f.len() == 2)
+    let xx = nums(f[0], "..")
+    let yy = nums(f[1], "..")
+    demand(xx.len() == 2 && yy.len() == 2 && xx[0] <= xx[1] && yy[0] <= yy[1])
+    let hits = Set.new<Point>()
+    let best: i64 = 0
+    for v in 0..(high(xx[1], 0) - low(xx[0], 0) + 1).to_u64() {
+        let initial = low(xx[0], 0) + v.to_i64()
+        let vx = initial
+        let x: i64 = 0
+        let time: i64 = 0
+        while true {
+            time = time + 1
+            x = x + vx
+            vx = vx - sign(vx)
+            if x >= xx[0] && x <= xx[1] {
+                demand(!(vx == 0 && yy[0] <= 0 && yy[1] >= 0))
+                let limit = if vx == 0 { 2 * high(abs(yy[0]), abs(yy[1])) } else { time }
+                let t = time
+                while t <= limit {
+                    let offset = t * (t - 1) / 2
+                    let lo = -floor_div(-yy[0] - offset, t)
+                    let hi = floor_div(yy[1] + offset, t)
+                    if lo <= hi {
+                        for k in 0..(hi - lo + 1).to_u64() {
+                            let vy = lo + k.to_i64()
+                            hits.insert(point(initial, vy))
+                            best = high(best, if vy > 0 { vy * (vy + 1) / 2 } else { 0 })
+                        }
+                    }
+                    t = t + 1
+                }
+            }
+            if vx == 0 || (vx > 0 && x > xx[1]) || (vx < 0 && x < xx[0]) { break }
+        }
+    }
+    demand(hits.len() > 0)
+    if part == 1 { best } else { hits.len().to_i64() }
+}
+
+@derive(Copy)
+struct Leaf { value: i64, depth: u64 }
+fn snail_parse(s: str, start: u64, depth: u64, mut leaves: Vec<Leaf>) -> u64 {
+    demand(start < s.len())
+    if s.byte(start) == 91 {
+        let at = snail_parse(s, start + 1, depth + 1, mut leaves)
+        demand(at < s.len() && s.byte(at) == 44)
+        at = snail_parse(s, at + 1, depth + 1, mut leaves)
+        demand(at < s.len() && s.byte(at) == 93)
+        return at + 1
+    }
+    let at = start
+    while at < s.len() && s.byte(at) >= 48 && s.byte(at) <= 57 { at = at + 1 }
+    demand(at > start && depth > 0)
+    leaves.push(Leaf { value: number(s[start..at]), depth })
+    at
+}
+fn snail(s: str) -> Vec<Leaf> {
+    let leaves: Vec<Leaf> = []
+    demand(s.len() > 0 && s.byte(0) == 91)
+    let at = snail_parse(s, 0, 0, mut leaves)
+    demand(at == s.len())
+    leaves
+}
+fn snail_add(a: Vec<Leaf>, b: Vec<Leaf>) -> Vec<Leaf> {
+    let out: Vec<Leaf> = []
+    for n in a { out.push(Leaf { value: n.value, depth: n.depth + 1 }) }
+    for n in b { out.push(Leaf { value: n.value, depth: n.depth + 1 }) }
+    while true {
+        let changed = false
+        for i in 0..out.len() - 1 {
+            if !changed && out[i].depth > 4 && out[i].depth == out[i + 1].depth {
+                if i > 0 { out[i - 1] = Leaf { value: out[i - 1].value + out[i].value, depth: out[i - 1].depth } }
+                if i + 2 < out.len() { out[i + 2] = Leaf { value: out[i + 2].value + out[i + 1].value, depth: out[i + 2].depth } }
+                out[i] = Leaf { value: 0, depth: out[i].depth - 1 }
+                for j in i + 1..out.len() - 1 { out[j] = out[j + 1] }
+                out.truncate(out.len() - 1)
+                changed = true
+            }
+        }
+        if !changed {
+            for i in 0..out.len() {
+                if !changed && out[i].value >= 10 {
+                    let n = out[i]
+                    out.push(n)
+                    let j = out.len() - 1
+                    while j > i + 1 { out[j] = out[j - 1]; j = j - 1 }
+                    out[i] = Leaf { value: n.value / 2, depth: n.depth + 1 }
+                    out[i + 1] = Leaf { value: (n.value + 1) / 2, depth: n.depth + 1 }
+                    changed = true
+                }
+            }
+            if !changed { break }
+        }
+    }
+    out
+}
+fn magnitude(a: Vec<Leaf>) -> i64 {
+    let stack: Vec<Leaf> = []
+    for n in a {
+        stack.push(n)
+        while stack.len() >= 2 && stack[stack.len() - 1].depth == stack[stack.len() - 2].depth {
+            let r = stack[stack.len() - 1]
+            let l = stack[stack.len() - 2]
+            demand(l.depth > 0)
+            stack.truncate(stack.len() - 2)
+            stack.push(Leaf { value: 3 * l.value + 2 * r.value, depth: l.depth - 1 })
+        }
+    }
+    demand(stack.len() == 1 && stack[0].depth == 0)
+    stack[0].value
+}
+fn day18(s: str, part: u64) -> i64 {
+    let numbers: Vec<Vec<Leaf>> = []
+    for row in lines(s) { numbers.push(snail(row)) }
+    demand(numbers.len() > 0)
+    if part == 1 {
+        let total = numbers[0].clone()
+        for i in 1..numbers.len() { total = snail_add(total, numbers[i]) }
+        return magnitude(total)
+    }
+    demand(numbers.len() >= 2)
+    let best: i64 = 0
+    for i in 0..numbers.len() { for j in 0..numbers.len() { if i != j { best = high(best, magnitude(snail_add(numbers[i], numbers[j]))) } } }
+    best
+}
