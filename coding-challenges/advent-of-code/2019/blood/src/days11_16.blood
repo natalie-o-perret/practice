@@ -1,0 +1,261 @@
+namespace aoc2019
+
+fn day11(s: str, part: u64) -> str {
+    let v = machine(program(s))
+    let painted = Map.new<str, i64>()
+    let colours = Map.new<str, i64>()
+    let p = point(0, 0)
+    let d: i64 = 0
+    if part == 2 { colours.insert(key(p), 1) }
+    let pending = false
+    let value: i64 = 0
+    let pair = Vec.new<i64>()
+    while v[2] == 0 {
+        let result = resume(mut v, value, pending, 10000000)
+        pending = false
+        if v[3] == 1 { demand(pair.len() == 0); value = mg(colours, key(p), 0); pending = true }
+        if v[3] == 2 {
+            demand(result == 0 || result == 1)
+            pair.push(result)
+            if pair.len() == 2 {
+                colours.insert(key(p), pair[0]); painted.insert(key(p), 1)
+                d = (d + if pair[1] == 0 { 3 } else { 1 }) % 4
+                p = step(p, d); pair.clear()
+            }
+        }
+    }
+    demand(pair.len() == 0)
+    if part == 1 { return "${painted.len()}" }
+    let minx: i64 = 9223372036854775807; let maxx: i64 = -9223372036854775807
+    let miny = minx; let maxy = maxx
+    let keys = colours.keys_view()
+    for k in keys { if mg(colours, k, 0) == 1 {
+        let xy = split(k, ","); let x = number(xy[0]); let y = number(xy[1])
+        minx = low(minx, x); maxx = high(maxx, x); miny = low(miny, y); maxy = high(maxy, y)
+    } }
+    if minx > maxx { return "" }
+    let out = ""; let y = miny
+    while y <= maxy {
+        if y > miny { out.push("\n") }
+        let last = maxx
+        while last >= minx && mg(colours, key(point(last, y)), 0) == 0 { last = last - 1 }
+        let x = minx
+        while x <= last { out.push(if mg(colours, key(point(x, y)), 0) == 1 { "#" } else { " " }); x = x + 1 }
+        y = y + 1
+    }
+    out
+}
+fn moons(s: str) -> Vec<i64> {
+    let out = Vec.new<i64>(); let rows = lines(s)
+    demand(rows.len() > 0)
+    for row in rows {
+        demand(row.starts_with("<x=") && row.ends_with(">"))
+        let f = split(text(row, 1, row.len() - 1), ", ")
+        demand(f.len() == 3 && f[0].starts_with("x=") && f[1].starts_with("y=") && f[2].starts_with("z="))
+        for field in f { out.push(number(text(field, 2, field.len()))) }
+    }
+    out
+}
+fn gravity(mut p: Vec<i64>, mut v: Vec<i64>) {
+    for i in 0..p.len() / 3 { for j in i + 1..p.len() / 3 { for axis in 0..3u64 {
+        let delta = sign(p[j * 3 + axis] - p[i * 3 + axis])
+        v[i * 3 + axis] = v[i * 3 + axis] + delta
+        v[j * 3 + axis] = v[j * 3 + axis] - delta
+    } } }
+    for i in 0..p.len() { p[i] = p[i] + v[i] }
+}
+fn energy(s: str, steps: u64) -> i64 {
+    let p = moons(s); let v = ints(p.len(), 0)
+    for t in 0..steps { gravity(mut p, mut v) }
+    let total: i64 = 0
+    for i in 0..p.len() / 3 {
+        let potential: i64 = 0; let kinetic: i64 = 0
+        for a in 0..3u64 { potential = potential + abs(p[i * 3 + a]); kinetic = kinetic + abs(v[i * 3 + a]) }
+        total = total + potential * kinetic
+    }
+    total
+}
+fn same_axis(p: Vec<i64>, v: Vec<i64>, initial: Vec<i64>, axis: u64) -> bool {
+    for i in 0..p.len() { if p[i] != initial[i * 3 + axis] || v[i] != 0 { return false } }
+    true
+}
+fn axis_period(initial: Vec<i64>, axis: u64) -> i64 {
+    let p = Vec.new<i64>(); let v = ints(initial.len() / 3, 0)
+    for i in 0..initial.len() / 3 { p.push(initial[i * 3 + axis]) }
+    let ticks: i64 = 0
+    while true {
+        for i in 0..p.len() { for j in i + 1..p.len() {
+            let delta = sign(p[j] - p[i]); v[i] = v[i] + delta; v[j] = v[j] - delta
+        } }
+        ticks = ticks + 1
+        for i in 0..p.len() { p[i] = p[i] + v[i] }
+        if same_axis(p, v, initial, axis) { return ticks }
+    }
+    0
+}
+fn day12(s: str, part: u64) -> i64 {
+    if part == 1 { return energy(s, 1000) }
+    let initial = moons(s); let periods = ints(3, 0)
+    for axis in 0..3u64 { periods[axis] = axis_period(initial, axis) }
+    let a = periods[0] / gcd(periods[0], periods[1]) * periods[1]
+    a / gcd(a, periods[2]) * periods[2]
+}
+fn day13(s: str, part: u64) -> i64 {
+    let v = machine(program(s)); if part == 2 { write(mut v, 0, 2) }
+    let board = Map.new<str, i64>(); let triple = Vec.new<i64>()
+    let score: i64 = 0; let ball: i64 = 0; let paddle: i64 = 0
+    let pending = false; let input: i64 = 0
+    while v[2] == 0 {
+        let result = resume(mut v, input, pending, 10000000); pending = false
+        if v[3] == 1 { demand(part == 2); input = sign(ball - paddle); pending = true }
+        if v[3] == 2 {
+            triple.push(result)
+            if triple.len() == 3 {
+                let x = triple[0]; let y = triple[1]; let tile = triple[2]
+                if x == -1 && y == 0 { score = tile }
+                else {
+                    demand(x >= 0 && y >= 0 && tile >= 0 && tile <= 4)
+                    board.insert(key(point(x, y)), tile)
+                    if tile == 3 { paddle = x }; if tile == 4 { ball = x }
+                }
+                triple.clear()
+            }
+        }
+    }
+    demand(triple.len() == 0)
+    if part == 2 { return score }
+    let total: i64 = 0; let keys = board.keys_view()
+    for k in keys { if mg(board, k, 0) == 2 { total = total + 1 } }
+    total
+}
+struct Ingredient { name: str, amount: i64 }
+fn ingredient(s: str) -> Ingredient {
+    let f = split(s.trim(), " ")
+    demand(f.len() == 2 && !f[1].is_empty())
+    let n = number(f[0]); demand(n > 0)
+    Ingredient { name: f[1].clone(), amount: n }
+}
+fn ore(name: str, amount: i64, recipes: Map<str, str>, mut stock: Map<str, i64>, mut active: Map<str, i64>) -> i64 {
+    if name == "ORE" { return amount }
+    let used = low(amount, mg(stock, name, 0)); let need = amount - used
+    stock.insert(name.clone(), mg(stock, name, 0) - used)
+    if need == 0 { return 0 }
+    demand(mg(active, name, 0) == 0 && recipes.contains(name))
+    active.insert(name.clone(), 1)
+    let fields = split(recipes.lookup(name) ?? "", " => ")
+    let output = ingredient(fields[1]); let batches = (need + output.amount - 1) / output.amount
+    let cost: i64 = 0; let inputs = split(fields[0], ", ")
+    for input in inputs {
+        let item = ingredient(input)
+        cost = cost + ore(item.name, item.amount * batches, recipes, mut stock, mut active)
+    }
+    active.insert(name.clone(), 0); stock.insert(name.clone(), mg(stock, name, 0) + batches * output.amount - need)
+    cost
+}
+fn fuel_ore(recipes: Map<str, str>, n: i64) -> i64 {
+    let stock = Map.new<str, i64>(); let active = Map.new<str, i64>()
+    ore("FUEL", n, recipes, mut stock, mut active)
+}
+fn day14(s: str, part: u64) -> i64 {
+    let recipes = Map.new<str, str>(); let rows = lines(s)
+    for row in rows {
+        let f = split(row, " => "); demand(f.len() == 2)
+        let product = ingredient(f[1]); demand(product.name != "ORE" && !recipes.contains(product.name))
+        recipes.insert(product.name.clone(), row.clone())
+    }
+    let one = fuel_ore(recipes, 1); demand(one > 0)
+    if part == 1 { return one }
+    let lo: i64 = 0; let hi: i64 = 1
+    while fuel_ore(recipes, hi) <= 1000000000000 { hi = hi * 2 }
+    while lo + 1 < hi {
+        let mid = lo + (hi - lo) / 2
+        if fuel_ore(recipes, mid) <= 1000000000000 { lo = mid } else { hi = mid }
+    }
+    lo
+}
+fn movement(mut v: Vec<i64>, command: i64) -> i64 {
+    let _unused = resume(mut v, 0, false, 10000000); demand(v[3] == 1)
+    let result = resume(mut v, command, true, 10000000)
+    demand(v[3] == 2 && result >= 0 && result <= 2)
+    result
+}
+fn day15(s: str, part: u64) -> i64 {
+    let positions = Vec.new<P>(); positions.push(point(0, 0))
+    let machines = Vec.new<Vec<i64>>(); machines.push(machine(program(s)))
+    let distances = ints(1, 0); let known = Map.new<str, i64>(); known.insert("0,0", 1)
+    let oxygen = point(0, 0); let oxygen_distance: i64 = -1; let head: u64 = 0
+    while head < positions.len() {
+        let p = positions[head]
+        for d in 0..4u64 {
+            let q = step(p, d.to_i64()); let k = key(q)
+            if mg(known, k, -1) == -1 {
+                let v = machines[head].clone()
+                let command = if d == 0 { 1i64 } else if d == 1 { 4i64 } else if d == 2 { 2i64 } else { 3i64 }
+                let result = movement(mut v, command)
+                known.insert(k.clone(), result)
+                if result != 0 {
+                    positions.push(q); machines.push(v); distances.push(distances[head] + 1)
+                    if result == 2 { oxygen = q; oxygen_distance = distances[head] + 1 }
+                }
+            }
+        }
+        head = head + 1
+    }
+    demand(oxygen_distance >= 0)
+    if part == 1 { return oxygen_distance }
+    let queue = Vec.new<P>(); queue.push(oxygen)
+    let seen = Map.new<str, i64>(); seen.insert(key(oxygen), 0)
+    head = 0; let longest: i64 = 0
+    while head < queue.len() {
+        let p = queue[head]; let distance = mg(seen, key(p), 0)
+        longest = high(longest, distance)
+        for d in 0..4u64 {
+            let q = step(p, d.to_i64()); let k = key(q)
+            if mg(known, k, 0) > 0 && mg(seen, k, -1) == -1 { seen.insert(k.clone(), distance + 1); queue.push(q) }
+        }
+        head = head + 1
+    }
+    longest
+}
+fn fft(mut digits: Vec<i64>, phases: u64) {
+    for phase in 0..phases {
+        let prefix = ints(digits.len() + 1, 0)
+        for i in 0..digits.len() { prefix[i + 1] = prefix[i] + digits[i] }
+        for i in 0..digits.len() {
+            let width = i + 1; let at = i; let total: i64 = 0
+            while at < digits.len() {
+                let end = if at + width < digits.len() { at + width } else { digits.len() }
+                total = total + prefix[end] - prefix[at]
+                at = at + 2 * width
+                if at < digits.len() {
+                    let stop = if at + width < digits.len() { at + width } else { digits.len() }
+                    total = total - prefix[stop] + prefix[at]
+                }
+                at = at + 2 * width
+            }
+            digits[i] = abs(total) % 10
+        }
+    }
+}
+fn day16(source: str, part: u64) -> str {
+    let s = source.trim(); demand(s.len() >= 8)
+    let original = Vec.new<i64>()
+    for i in 0..s.len() { let n = byte(s, i) - 48; demand(n >= 0 && n <= 9); original.push(n) }
+    let length = original.len() * if part == 1 { 1u64 } else { 10000u64 }
+    let offset = if part == 1 { 0u64 } else { number(text(s, 0, 7)).to_u64() }
+    demand(offset + 8 <= length)
+    let digits = Vec.new<i64>()
+    if part == 2 && offset >= length / 2 {
+        for i in offset..length { digits.push(original[i % original.len()]) }
+        for phase in 0..100u64 {
+            let i = digits.len(); let total: i64 = 0
+            while i > 0 { i = i - 1; total = (total + digits[i]) % 10; digits[i] = total }
+        }
+    } else {
+        for i in 0..length { digits.push(original[i % original.len()]) }
+        fft(mut digits, 100)
+    }
+    let start = if digits.len() == length { offset } else { 0u64 }; let out = ""
+    for i in start..start + 8 { out.push("${digits[i]}") }
+    out
+}

@@ -1,0 +1,1620 @@
+import std.strings.*
+import std.collections.*
+
+fun mapkeys(m: &Map<String, I64>): Buf<String> {
+  var out = Buf<String>()
+  for ((k, v) in m) { out.push(k.share()) }
+  out
+}
+fun String.isEmpty(&this): Bool = this.utf8.len == 0
+fun cat(a: &String, b: &String): String = "$a$b"
+partial fun decimal(n: I64): String {
+  var v = if (n > 0) -n else n
+  var out = ""
+  while (v != 0) { out = cat(chr(48 - v % 10), out); v = v / 10 }
+  if (out.len == 0) { out = "0" }
+  if (n < 0) { out = cat("-", out) }
+  out
+}
+fun mapsize(m: &Map<String, I64>): U64 = m.len()
+fun mapcoordsize(m: &Map<String, P>): U64 = m.len()
+fun seenmap(keys: &Buf<String>): Map<String, I64> {
+  var out = Map<String, I64>()
+  for (k in keys) { out.set(k.share(), 1i64) }
+  out
+}
+
+fun demand(ok: Bool) requires ok {}
+fun number(s: &String): I64 = parseI64(s.trim(), 10u32)!!
+partial fun low(a: I64, b: I64): I64 { if (a < b) { a } else { b } }
+partial fun high(a: I64, b: I64): I64 { if (a > b) { a } else { b } }
+partial fun abs(a: I64): I64 { if (a < 0) { -a } else { a } }
+partial fun bit(n: I64): I64 { 1i64 << n.checkedU64() }
+partial fun sign(a: I64): I64 { if (a < 0) { -1 } else if (a > 0) { 1 } else { 0 } }
+partial fun gcd(a: I64, b: I64): I64 {
+  var x = abs(a)
+  var y = abs(b)
+  while (y != 0) { var t = x % y; x = y; y = t }
+  x
+}
+partial fun ints(n: U64, v: I64): Buf<I64> {
+  var out = Buf<I64>()
+  for (i in 0u64 until n) { out.push(v) }
+  out
+}
+fun split(s: &String, sep: &String): Buf<String> {
+  var out = Buf<String>()
+  val f = s.split(sep)
+  for (i in 0u64 until f.size()) { out.push(f.at(i)) }
+  out
+}
+fun lines(s: &String): Buf<String> {
+  var out = Buf<String>()
+  val f = s.lines()
+  for (i in 0u64 until f.size()) {
+    val row = f.at(i).trim()
+    if ((row.utf8.len > 0)) { out.push(row) }
+  }
+  out
+}
+fun text(s: &String, a: U64, b: U64): String = s.slice(a, b)!!
+fun byte(s: &String, at: U64): I64 { val b = s.utf8
+  b[at].toI64() }
+fun chr(n: I64): String { var b = Bytes()
+  b.push(n.checkedU8())
+  String(b) }
+partial fun mg(m: &Map<String, I64>, k: &String, fallback: I64): I64 { m.get(k) ?: fallback }
+@derive(Eq, Ord)
+data P(val x: I64, val y: I64)
+fun point(x: I64, y: I64): P = P(x, y)
+partial fun key(p: P): String { val a = decimal(p.x)
+  val b = decimal(p.y)
+  "$a,$b" }
+partial fun step(p: P, d: I64): P {
+  if (d == 0) { point(p.x, p.y - 1) }
+  else if (d == 1) { point(p.x + 1, p.y) }
+  else if (d == 2) { point(p.x, p.y + 1) }
+  else { point(p.x - 1, p.y) }
+}
+partial fun program(s: &String): Buf<I64> {
+  var out = Buf<I64>()
+  var fields = split(s.trim(), ",")
+  demand(fields.len > 0)
+  for (f in fields) { demand(!f.trim().isEmpty()); out.push(number(f)) }
+  out
+}
+// Registers precede the original code and sparse address/value pairs.
+partial fun machine(code: &Buf<I64>): Buf<I64> {
+  var v = ints(5, 0)
+  v[4] = code.len.checkedI64()
+  for (n in code) { v.push(n) }
+  v
+}
+partial fun readmem(v: &Buf<I64>, address: I64): I64 {
+  demand(address >= 0)
+  if (address < v[4]) { return v[address.checkedU64() + 5] }
+  var i = v[4].checkedU64() + 5
+  while (i < v.len) {
+    if (v[i] == address) { return v[i + 1] }
+    i = i + 2
+  }
+  0
+}
+partial fun write(v: &mut Buf<I64>, address: I64, value: I64) {
+  demand(address >= 0)
+  if (address < v[4]) { v[address.checkedU64() + 5] = value; return }
+  var i = v[4].checkedU64() + 5
+  while (i < v.len) {
+    if (v[i] == address) { v[i + 1] = value; return }
+    i = i + 2
+  }
+  v.push(address); v.push(value)
+}
+partial fun parameter(v: &Buf<I64>, at: I64, mode: I64): I64 {
+  var a = readmem(v, v[0] + at)
+  demand(mode >= 0 && mode <= 2)
+  if (mode == 1) { a } else { readmem(v, a + if (mode == 2) { v[1] } else { 0 }) }
+}
+partial fun destination(v: &Buf<I64>, at: I64, mode: I64): I64 {
+  demand(mode == 0 || mode == 2)
+  readmem(v, v[0] + at) + if (mode == 2) { v[1] } else { 0 }
+}
+// Events: 0 halted, 1 needs input, 2 output, 3 instruction budget exhausted.
+partial fun resume(v: &mut Buf<I64>, input: I64, supplied: Bool, budget: I64): I64 {
+  var available = supplied
+  var ticks: I64 = 0
+  if (v[2] == 1) { v[3] = 0; return 0 }
+  while (ticks < budget) {
+    ticks = ticks + 1
+    var instruction = readmem(v, v[0])
+    demand(instruction >= 0)
+    var op = instruction % 100
+    var m1 = instruction / 100 % 10
+    var m2 = instruction / 1000 % 10
+    var m3 = instruction / 10000 % 10
+    if (op == 99) { v[2] = 1; v[3] = 0; return 0 }
+    if (op == 3) {
+      if (!available) { v[3] = 1; return 0 }
+      var dst = destination(v, 1, m1)
+      write(v, dst, input)
+      available = false
+      v[0] = v[0] + 2
+    } else if (op == 4) {
+      var out = parameter(v, 1, m1)
+      v[0] = v[0] + 2
+      v[3] = 2
+      return out
+    } else if (op == 9) {
+      v[1] = v[1] + parameter(v, 1, m1)
+      v[0] = v[0] + 2
+    } else if (op == 5 || op == 6) {
+      var a = parameter(v, 1, m1)
+      var b = parameter(v, 2, m2)
+      if ((op == 5 && a != 0) || (op == 6 && a == 0)) { demand(b >= 0); v[0] = b }
+      else { v[0] = v[0] + 3 }
+    } else {
+      demand(op == 1 || op == 2 || op == 7 || op == 8)
+      var a = parameter(v, 1, m1)
+      var b = parameter(v, 2, m2)
+      var dst = destination(v, 3, m3)
+      var c = if (op == 1) { a + b } else if (op == 2) { a * b }
+      else if ((op == 7 && a < b) || (op == 8 && a == b)) { 1i64 } else { 0i64 }
+      write(v, dst, c)
+      v[0] = v[0] + 4
+    }
+  }
+  v[3] = 3
+  0
+}
+partial fun run(v: &mut Buf<I64>, inputs: &Buf<I64>): Buf<I64> {
+  var out = Buf<I64>()
+  var cursor: U64 = 0
+  var pending = false
+  var value: I64 = 0
+  while (v[2] == 0) {
+    var result = resume(v, value, pending, 10000000)
+    pending = false
+    if (v[3] == 1) {
+      demand(cursor < inputs.len)
+      value = inputs[cursor]
+      cursor = cursor + 1
+      pending = true
+    }
+    if (v[3] == 2) { out.push(result) }
+  }
+  out
+}
+partial fun ascii(s: &String): Buf<I64> {
+  var out = Buf<I64>()
+  for (i in 0u64 until s.len) { out.push(byte(s, i)) }
+  out
+}
+partial fun output_text(values: &Buf<I64>): String {
+  var out = ""
+  for (v in values) { demand(v >= 0 && v < 128); out = cat(out, chr(v)) }
+  out
+}
+partial fun diagnostic(s: &String, part: U64, day: U64): I64 {
+  var v = machine(program(s))
+  var inputs = ints(1, if (day == 5) { if (part == 1) { 1 } else { 5 } } else { part.checkedI64() })
+  var out = run(v, inputs)
+  demand(out.len > 0)
+  out[out.len - 1]
+}
+
+partial fun day01(s: &String, part: U64): I64 {
+  var total: I64 = 0
+  var rows = lines(s)
+  demand(rows.len > 0)
+  for (row in rows) {
+    var mass = number(row)
+    demand(mass >= 0)
+    var fuel = high(0, mass / 3 - 2)
+    total = total + fuel
+    while (part == 2 && fuel > 0) { fuel = high(0, fuel / 3 - 2); total = total + fuel }
+  }
+  total
+}
+partial fun day02(s: &String, part: U64): I64 {
+  var code = program(s)
+  demand(code.len >= 3)
+  if (part == 1) {
+    var v = machine(code)
+    write(v, 1, 12); write(v, 2, 2)
+    var _unused = run(v, ints(0, 0))
+    return readmem(v, 0)
+  }
+  for (noun in 0u64 until 100u64) { for (verb in 0u64 until 100u64) {
+    var v = machine(code)
+    write(v, 1, noun.checkedI64()); write(v, 2, verb.checkedI64())
+    var _unused = run(v, ints(0, 0))
+    if (readmem(v, 0) == 19690720) { return 100 * noun.checkedI64() + verb.checkedI64() }
+  } }
+  demand(false)
+  0
+}
+partial fun wire(s: &String): Map<String, I64> {
+  var visited = Map<String, I64>()
+  var p = point(0, 0)
+  var distance: I64 = 0
+  var moves = split(s, ",")
+  for (m in moves) {
+    demand(m.len >= 2)
+    var c = byte(m, 0)
+    demand(c == 82 || c == 76 || c == 85 || c == 68)
+    var d =
+      if (c == 85) { 0i64 } else if (c == 82) { 1i64 } else if (c == 68) { 2i64 } else { 3i64 }
+    var n = number(text(m, 1, m.len))
+    demand(n > 0)
+    for (i in 0u64 until n.checkedU64()) {
+      p = step(p, d); distance = distance + 1
+      var k = key(p)
+      if (mg(visited, k, -1) == -1) { visited.set(k.share(), distance) }
+    }
+  }
+  visited
+}
+partial fun day03(s: &String, part: U64): I64 {
+  var rows = lines(s)
+  demand(rows.len == 2)
+  var a = wire(rows[0])
+  var b = wire(rows[1])
+  var best: I64 = 9223372036854775807
+  var keys = mapkeys(a)
+  for (k in keys) {
+    var n = mg(b, k, -1)
+    if (n >= 0 && k != "0,0") {
+      var xy = split(k, ",")
+      var cost = if (part == 1) { abs(number(xy[0])) + abs(number(xy[1])) } else { n + mg(a, k, 0) }
+      best = low(best, cost)
+    }
+  }
+  demand(best < 9223372036854775807)
+  best
+}
+partial fun password(n: I64, part: U64): Bool {
+  var s = decimal(n)
+  if (s.len != 6) { return false }
+  var adjacent = false
+  var count: I64 = 1
+  for (i in 1u64 until 6u64) {
+    if (byte(s, i) < byte(s, i - 1)) { return false }
+    if (byte(s, i) == byte(s, i - 1)) { count = count + 1 }
+    else { adjacent = adjacent || (if (part == 1) { count >= 2 } else { count == 2 }); count = 1 }
+  }
+  adjacent || (if (part == 1) { count >= 2 } else { count == 2 })
+}
+partial fun day04(s: &String, part: U64): I64 {
+  var bounds = split(s.trim(), "-")
+  demand(bounds.len == 2)
+  var lo = number(bounds[0])
+  var hi = number(bounds[1])
+  demand(lo >= 100000 && hi <= 999999 && lo <= hi)
+  var n = lo
+  var total: I64 = 0
+  while (n <= hi) { if (password(n, part)) { total = total + 1 }; n = n + 1 }
+  total
+}
+partial fun day06(s: &String, part: U64): I64 {
+  var parents = Map<String, String>()
+  var names = Buf<String>()
+  var rows = lines(s)
+  demand(rows.len > 0)
+  for (row in rows) {
+    var f = split(row, ")")
+    demand(f.len == 2 && !f[0].isEmpty() && !f[1].isEmpty())
+    demand(!parents.contains(f[1]))
+    parents.set(f[1].share(), f[0].share())
+    names.push(f[1].share())
+  }
+  var total: I64 = 0
+  if (part == 1) {
+    for (name in names) {
+      var node = name.share()
+      var seen = Map<String, I64>()
+      while (parents.contains(node)) {
+        demand(mg(seen, node, 0) == 0)
+        seen.set(node.share(), 1)
+        node = parents.get(node) ?: ""
+        total = total + 1
+      }
+    }
+    return total
+  }
+  demand(parents.contains("YOU") && parents.contains("SAN"))
+  var path = Map<String, I64>()
+  var node = parents.get("YOU") ?: ""
+  var distance: I64 = 0
+  while (!node.isEmpty()) {
+    demand(mg(path, node, -1) == -1)
+    path.set(node.share(), distance)
+    distance = distance + 1
+    node = parents.get(node) ?: ""
+  }
+  node = parents.get("SAN") ?: ""
+  distance = 0
+  var seen = Map<String, I64>()
+  while (!node.isEmpty()) {
+    if (mg(path, node, -1) >= 0) { return distance + mg(path, node, 0) }
+    demand(mg(seen, node, 0) == 0); seen.set(node.share(), 1)
+    distance = distance + 1; node = parents.get(node) ?: ""
+  }
+  demand(false)
+  0
+}
+partial fun amplify(code: &Buf<I64>, phases: &Buf<I64>, feedback: Bool): I64 {
+  var machines = Buf<Buf<I64>>()
+  var queues = Buf<Buf<I64>>()
+  var cursors = ints(5, 0)
+  for (i in 0u64 until 5u64) {
+    machines.push(machine(code))
+    var q = ints(1, phases[i])
+    if (i == 0) { q.push(0) }
+    queues.push(q)
+  }
+  var answer: I64 = 0
+  var done = false
+  while (!done) {
+    var progress = false
+    for (i in 0u64 until 5u64) {
+      var v = machines[i].share()
+      if (v[2] == 0) {
+        var pending = false
+        var value: I64 = 0
+        var active = true
+        while (active) {
+          var result = resume(v, value, pending, 10000000)
+          pending = false
+          if (v[3] == 1) {
+            if (cursors[i].checkedU64() < queues[i].len) {
+              value = queues[i][cursors[i].checkedU64()]
+              cursors[i] = cursors[i] + 1
+              pending = true; progress = true
+            } else { active = false }
+          } else if (v[3] == 2) {
+            if (i == 4) { answer = result }
+            if (i < 4 || feedback) { queues[(i + 1) % 5].push(result) }
+            progress = true; active = false
+          } else if (v[3] == 0) { active = false; progress = true }
+        }
+        machines[i] = v
+      }
+    }
+    done = machines[4][2] == 1
+    demand(done || progress)
+  }
+  answer
+}
+partial fun permute(code: &Buf<I64>, phases: &mut Buf<I64>, at: U64, feedback: Bool): I64 {
+  if (at == 5) { return amplify(code, phases, feedback) }
+  var best: I64 = -9223372036854775807
+  for (i in at until 5u64) {
+    var t = phases[i]; phases[i] = phases[at]; phases[at] = t
+    best = high(best, permute(code, phases, at + 1, feedback))
+    var u = phases[i]; phases[i] = phases[at]; phases[at] = u
+  }
+  best
+}
+partial fun day07(s: &String, part: U64): I64 {
+  var phases = ints(5, 0)
+  for (i in 0u64 until 5u64) { phases[i] = i.checkedI64() + if (part == 1) { 0 } else { 5 } }
+  permute(program(s), phases, 0, part == 2)
+}
+partial fun day08(source: &String, part: U64): String {
+  var s = source.trim()
+  demand(s.len > 0 && s.len % 150 == 0)
+  var pixels = ints(150, 2)
+  var best: I64 = 151
+  var answer: I64 = 0
+  for (layer in 0u64 until s.len / 150) {
+    var counts = ints(3, 0)
+    for (i in 0u64 until 150u64) {
+      var n = byte(s, layer * 150 + i) - 48
+      demand(n >= 0 && n <= 2)
+      counts[n.checkedU64()] = counts[n.checkedU64()] + 1
+      if (pixels[i] == 2) { pixels[i] = n }
+    }
+    if (counts[0] < best) { best = counts[0]; answer = counts[1] * counts[2] }
+  }
+  if (part == 1) { return "$answer" }
+  var out = ""
+  for (i in 0u64 until 150u64) { if (i > 0 && i % 25 == 0) { out = cat(out, "\n") }; out = cat(
+    out,
+    if (pixels[i] == 1) { "#" } else { " " }
+  ) }
+  out
+}
+partial fun direction(a: P, b: P): P {
+  var dx = b.x - a.x; var dy = b.y - a.y
+  var g = gcd(dx, dy)
+  point(dx / g, dy / g)
+}
+partial fun angle_less(a: P, b: P): Bool {
+  var ah = if (a.x > 0 || (a.x == 0 && a.y < 0)) { 0i64 } else { 1i64 }
+  var bh = if (b.x > 0 || (b.x == 0 && b.y < 0)) { 0i64 } else { 1i64 }
+  ah < bh || (ah == bh && a.x * b.y - a.y * b.x > 0)
+}
+partial fun day10(s: &String, part: U64): I64 {
+  var rocks = Buf<P>()
+  var rows = lines(s)
+  demand(rows.len > 0)
+  for (y in 0u64 until rows.len) {
+    demand(rows[y].len == rows[0].len)
+    for (x in 0u64 until rows[y].len) {
+      var c = byte(rows[y], x); demand(c == 35 || c == 46)
+      if (c == 35) { rocks.push(point(x.checkedI64(), y.checkedI64())) }
+    }
+  }
+  demand(rocks.len > 0)
+  var best: I64 = -1
+  var station = rocks[0]
+  for (a in rocks) {
+    var seen = Map<String, I64>()
+    for (b in rocks) { if (a != b) { seen.set(key(direction(a, b)), 1) } }
+    if (mapsize(seen).checkedI64() > best) { best = mapsize(seen).checkedI64(); station = a }
+  }
+  if (part == 1) { return best }
+  demand(rocks.len > 200)
+  var dirs = Buf<P>()
+  var seen = Map<String, I64>()
+  for (b in rocks) { if (b != station) {
+    var d = direction(station, b)
+    if (mg(seen, key(d), 0) == 0) { dirs.push(d); seen.set(key(d), 1) }
+  } }
+  for (i in 0u64 until dirs.len) { for (j in i + 1 until dirs.len) {
+    if (angle_less(dirs[j], dirs[i])) { var t = dirs[i]; dirs[i] = dirs[j]; dirs[j] = t }
+  } }
+  var removed = Map<String, I64>()
+  var count: I64 = 0
+  while (count < 200) {
+    for (d in dirs) {
+      var nearest = station
+      var distance: I64 = 9223372036854775807
+      for (b in rocks) { if (b != station && mg(
+        removed,
+        key(b),
+        0
+      ) == 0 && direction(station, b) == d) {
+        var dist = abs(b.x - station.x) + abs(b.y - station.y)
+        if (dist < distance) { nearest = b; distance = dist }
+      } }
+      if (nearest != station) {
+        removed.set(key(nearest), 1); count = count + 1
+        if (count == 200) { return nearest.x * 100 + nearest.y }
+      }
+    }
+  }
+  demand(false)
+  0
+}
+
+partial fun day11(s: &String, part: U64): String {
+  var v = machine(program(s))
+  var painted = Map<String, I64>()
+  var colours = Map<String, I64>()
+  var p = point(0, 0)
+  var d: I64 = 0
+  if (part == 2) { colours.set(key(p), 1) }
+  var pending = false
+  var value: I64 = 0
+  var pair = Buf<I64>()
+  while (v[2] == 0) {
+    var result = resume(v, value, pending, 10000000)
+    pending = false
+    if (v[3] == 1) { demand(pair.len == 0); value = mg(colours, key(p), 0); pending = true }
+    if (v[3] == 2) {
+      demand(result == 0 || result == 1)
+      pair.push(result)
+      if (pair.len == 2) {
+        colours.set(key(p), pair[0]); painted.set(key(p), 1)
+        d = (d + if (pair[1] == 0) { 3 } else { 1 }) % 4
+        p = step(p, d); pair.clear()
+      }
+    }
+  }
+  demand(pair.len == 0)
+  if (part == 1) { return "${mapsize(painted)}" }
+  var minx: I64 = 9223372036854775807; var maxx: I64 = -9223372036854775807
+  var miny = minx; var maxy = maxx
+  var keys = mapkeys(colours)
+  for (k in keys) { if (mg(colours, k, 0) == 1) {
+    var xy = split(k, ","); var x = number(xy[0]); var y = number(xy[1])
+    minx = low(minx, x); maxx = high(maxx, x); miny = low(miny, y); maxy = high(maxy, y)
+  } }
+  if (minx > maxx) { return "" }
+  var out = ""; var y = miny
+  while (y <= maxy) {
+    if (y > miny) { out = cat(out, "\n") }
+    var last = maxx
+    while (last >= minx && mg(colours, key(point(last, y)), 0) == 0) { last = last - 1 }
+    var x = minx
+    while (x <= last) { out = cat(
+      out,
+      if (mg(colours, key(point(x, y)), 0) == 1) { "#" } else { " " }
+    ); x = x + 1 }
+    y = y + 1
+  }
+  out
+}
+partial fun moons(s: &String): Buf<I64> {
+  var out = Buf<I64>(); var rows = lines(s)
+  demand(rows.len > 0)
+  for (row in rows) {
+    demand(row.startsWith("<x=") && row.endsWith(">"))
+    var f = split(text(row, 1, row.len - 1), ", ")
+    demand(f.len == 3 && f[0].startsWith("x=") && f[1].startsWith("y=") && f[2].startsWith("z="))
+    for (field in f) { out.push(number(text(field, 2, field.len))) }
+  }
+  out
+}
+partial fun gravity(p: &mut Buf<I64>, v: &mut Buf<I64>) {
+  for (i in 0u64 until p.len / 3) { for (j in i + 1 until p.len / 3) { for (axis in 0u64 until 3u64) {
+    var delta = sign(p[j * 3 + axis] - p[i * 3 + axis])
+    v[i * 3 + axis] = v[i * 3 + axis] + delta
+    v[j * 3 + axis] = v[j * 3 + axis] - delta
+  } } }
+  for (i in 0u64 until p.len) { p[i] = p[i] + v[i] }
+}
+partial fun energy(s: &String, steps: U64): I64 {
+  var p = moons(s); var v = ints(p.len, 0)
+  for (t in 0u64 until steps) { gravity(p, v) }
+  var total: I64 = 0
+  for (i in 0u64 until p.len / 3) {
+    var potential: I64 = 0; var kinetic: I64 = 0
+    for (a in 0u64 until 3u64) { potential = potential + abs(p[i * 3 + a]); kinetic = kinetic + abs(v[i * 3 + a]) }
+    total = total + potential * kinetic
+  }
+  total
+}
+partial fun same_axis(p: &Buf<I64>, v: &Buf<I64>, initial: &Buf<I64>, axis: U64): Bool {
+  for (i in 0u64 until p.len) { if (p[i] != initial[i * 3 + axis] || v[i] != 0) { return false } }
+  true
+}
+partial fun axis_period(initial: &Buf<I64>, axis: U64): I64 {
+  var p = Buf<I64>(); var v = ints(initial.len / 3, 0)
+  for (i in 0u64 until initial.len / 3) { p.push(initial[i * 3 + axis]) }
+  var ticks: I64 = 0
+  while (true) {
+    for (i in 0u64 until p.len) { for (j in i + 1 until p.len) {
+      var delta = sign(p[j] - p[i]); v[i] = v[i] + delta; v[j] = v[j] - delta
+    } }
+    ticks = ticks + 1
+    for (i in 0u64 until p.len) { p[i] = p[i] + v[i] }
+    if (same_axis(p, v, initial, axis)) { return ticks }
+  }
+  0
+}
+partial fun day12(s: &String, part: U64): I64 {
+  if (part == 1) { return energy(s, 1000) }
+  var initial = moons(s); var periods = ints(3, 0)
+  for (axis in 0u64 until 3u64) { periods[axis] = axis_period(initial, axis) }
+  var a = periods[0] / gcd(periods[0], periods[1]) * periods[1]
+  a / gcd(a, periods[2]) * periods[2]
+}
+partial fun day13(s: &String, part: U64): I64 {
+  var v = machine(program(s)); if (part == 2) { write(v, 0, 2) }
+  var board = Map<String, I64>(); var triple = Buf<I64>()
+  var score: I64 = 0; var ball: I64 = 0; var paddle: I64 = 0
+  var pending = false; var input: I64 = 0
+  while (v[2] == 0) {
+    var result = resume(v, input, pending, 10000000); pending = false
+    if (v[3] == 1) { demand(part == 2); input = sign(ball - paddle); pending = true }
+    if (v[3] == 2) {
+      triple.push(result)
+      if (triple.len == 3) {
+        var x = triple[0]; var y = triple[1]; var tile = triple[2]
+        if (x == -1 && y == 0) { score = tile }
+        else {
+          demand(x >= 0 && y >= 0 && tile >= 0 && tile <= 4)
+          board.set(key(point(x, y)), tile)
+          if (tile == 3) { paddle = x }; if (tile == 4) { ball = x }
+        }
+        triple.clear()
+      }
+    }
+  }
+  demand(triple.len == 0)
+  if (part == 2) { return score }
+  var total: I64 = 0; var keys = mapkeys(board)
+  for (k in keys) { if (mg(board, k, 0) == 2) { total = total + 1 } }
+  total
+}
+data Ingredient(val name: String, val amount: I64)
+partial fun ingredient(s: &String): Ingredient {
+  var f = split(s.trim(), " ")
+  demand(f.len == 2 && !f[1].isEmpty())
+  var n = number(f[0]); demand(n > 0)
+  Ingredient(f[1].share(), n)
+}
+partial fun ore(
+  name: &String,
+  amount: I64,
+  recipes: &Map<String, String>,
+  stock: &mut Map<String, I64>,
+  active: &mut Map<String, I64>
+): I64 {
+  if (name == "ORE") { return amount }
+  var used = low(amount, mg(stock, name, 0)); var need = amount - used
+  stock.set(name.share(), mg(stock, name, 0) - used)
+  if (need == 0) { return 0 }
+  demand(mg(active, name, 0) == 0 && recipes.contains(name))
+  active.set(name.share(), 1)
+  var fields = split(recipes.get(name) ?: "", " => ")
+  var output = ingredient(fields[1]); var batches = (need + output.amount - 1) / output.amount
+  var cost: I64 = 0; var inputs = split(fields[0], ", ")
+  for (input in inputs) {
+    var item = ingredient(input)
+    cost = cost + ore(item.name, item.amount * batches, recipes, stock, active)
+  }
+  active.set(name.share(), 0); stock.set(
+    name.share(),
+    mg(stock, name, 0) + batches * output.amount - need
+  )
+  cost
+}
+partial fun fuel_ore(recipes: &Map<String, String>, n: I64): I64 {
+  var stock = Map<String, I64>(); var active = Map<String, I64>()
+  ore("FUEL", n, recipes, stock, active)
+}
+partial fun day14(s: &String, part: U64): I64 {
+  var recipes = Map<String, String>(); var rows = lines(s)
+  for (row in rows) {
+    var f = split(row, " => "); demand(f.len == 2)
+    var product = ingredient(f[1]); demand(product.name != "ORE" && !recipes.contains(product.name))
+    recipes.set(product.name.share(), row.share())
+  }
+  var one = fuel_ore(recipes, 1); demand(one > 0)
+  if (part == 1) { return one }
+  var lo: I64 = 0; var hi: I64 = 1
+  while (fuel_ore(recipes, hi) <= 1000000000000) { hi = hi * 2 }
+  while (lo + 1 < hi) {
+    var mid = lo + (hi - lo) / 2
+    if (fuel_ore(recipes, mid) <= 1000000000000) { lo = mid } else { hi = mid }
+  }
+  lo
+}
+partial fun movement(v: &mut Buf<I64>, command: I64): I64 {
+  var _unused = resume(v, 0, false, 10000000); demand(v[3] == 1)
+  var result = resume(v, command, true, 10000000)
+  demand(v[3] == 2 && result >= 0 && result <= 2)
+  result
+}
+partial fun day15(s: &String, part: U64): I64 {
+  var positions = Buf<P>(); positions.push(point(0, 0))
+  var machines = Buf<Buf<I64>>(); machines.push(machine(program(s)))
+  var distances = ints(1, 0); var known = Map<String, I64>(); known.set("0,0", 1)
+  var oxygen = point(0, 0); var oxygen_distance: I64 = -1; var head: U64 = 0
+  while (head < positions.len) {
+    var p = positions[head]
+    for (d in 0u64 until 4u64) {
+      var q = step(p, d.checkedI64()); var k = key(q)
+      if (mg(known, k, -1) == -1) {
+        var v = machines[head].share()
+        var command =
+          if (d == 0) { 1i64 } else if (d == 1) { 4i64 } else if (d == 2) { 2i64 } else { 3i64 }
+        var result = movement(v, command)
+        known.set(k.share(), result)
+        if (result != 0) {
+          positions.push(q); machines.push(v); distances.push(distances[head] + 1)
+          if (result == 2) { oxygen = q; oxygen_distance = distances[head] + 1 }
+        }
+      }
+    }
+    head = head + 1
+  }
+  demand(oxygen_distance >= 0)
+  if (part == 1) { return oxygen_distance }
+  var queue = Buf<P>(); queue.push(oxygen)
+  var seen = Map<String, I64>(); seen.set(key(oxygen), 0)
+  head = 0; var longest: I64 = 0
+  while (head < queue.len) {
+    var p = queue[head]; var distance = mg(seen, key(p), 0)
+    longest = high(longest, distance)
+    for (d in 0u64 until 4u64) {
+      var q = step(p, d.checkedI64()); var k = key(q)
+      if (mg(known, k, 0) > 0 && mg(seen, k, -1) == -1) { seen.set(
+        k.share(),
+        distance + 1
+      ); queue.push(q) }
+    }
+    head = head + 1
+  }
+  longest
+}
+partial fun fft(digits: &mut Buf<I64>, phases: U64) {
+  for (phase in 0u64 until phases) {
+    var prefix = ints(digits.len + 1, 0)
+    for (i in 0u64 until digits.len) { prefix[i + 1] = prefix[i] + digits[i] }
+    for (i in 0u64 until digits.len) {
+      var width = i + 1; var at = i; var total: I64 = 0
+      while (at < digits.len) {
+        var end = if (at + width < digits.len) { at + width } else { digits.len }
+        total = total + prefix[end] - prefix[at]
+        at = at + 2 * width
+        if (at < digits.len) {
+          var stop = if (at + width < digits.len) { at + width } else { digits.len }
+          total = total - prefix[stop] + prefix[at]
+        }
+        at = at + 2 * width
+      }
+      digits[i] = abs(total) % 10
+    }
+  }
+}
+partial fun day16(source: &String, part: U64): String {
+  var s = source.trim(); demand(s.len >= 8)
+  var original = Buf<I64>()
+  for (i in 0u64 until s.len) { var n = byte(
+    s,
+    i
+  ) - 48; demand(n >= 0 && n <= 9); original.push(n) }
+  var length = original.len * if (part == 1) { 1u64 } else { 10000u64 }
+  var offset = if (part == 1) { 0u64 } else { number(text(s, 0, 7)).checkedU64() }
+  demand(offset + 8 <= length)
+  var digits = Buf<I64>()
+  if (part == 2 && offset >= length / 2) {
+    for (i in offset until length) { digits.push(original[i % original.len]) }
+    for (phase in 0u64 until 100u64) {
+      var i = digits.len; var total: I64 = 0
+      while (i > 0) { i = i - 1; total = (total + digits[i]) % 10; digits[i] = total }
+    }
+  } else {
+    for (i in 0u64 until length) { digits.push(original[i % original.len]) }
+    fft(digits, 100)
+  }
+  var start = if (digits.len == length) { offset } else { 0u64 }; var out = ""
+  for (i in start until start + 8) { out = cat(out, "${digits[i]}") }
+  out
+}
+
+// Store visited keys directly to avoid 0.4.2's map-in-record copying bug.
+data Route(val p: P, val d: I64, val seen: Buf<String>, val tokens: Buf<String>)
+partial fun joined(tokens: &Buf<String>): String {
+  var out = ""
+  for (i in 0u64 until tokens.len) { if (i > 0) { out = cat(out, ",") }; out = cat(out, tokens[i]) }
+  out
+}
+fun route(p: P, d: I64, seen: &Map<String, I64>, tokens: &Buf<String>): Route =
+  Route(p, d, mapkeys(seen), tokens.sub(0, tokens.len).toBuf())
+partial fun apply(
+  scaffold: &Map<String, I64>,
+  p0: P,
+  d0: I64,
+  seen0: &Map<String, I64>,
+  tokens: &Buf<String>
+): Route {
+  var p = p0; var d = d0; var seen = seen0.share()
+  for (token in tokens) {
+    if (token == "L") { d = (d + 3) % 4 }
+    else if (token == "R") { d = (d + 1) % 4 }
+    else {
+      var n = number(token); demand(n > 0)
+      for (i in 0u64 until n.checkedU64()) {
+        p = step(p, d)
+        if (mg(scaffold, key(p), 0) == 0) { return route(p, -1, seen, tokens) }
+        seen.set(key(p), 1)
+      }
+    }
+  }
+  route(p, d, seen, tokens)
+}
+partial fun candidate_turns(
+  scaffold: &Map<String, I64>,
+  p: P,
+  d: I64,
+  seen: &Map<String, I64>,
+  tokens: &Buf<String>
+): Buf<Route> {
+  var out = Buf<Route>()
+
+  for (turn in 0u64 until 2u64) {
+    var heading = (d + if (turn == 0) { 3 } else { 1 }) % 4
+    var q = p; var covered = seen.share(); var n: I64 = 0
+    while (mg(scaffold, key(step(q, heading)), 0) != 0) {
+      q = step(q, heading); n = n + 1; covered.set(key(q), 1)
+      var next = tokens.sub(
+        0,
+        tokens.len
+      ).toBuf(); next.push(if (turn == 0) { "L" } else { "R" }); next.push(decimal(n))
+      if (joined(next).len > 20) { break }
+      if (mapsize(covered) == mapsize(scaffold) || mg(
+        scaffold,
+        key(step(q, (heading + 1) % 4)),
+        0
+      ) != 0 || mg(scaffold, key(step(q, (heading + 3) % 4)), 0) != 0) {
+        out.push(route(q, heading, covered, next))
+        var children = candidate_turns(
+          scaffold,
+          q,
+          heading,
+          covered,
+          next
+        ); for (child in children) { out.push(child.share()) }
+      }
+    }
+  }
+
+  out
+}
+partial fun candidate_generic(
+  scaffold: &Map<String, I64>,
+  p: P,
+  d: I64,
+  seen: &Map<String, I64>,
+  tokens: &Buf<String>
+): Buf<Route> {
+  var out = Buf<Route>()
+
+  var last = if (tokens.len > 0) { tokens[tokens.len - 1].share() } else { "" }
+  var actions = Buf<Route>()
+  if (last != "R" && !(tokens.len >= 2 && last == "L" && tokens[tokens.len - 2] == "L")) {
+    var next = tokens.sub(0, tokens.len).toBuf(); next.push("L"); actions.push(route(
+      p,
+      (d + 3) % 4,
+      seen,
+      next
+    ))
+  }
+  if (last != "L" && last != "R") { var next = tokens.sub(
+    0,
+    tokens.len
+  ).toBuf(); next.push("R"); actions.push(route(
+    p,
+    (d + 1) % 4,
+    seen,
+    next
+  )) }
+  if (tokens.len == 0 || last == "L" || last == "R") {
+    var q = p; var covered = seen.share(); var n: I64 = 0
+    while (mg(scaffold, key(step(q, d)), 0) != 0) {
+      q = step(q, d); covered.set(key(q), 1); n = n + 1
+      var next = tokens.sub(0, tokens.len).toBuf(); next.push(decimal(n)); actions.push(route(
+        q,
+        d,
+        covered,
+        next
+      ))
+    }
+  }
+  for (a in actions) { var atokens = a.tokens.share(); var aseen = seenmap(a.seen); if (joined(atokens).len <= 20) {
+    out.push(route(a.p, a.d, aseen, atokens))
+    if (mapsize(aseen) != mapsize(scaffold)) { var children = candidate_generic(
+      scaffold,
+      a.p,
+      a.d,
+      seenmap(a.seen),
+      a.tokens
+    ); for (child in children) { out.push(child.share()) } }
+  } }
+
+  out
+}
+partial fun candidates(
+  scaffold: &Map<String, I64>,
+  p: P,
+  d: I64,
+  seen: &Map<String, I64>,
+  tokens: &Buf<String>,
+  generic: Bool
+): Buf<Route> {
+  if (generic) { candidate_generic(
+    scaffold,
+    p,
+    d,
+    seen,
+    tokens
+  ) } else { candidate_turns(scaffold, p, d, seen, tokens) }
+}
+partial fun plan(
+  scaffold: &Map<String, I64>,
+  p: P,
+  d: I64,
+  seen: &Map<String, I64>,
+  routines: &Buf<Buf<String>>,
+  main: &Buf<String>,
+  generic: Bool
+): String {
+  if (mapsize(seen) == mapsize(scaffold) && routines.len > 0) {
+    var command = joined(main); command = cat(command, "\n")
+    for (i in 0u64 until 3u64) { command = cat(
+      command,
+      joined(routines[if (i < routines.len) { i } else { 0u64 }])
+    ); command = cat(command, "\n") }
+    command = cat(command, "n\n"); return command
+  }
+  if (main.len >= 10) { return "" }
+  for (i in 0u64 until routines.len) {
+    var next = apply(scaffold, p, d, seen, routines[i])
+    if (next.d >= 0 && (next.p != p || next.d != d || next.seen.len != mapsize(seen))) {
+      var calls = main.sub(0, main.len).toBuf(); calls.push(chr(65 + i.checkedI64()))
+      var answer = plan(scaffold, next.p, next.d, seenmap(next.seen), routines, calls, generic)
+      if (!answer.isEmpty()) { return answer }
+    }
+  }
+  if (routines.len < 3) {
+    var empty = Buf<String>()
+    var options = candidates(scaffold, p, d, seen, empty, generic)
+    for (i in 0u64 until options.len) { for (j in i + 1 until options.len) {
+      if (options[j].seen.len > options[i].seen.len || (options[j].seen.len == options[i].seen.len && joined(options[j].tokens).len > joined(options[i].tokens).len)) {
+        var t = options[i].share(); var u = options[j].share(); options[i] = u; options[j] = t
+      }
+    } }
+    for (option in options) {
+      var next = routines.sub(0, routines.len).toBuf(); next.push(option.tokens.share())
+      var calls = main.sub(0, main.len).toBuf(); calls.push(chr(65 + routines.len.checkedI64()))
+      var answer = plan(scaffold, option.p, option.d, seenmap(option.seen), next, calls, generic)
+      if (!answer.isEmpty()) { return answer }
+    }
+  }
+  ""
+}
+partial fun validate_plan(scaffold: &Map<String, I64>, start: P, heading: I64, command: &String) {
+  var rows = lines(command); demand(rows.len == 5 && rows[4] == "n")
+  var calls = split(rows[0], ","); demand(calls.len > 0 && rows[0].len <= 20)
+  var seen = Map<String, I64>(); seen.set(key(start), 1)
+  var p = start; var d = heading
+  for (call in calls) {
+    demand(call == "A" || call == "B" || call == "C")
+    var routine = rows[(byte(call, 0) - 64).checkedU64()].share()
+    demand(routine.len > 0 && routine.len <= 20)
+    var tokens = split(routine, ","); var result = apply(scaffold, p, d, seen, tokens)
+    demand(result.d >= 0)
+    p = result.p; d = result.d; seen = seenmap(result.seen)
+  }
+  demand(mapsize(seen) == mapsize(scaffold))
+}
+partial fun planner_test(s: &String) {
+  var rows = lines(s); var scaffold = Map<String, I64>(); var p = point(0, 0)
+  for (y in 0u64 until rows.len) { for (x in 0u64 until rows[y].len) { if (byte(rows[y], x) != 46) {
+    var q = point(x.checkedI64(), y.checkedI64()); scaffold.set(key(q), 1)
+    if (byte(rows[y], x) == 94) { p = q }
+  } } }
+  var seen = Map<String, I64>(); seen.set(key(p), 1)
+  var routines = Buf<Buf<String>>(); var main = Buf<String>()
+  var command = plan(scaffold, p, 0, seen, routines, main, false)
+  if (command.isEmpty()) { command = plan(scaffold, p, 0, seen, routines, main, true) }
+  demand(!command.isEmpty()); validate_plan(scaffold, p, 0, command)
+}
+partial fun day17(s: &String, part: U64): I64 {
+  var code = program(s); var v = machine(code); var values = run(v, ints(0, 0))
+  var rows = lines(output_text(values)); demand(rows.len > 0)
+  var scaffold = Map<String, I64>(); var p = point(0, 0); var d: I64 = -1; var robots: I64 = 0
+  for (y in 0u64 until rows.len) {
+    demand(rows[y].len == rows[0].len)
+    for (x in 0u64 until rows[y].len) {
+      var c = byte(rows[y], x)
+      demand(c == 46 || c == 35 || c == 94 || c == 62 || c == 118 || c == 60)
+      var q = point(x.checkedI64(), y.checkedI64())
+      if (c != 46) { scaffold.set(key(q), 1) }
+      if (c != 46 && c != 35) { p = q; d = if (c == 94) { 0 } else if (c == 62) { 1 } else if (c == 118) { 2 } else { 3 }; robots = robots + 1 }
+    }
+  }
+  demand(robots == 1)
+  if (part == 1) {
+    var total: I64 = 0
+    for (y in 0u64 until rows.len) { for (x in 0u64 until rows[y].len) {
+      var q = point(x.checkedI64(), y.checkedI64()); var intersection = mg(scaffold, key(q), 0) == 1
+      for (direction in 0u64 until 4u64) { if (mg(
+        scaffold,
+        key(step(q, direction.checkedI64())),
+        0
+      ) == 0) { intersection = false } }
+      if (intersection) { total = total + q.x * q.y }
+    } }
+    return total
+  }
+  var seen = Map<String, I64>(); seen.set(key(p), 1)
+  var routines = Buf<Buf<String>>(); var main = Buf<String>()
+  var command = plan(scaffold, p, d, seen, routines, main, false)
+  if (command.isEmpty()) { command = plan(scaffold, p, d, seen, routines, main, true) }
+  demand(!command.isEmpty())
+  validate_plan(scaffold, p, d, command)
+  var robot = machine(code); write(robot, 0, 2)
+  var out = run(robot, ascii(command)); demand(out.len > 0 && out[out.len - 1] > 255)
+  out[out.len - 1]
+}
+partial fun gridcell(grid: &Buf<I64>, width: I64, p: P): I64 {
+  if (p.x < 0 || p.y < 0 || p.x >= width || p.y >= grid.len.checkedI64() / width) { 35 }
+  else { grid[(p.y * width + p.x).checkedU64()] }
+}
+partial fun keysearch(
+  grid: &Buf<I64>,
+  width: I64,
+  positions: &Buf<P>,
+  held: I64,
+  goal: I64,
+  cache: &mut Map<String, I64>
+): I64 {
+  if (held == goal) { return 0 }
+  var state = "$held"; for (p in positions) { state = cat(state, "|${key(p)}") }
+  var saved = mg(cache, state, -1); if (saved >= 0) { return saved }
+  var best: I64 = 1000000000
+  for (robot in 0u64 until positions.len) {
+    var queue = Buf<P>(); queue.push(positions[robot]); var distances = ints(1, 0)
+    var seen = Map<String, I64>(); seen.set(key(positions[robot]), 1); var head: U64 = 0
+    while (head < queue.len) {
+      var p = queue[head]
+      for (d in 0u64 until 4u64) {
+        var q = step(p, d.checkedI64()); var c = gridcell(grid, width, q)
+        var door = c >= 65 && c <= 90
+        if (c != 35 && mg(seen, key(q), 0) == 0 && (!door || (held & bit(c - 65)) != 0)) {
+          seen.set(key(q), 1)
+          var bit = if (c >= 97 && c <= 122) { bit(c - 97) } else { 0i64 }
+          if (bit != 0 && (held & bit) == 0) {
+            var next = positions.sub(0, positions.len).toBuf(); next[robot] = q
+            best =
+              low(best, distances[head] + 1 + keysearch(grid, width, next, held | bit, goal, cache))
+          } else { queue.push(q); distances.push(distances[head] + 1) }
+        }
+      }
+      head = head + 1
+    }
+  }
+  cache.set(state, best)
+  best
+}
+partial fun day18(s: &String, part: U64): I64 {
+  var rows = lines(s); demand(rows.len > 0 && rows[0].len > 0)
+  var grid =
+    Buf<I64>(); var positions = Buf<P>(); var goal: I64 = 0; var width = rows[0].len.checkedI64()
+  for (y in 0u64 until rows.len) {
+    demand(rows[y].len.checkedI64() == width)
+    for (x in 0u64 until rows[y].len) {
+      var c = byte(rows[y], x)
+      demand(c == 35 || c == 46 || c == 64 || (c >= 65 && c <= 90) || (c >= 97 && c <= 122))
+      grid.push(c)
+      if (c == 64) { positions.push(point(x.checkedI64(), y.checkedI64())) }
+      if (c >= 97 && c <= 122) { var bit = bit(c - 97); demand((goal & bit) == 0); goal = goal | bit }
+    }
+  }
+  if (part == 2 && positions.len == 1) {
+    var p =
+      positions[0]; demand(p.x > 0 && p.y > 0 && p.x + 1 < width && p.y + 1 < rows.len.checkedI64())
+    for (dy in 0u64 until 3u64) { for (dx in 0u64 until 3u64) {
+      var q = point(p.x + dx.checkedI64() - 1, p.y + dy.checkedI64() - 1)
+      var c = gridcell(grid, width, q); demand(c == 46 || c == 64)
+      grid[(q.y * width + q.x).checkedU64()] = if (dx == 1 || dy == 1) { 35 } else { 64 }
+    } }
+    positions.clear()
+    for (dy in 0u64 until 2u64) { for (dx in 0u64 until 2u64) { positions.push(point(
+      p.x + 2 * dx.checkedI64() - 1,
+      p.y + 2 * dy.checkedI64() - 1
+    )) } }
+  }
+  demand(positions.len == if (part == 1) { 1u64 } else { 4u64 })
+  var cache = Map<String, I64>(); var answer = keysearch(grid, width, positions, 0, goal, cache)
+  demand(answer < 1000000000)
+  answer
+}
+partial fun beam(code: &Buf<I64>, x: I64, y: I64): I64 {
+  var v = machine(code); var input = ints(1, x); input.push(y)
+  var out = run(v, input); demand(out.len == 1 && (out[0] == 0 || out[0] == 1))
+  out[0]
+}
+partial fun day19(s: &String, part: U64): I64 {
+  var code = program(s)
+  if (part == 1) {
+    var total: I64 = 0
+    for (y in 0u64 until 50u64) { for (x in 0u64 until 50u64) { total = total + beam(
+      code,
+      x.checkedI64(),
+      y.checkedI64()
+    ) } }
+    return total
+  }
+  var x: I64 = 0; var y: I64 = 99
+  while (true) {
+    while (beam(code, x, y) == 0) { x = x + 1 }
+    if (beam(code, x + 99, y - 99) == 1) { return x * 10000 + y - 99 }
+    y = y + 1
+  }
+  0
+}
+partial fun day20(s: &String, part: U64): I64 {
+  var rows = split(s.replace("\r", ""), "\n"); var width: U64 = 0
+  for (row in rows) { if (row.len > width) { width = row.len } }
+  demand(width > 0)
+  var grid = ints(width * rows.len, 32)
+  var letters: I64 = 0
+  for (y in 0u64 until rows.len) { for (x in 0u64 until rows[y].len) {
+    var c = byte(rows[y], x); demand(c == 32 || c == 35 || c == 46 || (c >= 65 && c <= 90))
+    if (c >= 65 && c <= 90) { letters = letters + 1 }
+    grid[y * width + x] = c
+  } }
+  var exterior = Map<String, I64>(); var spaces = Buf<P>()
+  for (y in 0u64 until rows.len) { for (x in 0u64 until width) {
+    if ((x == 0 || y == 0 || x + 1 == width || y + 1 == rows.len) && grid[y * width + x] == 32) {
+      var p = point(x.checkedI64(), y.checkedI64()); exterior.set(key(p), 1); spaces.push(p)
+    }
+  } }
+  var cursor: U64 = 0
+  while (cursor < spaces.len) {
+    for (d in 0u64 until 4u64) {
+      var p = step(spaces[cursor], d.checkedI64())
+      if (gridcell(
+        grid,
+        width.checkedI64(),
+        p
+      ) == 32 && mg(exterior, key(p), 0) == 0) { exterior.set(key(p), 1); spaces.push(p) }
+    }
+    cursor = cursor + 1
+  }
+  var portals =
+    Map<String, String>(); var locations = Map<String, P>(); var warps = Map<String, P>()
+  var outer = Map<String, I64>(); var used_letters = Map<String, I64>()
+  var start = point(-1, -1); var finish = start; var open: I64 = 0
+  for (y in 0u64 until rows.len) { for (x in 0u64 until width) {
+    var p = point(x.checkedI64(), y.checkedI64())
+    if (gridcell(grid, width.checkedI64(), p) == 46) {
+      open = open + 1
+      for (d in 0u64 until 4u64) {
+        var a = gridcell(grid, width.checkedI64(), step(p, d.checkedI64()))
+        var b = gridcell(grid, width.checkedI64(), step(step(p, d.checkedI64()), d.checkedI64()))
+        if (a >= 65 && a <= 90 && b >= 65 && b <= 90) {
+          demand(!portals.contains(key(p)))
+          var beyond = step(step(step(p, d.checkedI64()), d.checkedI64()), d.checkedI64())
+          var outside = beyond.x < 0 || beyond.y < 0 || beyond.x >= width.checkedI64() ||
+            beyond.y >= rows.len.checkedI64() || mg(exterior, key(beyond), 0) == 1
+          outer.set(key(p), if (outside) { 1 } else { 0 })
+          used_letters.set(key(step(p, d.checkedI64())), 1); used_letters.set(
+            key(step(step(p, d.checkedI64()), d.checkedI64())),
+            1
+          )
+          var name = if (d == 0 || d == 3) { "${chr(b)}${chr(a)}" } else { "${chr(a)}${chr(b)}" }
+          if (name == "AA") { demand(start.x == -1 && outside); start = p }
+          else if (name == "ZZ") { demand(finish.x == -1 && outside); finish = p }
+          else {
+            var q = locations.get(name) ?: point(-1, -1)
+            if (q.x >= 0) {
+              demand(!warps.contains(key(q)) && mg(outer, key(q), 0) != mg(outer, key(p), 0))
+              warps.set(key(p), q); warps.set(key(q), p)
+            } else { locations.set(name.share(), p) }
+          }
+          portals.set(key(p), name)
+        }
+      }
+    }
+  } }
+  demand(start.x >= 0 && finish.x >= 0 && mapcoordsize(warps) == mapcoordsize(locations) * 2 && mapsize(used_letters).checkedI64() == letters)
+  var queue = Buf<P>(); queue.push(start); var levels = ints(1, 0); var distances = ints(1, 0)
+  var visited = Map<String, I64>(); visited.set("${key(start)},0", 1); var head: U64 = 0
+  while (head < queue.len) {
+    var p = queue[head]; var level = levels[head]; var distance = distances[head]
+    if (p == finish && level == 0) { return distance }
+    var next = Buf<P>(); var depths = Buf<I64>()
+    for (d in 0u64 until 4u64) {
+      var q = step(p, d.checkedI64())
+      var allowed = part == 1 || (if (level == 0) { q == start || q == finish || mg(
+        outer,
+        key(q),
+        0
+      ) == 0 } else { q != start && q != finish })
+      if (gridcell(
+        grid,
+        width.checkedI64(),
+        q
+      ) == 46 && allowed) { next.push(q); depths.push(level) }
+    }
+    if (warps.contains(key(p))) {
+      var depth = level + if (part == 1) { 0 } else if (mg(outer, key(p), 0) == 1) { -1 } else { 1 }
+      if (depth >= 0 && depth <= open * open) { next.push(warps.get(key(p)) ?: p); depths.push(depth) }
+    }
+    for (i in 0u64 until next.len) {
+      var k = "${key(next[i])},${depths[i]}"
+      if (mg(
+        visited,
+        k,
+        0
+      ) == 0) { visited.set(
+        k,
+        1
+      ); queue.push(next[i]); levels.push(depths[i]); distances.push(distance + 1) }
+    }
+    head = head + 1
+  }
+  demand(false)
+  0
+}
+partial fun day21(s: &String, part: U64): I64 {
+  var script = "NOT A J\nNOT B T\nOR T J\nNOT C T\nOR T J\nAND D J\n"
+  if (part == 2) { script = cat(
+    script,
+    "NOT E T\nNOT T T\nOR H T\nAND T J\nRUN\n"
+  ) } else { script = cat(script, "WALK\n") }
+  var v = machine(program(s)); var out = run(v, ascii(script))
+  demand(out.len > 0 && out[out.len - 1] > 255)
+  out[out.len - 1]
+}
+partial fun modulo(a: I64, m: I64): I64 { var r = a % m; if (r < 0) { r + m } else { r } }
+partial fun mulmod(a: I64, b: I64, m: I64): I64 {
+  var x = modulo(a, m); var y = modulo(b, m); var out: I64 = 0
+  while (y > 0) { if (y % 2 == 1) { out = (out + x) % m }; x = (x + x) % m; y = y / 2 }
+  out
+}
+partial fun powmod(a: I64, n: I64, m: I64): I64 {
+  var x = a; var e = n; var result: I64 = 1
+  while (e > 0) { if (e % 2 == 1) { result = mulmod(
+    result,
+    x,
+    m
+  ) }; x = mulmod(x, x, m); e = e / 2 }
+  result
+}
+partial fun day22(s: &String, part: U64): I64 {
+  var m = if (part == 1) { 10007i64 } else { 119315717514047i64 }
+  var a: I64 = 1; var b: I64 = 0; var rows = lines(s); demand(rows.len > 0)
+  for (row in rows) {
+    if (row == "deal into new stack") { a = modulo(-a, m); b = modulo(-b - 1, m) }
+    else if (row.startsWith("cut ")) { b = modulo(b - modulo(number(text(row, 4, row.len)), m), m) }
+    else {
+      demand(row.startsWith("deal with increment "))
+      var n = modulo(number(text(row, 20, row.len)), m); demand(gcd(n, m) == 1)
+      a = mulmod(a, n, m); b = mulmod(b, n, m)
+    }
+  }
+  if (part == 1) { return (mulmod(a, 2019, m) + b) % m }
+  var times: I64 = 101741582076661; var ra: I64 = 1; var rb: I64 = 0
+  while (times > 0) {
+    if (times % 2 == 1) { rb = (mulmod(a, rb, m) + b) % m; ra = mulmod(a, ra, m) }
+    b = (mulmod(a, b, m) + b) % m; a = mulmod(a, a, m); times = times / 2
+  }
+  mulmod(modulo(2020 - rb, m), powmod(ra, m - 2, m), m)
+}
+
+partial fun day23(s: &String, part: U64): I64 {
+  var code = program(s); var machines = Buf<Buf<I64>>(); var queues = Buf<Buf<I64>>()
+  var cursors = ints(50, 0); var packets = Buf<Buf<I64>>()
+  for (i in 0u64 until 50u64) { machines.push(machine(code)); queues.push(ints(
+    1,
+    i.checkedI64()
+  )); packets.push(ints(0, 0)) }
+  var natx: I64 =
+    0; var naty: I64 = 0; var has_nat = false; var previous: I64 = 0; var has_previous = false
+  while (true) {
+    var activity = false
+    for (i in 0u64 until 50u64) {
+      var v =
+        machines[i].share(); var pending =
+        false; var input: I64 = 0; var empty_sent = false; var active = true
+      while (active) {
+        var result = resume(v, input, pending, 10000000); pending = false
+        if (v[3] == 0) { demand(false) }
+        if (v[3] == 2) {
+          activity = true; packets[i].push(result)
+          if (packets[i].len == 3) {
+            var address = packets[i][0]; var x = packets[i][1]; var y = packets[i][2]
+            if (address == 255) {
+              if (part == 1) { return y }
+              natx = x; naty = y; has_nat = true
+            } else {
+              demand(address >= 0 && address < 50)
+              queues[address.checkedU64()].push(x); queues[address.checkedU64()].push(y)
+            }
+            packets[i].clear()
+          }
+        }
+        if (v[3] == 1) {
+          if (cursors[i].checkedU64() < queues[i].len) {
+            input = queues[i][cursors[i].checkedU64()]; cursors[i] = cursors[i] +
+              1; pending = true; activity = true
+          } else if (!empty_sent) { input = -1; pending = true; empty_sent = true }
+          else { active = false }
+        }
+      }
+      machines[i] = v
+    }
+    var idle = !activity
+    for (i in 0u64 until 50u64) { if (cursors[i].checkedU64() < queues[i].len || packets[i].len != 0) { idle = false } }
+    if (idle && has_nat) {
+      if (has_previous && previous == naty) { return naty }
+      queues[0].push(natx); queues[0].push(naty); previous = naty; has_previous = true
+    }
+  }
+  0
+}
+partial fun bug(mask: I64, x: I64, y: I64): I64 {
+  if (x < 0 || y < 0 || x >= 5 || y >= 5) { 0 } else { (mask >> (y * 5 + x).checkedU64()) & 1 }
+}
+partial fun layout(s: &String): I64 {
+  var rows = lines(s); demand(rows.len == 5); var mask: I64 = 0
+  for (y in 0u64 until 5u64) {
+    demand(rows[y].len == 5)
+    for (x in 0u64 until 5u64) { var c = byte(
+      rows[y],
+      x
+    ); demand(c == 35 || c == 46); if (c == 35) { mask = mask | bit((y * 5 + x).checkedI64()) } }
+  }
+  mask
+}
+partial fun recursive_bugs(initial: I64, minutes: U64): I64 {
+  var levels = ints(2 * minutes + 3, 0); levels[minutes + 1] = initial & ~bit(12)
+  for (t in 0u64 until minutes) {
+    var next = ints(levels.len, 0)
+    for (level in 1u64 until levels.len - 1) { for (y in 0u64 until 5u64) { for (x in 0u64 until 5u64) { if (x != 2 || y != 2) {
+      var count: I64 = 0
+      for (d in 0u64 until 4u64) {
+        var q = step(point(x.checkedI64(), y.checkedI64()), d.checkedI64())
+        if (q.x == 2 && q.y == 2) {
+          for (j in 0u64 until 5u64) {
+            var ix = if (d == 1) { 0i64 } else if (d == 3) { 4i64 } else { j.checkedI64() }
+            var iy = if (d == 2) { 0i64 } else if (d == 0) { 4i64 } else { j.checkedI64() }
+            count = count + bug(levels[level + 1], ix, iy)
+          }
+        } else if (q.x < 0) { count = count + bug(levels[level - 1], 1, 2) }
+        else if (q.x >= 5) { count = count + bug(levels[level - 1], 3, 2) }
+        else if (q.y < 0) { count = count + bug(levels[level - 1], 2, 1) }
+        else if (q.y >= 5) { count = count + bug(levels[level - 1], 2, 3) }
+        else { count = count + bug(levels[level], q.x, q.y) }
+      }
+      var alive = bug(levels[level], x.checkedI64(), y.checkedI64()) == 1
+      if (count == 1 || (!alive && count == 2)) { next[level] = next[level] | bit((y * 5 + x).checkedI64()) }
+    } } } }
+    levels = next
+  }
+  var total: I64 = 0
+  for (mask in levels) { for (i in 0u64 until 25u64) { total = total + ((mask >> i) & 1) } }
+  total
+}
+partial fun day24(s: &String, part: U64): I64 {
+  var mask = layout(s)
+  if (part == 2) { return recursive_bugs(mask, 200) }
+  var seen = Map<String, I64>()
+  while (mg(seen, "$mask", 0) == 0) {
+    seen.set("$mask", 1); var next: I64 = 0
+    for (y in 0u64 until 5u64) { for (x in 0u64 until 5u64) {
+      var count: I64 = 0
+      for (d in 0u64 until 4u64) { var q = step(
+        point(x.checkedI64(), y.checkedI64()),
+        d.checkedI64()
+      ); count = count + bug(mask, q.x, q.y) }
+      var alive = bug(mask, x.checkedI64(), y.checkedI64()) == 1
+      if (count == 1 || (!alive && count == 2)) { next = next | bit((y * 5 + x).checkedI64()) }
+    } }
+    mask = next
+  }
+  mask
+}
+partial fun exchange(v: &mut Buf<I64>, command: &String, send: Bool): String {
+  var input = ascii("$command\n"); var cursor: U64 = 0; var out = ""
+  var pending = false; var value: I64 = 0
+  // shortcut: finite trials reject looping items, raise these limits for larger adventures.
+  while (out.len < 100000) {
+    var result = resume(v, value, pending, 1000000); pending = false
+    if (v[3] == 2) { demand(result >= 0 && result < 128); out = cat(out, chr(result)) }
+    else if (v[3] == 1 && send && cursor < input.len) { value = input[cursor]; cursor = cursor + 1; pending = true }
+    else { return out }
+  }
+  v[3] = 3
+  out
+}
+partial fun section(s: &String, heading: &String): Buf<String> {
+  var rows = split(s, "\n"); var out = Buf<String>(); var collecting = false
+  for (row in rows) {
+    if (collecting) { if (row.startsWith("- ")) { out.push(text(
+      row,
+      2,
+      row.len
+    )) } else { collecting = false } }
+    if (row == heading) { collecting = true }
+  }
+  out
+}
+partial fun room(s: &String): String {
+  var name = ""; var rows = split(s, "\n")
+  for (row in rows) { if (row.startsWith("== ") && row.endsWith(" ==")) { name = text(
+    row,
+    3,
+    row.len - 3
+  ) } }
+  demand(!name.isEmpty())
+  name
+}
+partial fun keypad(s: &String): String {
+  var fields = split(s, "typing ")
+  if (fields.len < 2) { return "" }
+  var tail = fields[fields.len - 1].share(); var end: U64 = 0
+  while (end < tail.len && byte(tail, end) >= 48 && byte(tail, end) <= 57) { end = end + 1 }
+  if (end > 0 && text(
+    tail,
+    end,
+    tail.len
+  ).startsWith(" on the keypad")) { text(tail, 0, end) } else { "" }
+}
+partial fun safe_item(snapshot: &Buf<I64>, item: &String): Bool {
+  var v = snapshot.sub(0, snapshot.len).toBuf(); var _taken = exchange(v, "take $item", true)
+  if (v[3] != 1) { return false }
+  var inventory =
+    exchange(v, "inv", true); var held = section(inventory, "Items in your inventory:")
+  if (v[3] != 1 || !held.contains(item)) { return false }
+  var _dropped = exchange(v, "drop $item", true)
+  if (v[3] != 1) { return false }
+  var final_inventory =
+    exchange(v, "inv", true); var remaining = section(final_inventory, "Items in your inventory:")
+  v[3] == 1 && !remaining.contains(item)
+}
+partial fun opposite(s: &String): String {
+  if (s == "north") { "south" } else if (s == "south") { "north" } else if (s == "east") { "west" } else { demand(s == "west"); "east" }
+}
+partial fun travel(v: &mut Buf<I64>, from: &Buf<String>, to: &Buf<String>) {
+  var shared: U64 = 0
+  while (shared < from.len && shared < to.len && from[shared] == to[shared]) { shared = shared + 1 }
+  var i = from.len
+  while (i > shared) { i = i - 1; var _reply = exchange(
+    v,
+    opposite(from[i]),
+    true
+  ); demand(v[3] == 1) }
+  for (j in shared until to.len) { var _reply = exchange(v, to[j], true); demand(v[3] == 1) }
+}
+partial fun day25(s: &String): String {
+  var initial = machine(program(s)); var first = exchange(initial, "", false)
+  var code = keypad(first); if (!code.isEmpty()) { return code }
+  demand(initial[3] == 1)
+  var names = Map<String, I64>(); names.set(room(first), 0)
+  var snapshots = Buf<Buf<I64>>(); snapshots.push(initial.share())
+  var descriptions = Buf<String>(); descriptions.push(first.share())
+  var paths = Buf<Buf<String>>(); paths.push(Buf<String>())
+  var item_names = Buf<String>(); var item_rooms = Buf<I64>()
+  var checkpoint: I64 = -1; var floor = ""; var head: U64 = 0
+  while (head < snapshots.len) {
+    var contents = section(descriptions[head], "Items here:")
+    for (item in contents) { if (safe_item(
+      snapshots[head],
+      item
+    )) { item_names.push(item.share()); item_rooms.push(head.checkedI64()) } }
+    var doors = section(descriptions[head], "Doors here lead:")
+    for (door in doors) {
+      demand(door == "north" || door == "south" || door == "east" || door == "west")
+      var trial = snapshots[head].share(); var reply = exchange(trial, door, true)
+      var answer = keypad(reply); if (!answer.isEmpty()) { return answer }
+      demand(trial[3] == 1)
+      if (reply.contains("Alert!")) { checkpoint = head.checkedI64(); floor = door.share() }
+      else {
+        var destination = room(reply)
+        if (mg(names, destination, -1) == -1) {
+          names.set(
+            destination,
+            snapshots.len.checkedI64()
+          ); snapshots.push(trial); descriptions.push(reply)
+          var path = paths[head].share(); path.push(door.share()); paths.push(path)
+        }
+      }
+    }
+    head = head + 1
+  }
+  demand(checkpoint >= 0 && item_names.len < 63)
+  var v = initial.share(); var current = Buf<String>()
+  for (i in 0u64 until item_names.len) {
+    var target = paths[item_rooms[i].checkedU64()].share()
+    travel(v, current, target); current = target
+    var _reply = exchange(v, "take ${item_names[i]}", true); demand(v[3] == 1)
+  }
+  travel(v, current, paths[checkpoint.checkedU64()])
+  var inventory =
+    exchange(v, "inv", true); var held = section(inventory, "Items in your inventory:")
+  demand(v[3] == 1 && held.len == item_names.len)
+  for (item in item_names) { demand(held.contains(item)) }
+  var count = 1u64 << held.len
+  for (mask in 0u64 until count) {
+    var trial = v.share()
+    for (i in 0u64 until held.len) { if ((mask & (1u64 << i)) == 0) {
+      var _reply = exchange(trial, "drop ${held[i]}", true); demand(trial[3] == 1)
+    } }
+    var reply = exchange(trial, floor, true); var answer = keypad(reply)
+    if (!answer.isEmpty()) { return answer }
+  }
+  demand(false)
+  ""
+}
+
+partial fun solve(s: &String, day: U64, part: U64): String {
+  demand(day >= 1 && day <= 25 && part >= 1 && part <= 2 && (day != 25 || part == 1))
+  if (day == 1) { "${day01(s, part)}" }
+  else if (day == 2) { "${day02(s, part)}" }
+  else if (day == 3) { "${day03(s, part)}" }
+  else if (day == 4) { "${day04(s, part)}" }
+  else if (day == 5 || day == 9) { "${diagnostic(s, part, day)}" }
+  else if (day == 6) { "${day06(s, part)}" }
+  else if (day == 7) { "${day07(s, part)}" }
+  else if (day == 8) { day08(s, part) }
+  else if (day == 10) { "${day10(s, part)}" }
+  else if (day == 11) { day11(s, part) }
+  else if (day == 12) { "${day12(s, part)}" }
+  else if (day == 13) { "${day13(s, part)}" }
+  else if (day == 14) { "${day14(s, part)}" }
+  else if (day == 15) { "${day15(s, part)}" }
+  else if (day == 16) { day16(s, part) }
+  else if (day == 17) { "${day17(s, part)}" }
+  else if (day == 18) { "${day18(s, part)}" }
+  else if (day == 19) { "${day19(s, part)}" }
+  else if (day == 20) { "${day20(s, part)}" }
+  else if (day == 21) { "${day21(s, part)}" }
+  else if (day == 22) { "${day22(s, part)}" }
+  else if (day == 23) { "${day23(s, part)}" }
+  else if (day == 24) { "${day24(s, part)}" }
+  else { day25(s) }
+}
+partial fun self_test(): Bool {
+  demand(day01("12\n14\n1969\n100756", 1) == 34241 && day01("12\n14\n1969\n100756", 2) == 51316)
+  var v = machine(program("109,1,204,-1,1001,100,1,100,1008,100,16,101,1006,101,0,99"))
+  var out = run(v, ints(0, 0)); demand(out.len == 16 && out[0] == 109 && out[15] == 99)
+  var blocked = machine(program("3,10000,4,10000,99"))
+  var _a = resume(blocked, 0, false, 100); demand(blocked[3] == 1)
+  var b = resume(blocked, 42, true, 100); demand(blocked[3] == 2 && b == 42)
+  var large = machine(program("1102,34915192,34915192,7,4,7,99,0")); var product = run(
+    large,
+    ints(0, 0)
+  ); demand(product[0] == 1219070632396864)
+  var sparse = machine(program("109,1000000000,203,7,204,7,99"))
+  var _unused = resume(sparse, 0, false, 100); demand(sparse[3] == 1)
+  var branch = sparse.share(); var original = resume(
+    sparse,
+    42,
+    true,
+    100
+  ); var copied = resume(branch, 9, true, 100)
+  demand(original == 42 && copied == 9 && sparse.len < 30 && branch.len < 30)
+  demand(day03("R8,U5,L5,D3\nU7,R6,D4,L4", 1) == 6 && day03("R8,U5,L5,D3\nU7,R6,D4,L4", 2) == 30)
+  demand(password(
+    111111,
+    1
+  ) && !password(111111, 2) && password(112233, 2) && !password(123444, 2) && password(111122, 2))
+  demand(diagnostic("3,0,4,0,99", 2, 5) == 5)
+  demand(day06("COM)B\nB)C", 1) == 3)
+  demand(day07("3,15,3,16,1002,16,10,16,1,16,15,15,4,15,99,0,0", 1) == 43210)
+  demand(day07(
+    "3,26,1001,26,-4,26,3,27,1002,27,2,27,1,27,26,27,4,27,1001,28,-1,28,1005,28,6,99,0,0,5",
+    2
+  ) == 139629729)
+  demand(day10(".#..#\n.....\n#####\n....#\n...##", 1) == 8)
+  demand(day11("3,100,104,1,104,1,99", 1) == "1")
+  demand(day11("104,0,104,0,99", 2) == "" && day11("99", 1) == "0")
+  var moons_sample = "<x=-1, y=0, z=2>\n<x=2, y=-10, z=-7>\n<x=4, y=-8, z=8>\n<x=3, y=5, z=-1>"
+  demand(energy(moons_sample, 10) == 179 && day12(moons_sample, 2) == 2772)
+  demand(day13("104,0,104,0,104,2,99", 1) == 1)
+  demand(day14(
+    "3 ORE => 2 A\n3 A => 1 FUEL",
+    1
+  ) == 6 && day14("3 ORE => 2 A\n3 A => 1 FUEL", 2) == 222222222222)
+  demand(day16(
+    "80871224585914546619083218645595",
+    1
+  ) == "24176176" && day16("03036732577212944063491565474664", 2) == "84462026")
+  planner_test("..#\n..#\n^##"); planner_test("##^##\n#.#.#\n#####"); planner_test("#\n#\n^"); planner_test(".#.\n#^#")
+  demand(day18("#########\n#b.A.@.a#\n#########", 1) == 8)
+  demand(day18("#######\n#a.#Cd#\n##...##\n##.@.##\n##...##\n#cB#Ab#\n#######", 2) == 8)
+  demand(beam(program("3,0,3,1,7,0,1,2,4,2,99"), 2, 3) == 1)
+  demand(day22(
+    "deal into new stack",
+    1
+  ) == 7987 && day22("deal into new stack", 2) == 119315717512026)
+  demand(mulmod(119315717514046, 119315717514046, 119315717514047) == 1)
+  var bugs = "....#\n#..#.\n#..##\n..#..\n#...."
+  demand(day24(bugs, 1) == 2129920 && recursive_bugs(layout(bugs), 10) == 99)
+  demand(keypad("typing 98765 on the keypad") == "98765" && keypad("Room 42") == "")
+  demand(room("== Old ==\n\n== Dock ==\n") == "Dock")
+  var spinning = machine(program("1105,1,0")); var _reply = exchange(
+    spinning,
+    "",
+    false
+  ); demand(spinning[3] == 3)
+  true
+}
+
+partial fun main(io: Io): U8 {
+  if (io.args.len() == 1 && io.args.bytes(0) == b"--self-test") {
+    demand(self_test())
+    io.out.println(b"PASS CleverLang self-tests")
+    return 0u8
+  }
+  if (io.args.len() != 2) { io.err.println(b"usage: solution DAY PART < input.txt"); return 2u8 }
+  val day = number(String(io.args.bytes(0))).checkedU64()
+  val part = number(String(io.args.bytes(1))).checkedU64()
+  var input = Bytes()
+  var chunk = Bytes.zeros(65536)
+  var n = io.inp.read(chunk)
+  while (n > 0) { input.append(chunk.sub(0, n)); n = io.inp.read(chunk) }
+  val answer = solve(String(input), day, part)
+  io.out.println("CleverLang: $answer")
+  0u8
+}

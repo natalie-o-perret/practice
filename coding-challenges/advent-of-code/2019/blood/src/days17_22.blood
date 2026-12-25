@@ -1,0 +1,354 @@
+namespace aoc2019
+
+struct Route { p: P, d: i64, seen: Map<str, i64>, tokens: Vec<str> }
+fn joined(tokens: Vec<str>) -> str {
+    let out = ""
+    for i in 0..tokens.len() { if i > 0 { out.push(",") }; out.push(tokens[i]) }
+    out
+}
+fn route(p: P, d: i64, seen: Map<str, i64>, tokens: Vec<str>) -> Route {
+    Route { p, d, seen: seen.clone(), tokens: tokens.clone() }
+}
+fn apply(scaffold: Map<str, i64>, p0: P, d0: i64, seen0: Map<str, i64>, tokens: Vec<str>) -> Route {
+    let p = p0; let d = d0; let seen = seen0.clone()
+    for token in tokens {
+        if token == "L" { d = (d + 3) % 4 }
+        else if token == "R" { d = (d + 1) % 4 }
+        else {
+            let n = number(token); demand(n > 0)
+            for i in 0..n.to_u64() {
+                p = step(p, d)
+                if mg(scaffold, key(p), 0) == 0 { return route(p, -1, seen, tokens) }
+                seen.insert(key(p), 1)
+            }
+        }
+    }
+    route(p, d, seen, tokens)
+}
+fn candidates(scaffold: Map<str, i64>, p: P, d: i64, seen: Map<str, i64>, tokens: Vec<str>, generic: bool, mut out: Vec<Route>) {
+    if !generic {
+        for turn in 0..2u64 {
+            let heading = (d + if turn == 0 { 3 } else { 1 }) % 4
+            let q = p; let covered = seen.clone(); let n: i64 = 0
+            while mg(scaffold, key(step(q, heading)), 0) != 0 {
+                q = step(q, heading); n = n + 1; covered.insert(key(q), 1)
+                let next = tokens.clone(); next.push(if turn == 0 { "L" } else { "R" }); next.push("$n")
+                if joined(next).len() > 20 { break }
+                if covered.len() == scaffold.len() || mg(scaffold, key(step(q, (heading + 1) % 4)), 0) != 0 || mg(scaffold, key(step(q, (heading + 3) % 4)), 0) != 0 {
+                    out.push(route(q, heading, covered, next))
+                    candidates(scaffold, q, heading, covered, next, false, mut out)
+                }
+            }
+        }
+    } else {
+        let last = if tokens.len() > 0 { tokens[tokens.len() - 1].clone() } else { "" }
+        let actions = Vec.new<Route>()
+        if last != "R" && !(tokens.len() >= 2 && last == "L" && tokens[tokens.len() - 2] == "L") {
+            let next = tokens.clone(); next.push("L"); actions.push(route(p, (d + 3) % 4, seen, next))
+        }
+        if last != "L" && last != "R" { let next = tokens.clone(); next.push("R"); actions.push(route(p, (d + 1) % 4, seen, next)) }
+        if tokens.len() == 0 || last == "L" || last == "R" {
+            let q = p; let covered = seen.clone(); let n: i64 = 0
+            while mg(scaffold, key(step(q, d)), 0) != 0 {
+                q = step(q, d); covered.insert(key(q), 1); n = n + 1
+                let next = tokens.clone(); next.push("$n"); actions.push(route(q, d, covered, next))
+            }
+        }
+        for a in actions { if joined(a.tokens).len() <= 20 {
+            out.push(route(a.p, a.d, a.seen, a.tokens))
+            if a.seen.len() != scaffold.len() { candidates(scaffold, a.p, a.d, a.seen, a.tokens, true, mut out) }
+        } }
+    }
+}
+fn plan(scaffold: Map<str, i64>, p: P, d: i64, seen: Map<str, i64>, routines: Vec<Vec<str>>, main: Vec<str>, generic: bool) -> str {
+    if seen.len() == scaffold.len() && routines.len() > 0 {
+        let command = joined(main); command.push("\n")
+        for i in 0..3u64 { command.push(joined(routines[if i < routines.len() { i } else { 0u64 }])); command.push("\n") }
+        command.push("n\n"); return command
+    }
+    if main.len() >= 10 { return "" }
+    for i in 0..routines.len() {
+        let next = apply(scaffold, p, d, seen, routines[i])
+        if next.d >= 0 && (next.p != p || next.d != d || next.seen.len() != seen.len()) {
+            let calls = main.clone(); calls.push(chr(65 + i.to_i64()))
+            let answer = plan(scaffold, next.p, next.d, next.seen, routines, calls, generic)
+            if !answer.is_empty() { return answer }
+        }
+    }
+    if routines.len() < 3 {
+        let options = Vec.new<Route>(); let empty = Vec.new<str>()
+        candidates(scaffold, p, d, seen, empty, generic, mut options)
+        for i in 0..options.len() { for j in i + 1..options.len() {
+            if options[j].seen.len() > options[i].seen.len() || (options[j].seen.len() == options[i].seen.len() && joined(options[j].tokens).len() > joined(options[i].tokens).len()) {
+                let t = options[i].clone(); options[i] = options[j].clone(); options[j] = t
+            }
+        } }
+        for option in options {
+            let next = routines.clone(); next.push(option.tokens.clone())
+            let calls = main.clone(); calls.push(chr(65 + routines.len().to_i64()))
+            let answer = plan(scaffold, option.p, option.d, option.seen, next, calls, generic)
+            if !answer.is_empty() { return answer }
+        }
+    }
+    ""
+}
+fn validate_plan(scaffold: Map<str, i64>, start: P, heading: i64, command: str) {
+    let rows = lines(command); demand(rows.len() == 5 && rows[4] == "n")
+    let calls = split(rows[0], ","); demand(calls.len() > 0 && rows[0].len() <= 20)
+    let seen = Map.new<str, i64>(); seen.insert(key(start), 1)
+    let p = start; let d = heading
+    for call in calls {
+        demand(call == "A" || call == "B" || call == "C")
+        let routine = rows[(byte(call, 0) - 64).to_u64()].clone()
+        demand(routine.len() > 0 && routine.len() <= 20)
+        let tokens = split(routine, ","); let result = apply(scaffold, p, d, seen, tokens)
+        demand(result.d >= 0)
+        p = result.p; d = result.d; seen = result.seen.clone()
+    }
+    demand(seen.len() == scaffold.len())
+}
+priv fn planner_test(s: str) {
+    let rows = lines(s); let scaffold = Map.new<str, i64>(); let p = point(0, 0)
+    for y in 0..rows.len() { for x in 0..rows[y].len() { if byte(rows[y], x) != 46 {
+        let q = point(x.to_i64(), y.to_i64()); scaffold.insert(key(q), 1)
+        if byte(rows[y], x) == 94 { p = q }
+    } } }
+    let seen = Map.new<str, i64>(); seen.insert(key(p), 1)
+    let routines = Vec.new<Vec<str>>(); let main = Vec.new<str>()
+    let command = plan(scaffold, p, 0, seen, routines, main, false)
+    if command.is_empty() { command = plan(scaffold, p, 0, seen, routines, main, true) }
+    demand(!command.is_empty()); validate_plan(scaffold, p, 0, command)
+}
+fn day17(s: str, part: u64) -> i64 {
+    let code = program(s); let v = machine(code); let values = run(mut v, ints(0, 0))
+    let rows = lines(output_text(values)); demand(rows.len() > 0)
+    let scaffold = Map.new<str, i64>(); let p = point(0, 0); let d: i64 = -1; let robots: i64 = 0
+    for y in 0..rows.len() {
+        demand(rows[y].len() == rows[0].len())
+        for x in 0..rows[y].len() {
+            let c = byte(rows[y], x)
+            demand(c == 46 || c == 35 || c == 94 || c == 62 || c == 118 || c == 60)
+            let q = point(x.to_i64(), y.to_i64())
+            if c != 46 { scaffold.insert(key(q), 1) }
+            if c != 46 && c != 35 { p = q; d = if c == 94 { 0 } else if c == 62 { 1 } else if c == 118 { 2 } else { 3 }; robots = robots + 1 }
+        }
+    }
+    demand(robots == 1)
+    if part == 1 {
+        let total: i64 = 0
+        for y in 0..rows.len() { for x in 0..rows[y].len() {
+            let q = point(x.to_i64(), y.to_i64()); let intersection = mg(scaffold, key(q), 0) == 1
+            for direction in 0..4u64 { if mg(scaffold, key(step(q, direction.to_i64())), 0) == 0 { intersection = false } }
+            if intersection { total = total + q.x * q.y }
+        } }
+        return total
+    }
+    let seen = Map.new<str, i64>(); seen.insert(key(p), 1)
+    let routines = Vec.new<Vec<str>>(); let main = Vec.new<str>()
+    let command = plan(scaffold, p, d, seen, routines, main, false)
+    if command.is_empty() { command = plan(scaffold, p, d, seen, routines, main, true) }
+    demand(!command.is_empty())
+    validate_plan(scaffold, p, d, command)
+    let robot = machine(code); write(mut robot, 0, 2)
+    let out = run(mut robot, ascii(command)); demand(out.len() > 0 && out[out.len() - 1] > 255)
+    out[out.len() - 1]
+}
+fn gridcell(grid: Vec<i64>, width: i64, p: P) -> i64 {
+    if p.x < 0 || p.y < 0 || p.x >= width || p.y >= grid.len().to_i64() / width { 35 }
+    else { grid[(p.y * width + p.x).to_u64()] }
+}
+fn keysearch(grid: Vec<i64>, width: i64, positions: Vec<P>, held: i64, goal: i64, mut cache: Map<str, i64>) -> i64 {
+    if held == goal { return 0 }
+    let state = "$held"; for p in positions { state.push("|${key(p)}") }
+    let saved = mg(cache, state, -1); if saved >= 0 { return saved }
+    let best: i64 = 1000000000
+    for robot in 0..positions.len() {
+        let queue = Vec.new<P>(); queue.push(positions[robot]); let distances = ints(1, 0)
+        let seen = Map.new<str, i64>(); seen.insert(key(positions[robot]), 1); let head: u64 = 0
+        while head < queue.len() {
+            let p = queue[head]
+            for d in 0..4u64 {
+                let q = step(p, d.to_i64()); let c = gridcell(grid, width, q)
+                let door = c >= 65 && c <= 90
+                if c != 35 && mg(seen, key(q), 0) == 0 && (!door || (held & bit(c - 65)) != 0) {
+                    seen.insert(key(q), 1)
+                    let bit = if c >= 97 && c <= 122 { bit(c - 97) } else { 0i64 }
+                    if bit != 0 && (held & bit) == 0 {
+                        let next = positions.clone(); next[robot] = q
+                        best = low(best, distances[head] + 1 + keysearch(grid, width, next, held | bit, goal, mut cache))
+                    } else { queue.push(q); distances.push(distances[head] + 1) }
+                }
+            }
+            head = head + 1
+        }
+    }
+    cache.insert(state, best)
+    best
+}
+fn day18(s: str, part: u64) -> i64 {
+    let rows = lines(s); demand(rows.len() > 0 && rows[0].len() > 0)
+    let grid = Vec.new<i64>(); let positions = Vec.new<P>(); let goal: i64 = 0; let width = rows[0].len().to_i64()
+    for y in 0..rows.len() {
+        demand(rows[y].len().to_i64() == width)
+        for x in 0..rows[y].len() {
+            let c = byte(rows[y], x)
+            demand(c == 35 || c == 46 || c == 64 || (c >= 65 && c <= 90) || (c >= 97 && c <= 122))
+            grid.push(c)
+            if c == 64 { positions.push(point(x.to_i64(), y.to_i64())) }
+            if c >= 97 && c <= 122 { let bit = bit(c - 97); demand((goal & bit) == 0); goal = goal | bit }
+        }
+    }
+    if part == 2 && positions.len() == 1 {
+        let p = positions[0]; demand(p.x > 0 && p.y > 0 && p.x + 1 < width && p.y + 1 < rows.len().to_i64())
+        for dy in 0..3u64 { for dx in 0..3u64 {
+            let q = point(p.x + dx.to_i64() - 1, p.y + dy.to_i64() - 1)
+            let c = gridcell(grid, width, q); demand(c == 46 || c == 64)
+            grid[(q.y * width + q.x).to_u64()] = if dx == 1 || dy == 1 { 35 } else { 64 }
+        } }
+        positions.clear()
+        for dy in 0..2u64 { for dx in 0..2u64 { positions.push(point(p.x + 2 * dx.to_i64() - 1, p.y + 2 * dy.to_i64() - 1)) } }
+    }
+    demand(positions.len() == if part == 1 { 1u64 } else { 4u64 })
+    let cache = Map.new<str, i64>(); let answer = keysearch(grid, width, positions, 0, goal, mut cache)
+    demand(answer < 1000000000)
+    answer
+}
+fn beam(code: Vec<i64>, x: i64, y: i64) -> i64 {
+    let v = machine(code); let input = ints(1, x); input.push(y)
+    let out = run(mut v, input); demand(out.len() == 1 && (out[0] == 0 || out[0] == 1))
+    out[0]
+}
+fn day19(s: str, part: u64) -> i64 {
+    let code = program(s)
+    if part == 1 {
+        let total: i64 = 0
+        for y in 0..50u64 { for x in 0..50u64 { total = total + beam(code, x.to_i64(), y.to_i64()) } }
+        return total
+    }
+    let x: i64 = 0; let y: i64 = 99
+    while true {
+        while beam(code, x, y) == 0 { x = x + 1 }
+        if beam(code, x + 99, y - 99) == 1 { return x * 10000 + y - 99 }
+        y = y + 1
+    }
+    0
+}
+fn day20(s: str, part: u64) -> i64 {
+    let rows = split(s.replace("\r", ""), "\n"); let width: u64 = 0
+    for row in rows { if row.len() > width { width = row.len() } }
+    demand(width > 0)
+    let grid = ints(width * rows.len(), 32)
+    let letters: i64 = 0
+    for y in 0..rows.len() { for x in 0..rows[y].len() {
+        let c = byte(rows[y], x); demand(c == 32 || c == 35 || c == 46 || (c >= 65 && c <= 90))
+        if c >= 65 && c <= 90 { letters = letters + 1 }
+        grid[y * width + x] = c
+    } }
+    let exterior = Map.new<str, i64>(); let spaces = Vec.new<P>()
+    for y in 0..rows.len() { for x in 0..width {
+        if (x == 0 || y == 0 || x + 1 == width || y + 1 == rows.len()) && grid[y * width + x] == 32 {
+            let p = point(x.to_i64(), y.to_i64()); exterior.insert(key(p), 1); spaces.push(p)
+        }
+    } }
+    let cursor: u64 = 0
+    while cursor < spaces.len() {
+        for d in 0..4u64 {
+            let p = step(spaces[cursor], d.to_i64())
+            if gridcell(grid, width.to_i64(), p) == 32 && mg(exterior, key(p), 0) == 0 { exterior.insert(key(p), 1); spaces.push(p) }
+        }
+        cursor = cursor + 1
+    }
+    let portals = Map.new<str, str>(); let locations = Map.new<str, P>(); let warps = Map.new<str, P>()
+    let outer = Map.new<str, i64>(); let used_letters = Map.new<str, i64>()
+    let start = point(-1, -1); let finish = start; let open: i64 = 0
+    for y in 0..rows.len() { for x in 0..width {
+        let p = point(x.to_i64(), y.to_i64())
+        if gridcell(grid, width.to_i64(), p) == 46 {
+            open = open + 1
+            for d in 0..4u64 {
+                let a = gridcell(grid, width.to_i64(), step(p, d.to_i64()))
+                let b = gridcell(grid, width.to_i64(), step(step(p, d.to_i64()), d.to_i64()))
+                if a >= 65 && a <= 90 && b >= 65 && b <= 90 {
+                    demand(!portals.contains(key(p)))
+                    let beyond = step(step(step(p, d.to_i64()), d.to_i64()), d.to_i64())
+                    let outside = beyond.x < 0 || beyond.y < 0 || beyond.x >= width.to_i64() || beyond.y >= rows.len().to_i64() || mg(exterior, key(beyond), 0) == 1
+                    outer.insert(key(p), if outside { 1 } else { 0 })
+                    used_letters.insert(key(step(p, d.to_i64())), 1); used_letters.insert(key(step(step(p, d.to_i64()), d.to_i64())), 1)
+                    let name = if d == 0 || d == 3 { "${chr(b)}${chr(a)}" } else { "${chr(a)}${chr(b)}" }
+                    if name == "AA" { demand(start.x == -1 && outside); start = p }
+                    else if name == "ZZ" { demand(finish.x == -1 && outside); finish = p }
+                    else {
+                        let q = locations.lookup(name) ?? point(-1, -1)
+                        if q.x >= 0 {
+                            demand(!warps.contains(key(q)) && mg(outer, key(q), 0) != mg(outer, key(p), 0))
+                            warps.insert(key(p), q); warps.insert(key(q), p)
+                        } else { locations.insert(name.clone(), p) }
+                    }
+                    portals.insert(key(p), name)
+                }
+            }
+        }
+    } }
+    demand(start.x >= 0 && finish.x >= 0 && warps.len() == locations.len() * 2 && used_letters.len().to_i64() == letters)
+    let queue = Vec.new<P>(); queue.push(start); let levels = ints(1, 0); let distances = ints(1, 0)
+    let visited = Map.new<str, i64>(); visited.insert("${key(start)},0", 1); let head: u64 = 0
+    while head < queue.len() {
+        let p = queue[head]; let level = levels[head]; let distance = distances[head]
+        if p == finish && level == 0 { return distance }
+        let next = Vec.new<P>(); let depths = Vec.new<i64>()
+        for d in 0..4u64 {
+            let q = step(p, d.to_i64())
+            let allowed = part == 1 || (if level == 0 { q == start || q == finish || mg(outer, key(q), 0) == 0 } else { q != start && q != finish })
+            if gridcell(grid, width.to_i64(), q) == 46 && allowed { next.push(q); depths.push(level) }
+        }
+        if warps.contains(key(p)) {
+            let depth = level + if part == 1 { 0 } else if mg(outer, key(p), 0) == 1 { -1 } else { 1 }
+            if depth >= 0 && depth <= open * open { next.push(warps.lookup(key(p)) ?? p); depths.push(depth) }
+        }
+        for i in 0..next.len() {
+            let k = "${key(next[i])},${depths[i]}"
+            if mg(visited, k, 0) == 0 { visited.insert(k, 1); queue.push(next[i]); levels.push(depths[i]); distances.push(distance + 1) }
+        }
+        head = head + 1
+    }
+    demand(false)
+    0
+}
+fn day21(s: str, part: u64) -> i64 {
+    let script = "NOT A J\nNOT B T\nOR T J\nNOT C T\nOR T J\nAND D J\n"
+    if part == 2 { script.push("NOT E T\nNOT T T\nOR H T\nAND T J\nRUN\n") } else { script.push("WALK\n") }
+    let v = machine(program(s)); let out = run(mut v, ascii(script))
+    demand(out.len() > 0 && out[out.len() - 1] > 255)
+    out[out.len() - 1]
+}
+fn modulo(a: i64, m: i64) -> i64 { let r = a % m; if r < 0 { r + m } else { r } }
+fn mulmod(a: i64, b: i64, m: i64) -> i64 {
+    let x = modulo(a, m); let y = modulo(b, m); let out: i64 = 0
+    while y > 0 { if y % 2 == 1 { out = (out + x) % m }; x = (x + x) % m; y = y / 2 }
+    out
+}
+fn powmod(a: i64, n: i64, m: i64) -> i64 {
+    let x = a; let e = n; let result: i64 = 1
+    while e > 0 { if e % 2 == 1 { result = mulmod(result, x, m) }; x = mulmod(x, x, m); e = e / 2 }
+    result
+}
+fn day22(s: str, part: u64) -> i64 {
+    let m = if part == 1 { 10007i64 } else { 119315717514047i64 }
+    let a: i64 = 1; let b: i64 = 0; let rows = lines(s); demand(rows.len() > 0)
+    for row in rows {
+        if row == "deal into new stack" { a = modulo(-a, m); b = modulo(-b - 1, m) }
+        else if row.starts_with("cut ") { b = modulo(b - modulo(number(text(row, 4, row.len())), m), m) }
+        else {
+            demand(row.starts_with("deal with increment "))
+            let n = modulo(number(text(row, 20, row.len())), m); demand(gcd(n, m) == 1)
+            a = mulmod(a, n, m); b = mulmod(b, n, m)
+        }
+    }
+    if part == 1 { return (mulmod(a, 2019, m) + b) % m }
+    let times: i64 = 101741582076661; let ra: i64 = 1; let rb: i64 = 0
+    while times > 0 {
+        if times % 2 == 1 { rb = (mulmod(a, rb, m) + b) % m; ra = mulmod(a, ra, m) }
+        b = (mulmod(a, b, m) + b) % m; a = mulmod(a, a, m); times = times / 2
+    }
+    mulmod(modulo(2020 - rb, m), powmod(ra, m - 2, m), m)
+}
