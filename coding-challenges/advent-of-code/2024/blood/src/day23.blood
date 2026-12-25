@@ -1,0 +1,50 @@
+namespace aoc2024.d23
+fn search(adj: Vec<bool>, n: u64, candidates: Vec<u64>, mut clique: Vec<u64>, mut best: Vec<u64>) {
+    if clique.len() > best.len() { best = clique.clone() }
+    for i in 0..candidates.len() {
+        if clique.len() + candidates.len() - i <= best.len() { break }
+        let v = candidates[i]
+        let next: Vec<u64> = []
+        for j in i + 1..candidates.len() { if adj[v * n + candidates[j]] { next.push(candidates[j]) } }
+        clique.push(v)
+        search(adj, n, next, mut clique, mut best)
+        clique.truncate(clique.len() - 1)
+    }
+}
+pub fn solve(s: str, part: u64) -> str {
+    let edges: Vec<(str, str)> = []
+    let names = Set.new<str>()
+    for row in aoc2024.lines(s) {
+        let f = row.split("-")
+        aoc2024.need(f.len() == 2 && !f[0].is_empty() && !f[1].is_empty() && f[0] != f[1])
+        names.insert(f[0].clone()); names.insert(f[1].clone()); edges.push((f[0].clone(), f[1].clone()))
+    }
+    let nodes: Vec<str> = []
+    for name in names.items_view() { nodes.push(name.clone()) }
+    nodes.sort()
+    let n = nodes.len()
+    let ids = Map.new<str, u64>()
+    for i in 0..n { ids.insert(nodes[i].clone(), i) }
+    let adj = aoc2024.flags(n * n)
+    for e in edges { let a = ids.lookup(e.0) ?? 0; let b = ids.lookup(e.1) ?? 0; adj[a * n + b] = true; adj[b * n + a] = true }
+    if part == 1 {
+        let total: i64 = 0
+        for a in 0..n { for b in a + 1..n { if adj[a * n + b] { for c in b + 1..n {
+            if adj[a * n + c] && adj[b * n + c] && (nodes[a].starts_with("t") || nodes[b].starts_with("t") || nodes[c].starts_with("t")) { total = total + 1 }
+        } } } }
+        return "$total"
+    }
+    let candidates: Vec<u64> = []
+    for i in 0..n { candidates.push(i) }
+    let clique: Vec<u64> = []
+    let best: Vec<u64> = []
+    search(adj, n, candidates, mut clique, mut best)
+    let result: Vec<str> = []
+    for i in best { result.push(nodes[i].clone()) }
+    std.text.join(result, ",")
+}
+test "maximum clique tie is lexicographic" {
+    let s = "ta-aa\naa-bb\nbb-ta\nbb-cc\ncc-dd\ndd-bb"
+    assert solve(s, 1) == "1"
+    assert solve(s, 2) == "aa,bb,ta"
+}

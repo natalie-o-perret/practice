@@ -1,0 +1,62 @@
+namespace aoc2024.d13
+fn floor_div(a: i64, b: i64) -> i64 { a / b - if a % b < 0 { 1 } else { 0 } }
+fn egcd(a: i64, b: i64) -> (i64, i64, i64) {
+    if b == 0 { return (a, 1, 0) }
+    let (g, x, y) = egcd(b, a % b)
+    (g, y, x - a / b * y)
+}
+pub fn cost(ax: i64, ay: i64, bx: i64, by: i64, px: i64, py: i64, limit: i64) -> i64 {
+    let det = ax * by - ay * bx
+    if det != 0 {
+        let na = px * by - py * bx
+        let nb = ax * py - ay * px
+        if na % det != 0 || nb % det != 0 { return 0 }
+        let a = na / det
+        let b = nb / det
+        return if a >= 0 && b >= 0 && (limit < 0 || (a <= limit && b <= limit)) { 3 * a + b } else { 0 }
+    }
+    if ax * py != ay * px || bx * py != by * px { return 0 }
+    let (u, v, target) = if ax != 0 || bx != 0 { (ax, bx, px) } else { (ay, by, py) }
+    if u == 0 && v == 0 { return 0 }
+    if u == 0 { return if target % v == 0 && (limit < 0 || target / v <= limit) { target / v } else { 0 } }
+    if v == 0 { return if target % u == 0 && (limit < 0 || target / u <= limit) { 3 * (target / u) } else { 0 } }
+    let (g, x, y) = egcd(u, v)
+    if target % g != 0 { return 0 }
+    let a = x * (target / g)
+    let b = y * (target / g)
+    let da = v / g
+    let db = u / g
+    let lo = -floor_div(a, da)
+    let hi = floor_div(b, db)
+    if limit >= 0 {
+        lo = std.num.max(lo, -floor_div(limit - b, db))
+        hi = std.num.min(hi, floor_div(limit - a, da))
+    }
+    if lo > hi { return 0 }
+    let k = if 3 * da >= db { lo } else { hi }
+    3 * (a + k * da) + b - k * db
+}
+pub fn solve(s: str, part: u64) -> i64 fails { std.Malformed, std.Overflow } {
+    let total: i64 = 0
+    for block in s.trim().split("\n\n") {
+        let rows = aoc2024.lines(block)
+        aoc2024.need(rows.len() == 3 && rows[0].starts_with("Button A: X+") && rows[1].starts_with("Button B: X+") && rows[2].starts_with("Prize: X="))
+        let v: Vec<i64> = []
+        for i in 0..3 {
+            let f = rows[i].split(if i == 2 { ", Y=" } else { ", Y+" })
+            aoc2024.need(f.len() == 2)
+            v.push(aoc2024.natural(f[0][if i == 2 { 9u64 } else { 12u64 }..f[0].len()])?)
+            v.push(aoc2024.natural(f[1])?)
+        }
+        let offset: i64 = if part == 1 { 0 } else { 10000000000000 }
+        total = total + cost(v[0], v[1], v[2], v[3], v[4] + offset, v[5] + offset, if part == 1 { 100 } else { -1 })
+    }
+    total
+}
+test "claw determinant and collinear integer optimisation" {
+    assert cost(94, 34, 22, 67, 8400, 5400, 100) == 280
+    assert cost(2, 2, 1, 1, 4, 4, -1) == 4
+    assert cost(1, 1, 4, 4, 8, 8, -1) == 2
+    assert cost(0, 2, 0, 3, 0, 7, -1) == 7
+    assert cost(2, 2, 4, 4, 3, 3, -1) == 0
+}

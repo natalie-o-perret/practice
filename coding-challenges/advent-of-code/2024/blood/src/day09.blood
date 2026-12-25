@@ -1,0 +1,59 @@
+namespace aoc2024.d09
+pub fn solve(s: str, part: u64) -> i64 {
+    let text = s.trim()
+    aoc2024.need(!text.is_empty())
+    let disk: Vec<i64> = []
+    let starts: Vec<i64> = []
+    let sizes: Vec<i64> = []
+    let gaps: Vec<(i64, i64)> = []
+    let pos: i64 = 0
+    for i in 0..text.len() {
+        let c = text.byte(i)
+        aoc2024.need(c >= 48 && c <= 57)
+        let n = (c - 48).to_i64()
+        if i % 2 == 0 { starts.push(pos); sizes.push(n) }
+        else if n > 0 {
+            if !gaps.is_empty() && gaps[gaps.len() - 1].0 + gaps[gaps.len() - 1].1 == pos {
+                gaps[gaps.len() - 1].1 = gaps[gaps.len() - 1].1 + n
+            } else { gaps.push((pos, n)) }
+        }
+        if part == 1 { for _ in 0..n.to_u64() { disk.push(if i % 2 == 0 { (i / 2).to_i64() } else { -1 }) } }
+        pos = pos + n
+    }
+    let total: i64 = 0
+    if part == 1 {
+        let left: u64 = 0
+        let right = disk.len()
+        while left < right {
+            if disk[left] >= 0 { left = left + 1 }
+            else if disk[right - 1] < 0 { right = right - 1 }
+            else { disk[left] = disk[right - 1]; disk[right - 1] = -1; left = left + 1; right = right - 1 }
+        }
+        for i in 0..disk.len() { if disk[i] >= 0 { total = total + i.to_i64() * disk[i] } }
+    } else {
+        let first = aoc2024.ints(10, 0)
+        let i = starts.len()
+        while i > 0 {
+            i = i - 1
+            let size = sizes[i]
+            if size == 0 { continue }
+            let start = starts[i]
+            let p = first[size.to_u64()].to_u64()
+            while p < gaps.len() && gaps[p].1 < size { p = p + 1 }
+            first[size.to_u64()] = p.to_i64()
+            if p < gaps.len() && gaps[p].0 < start {
+                start = gaps[p].0
+                gaps[p].0 = gaps[p].0 + size
+                gaps[p].1 = gaps[p].1 - size
+            }
+            total = total + i.to_i64() * (size * start + size * (size - 1) / 2)
+        }
+    }
+    total
+}
+test "compaction and gaps merged across empty files" {
+    assert solve("2333133121414131402", 1) == 1928
+    assert solve("2333133121414131402", 2) == 2858
+    assert solve("12023", 2) == 12
+    assert solve("0", 1) == 0
+}

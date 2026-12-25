@@ -1,0 +1,44 @@
+namespace aoc2024.d12
+pub fn solve(s: str, part: u64) -> i64 {
+    let g = aoc2024.grid(s)
+    let seen = aoc2024.flags(g.cells.len())
+    let total: i64 = 0
+    for seed in 0..g.cells.len() {
+        if seen[seed] { continue }
+        let cells: Vec<u64> = [seed]
+        seen[seed] = true
+        let head: u64 = 0
+        let edges: i64 = 0
+        let corners: i64 = 0
+        while head < cells.len() {
+            let i = cells[head]
+            let p = aoc2024.position(g, i)
+            head = head + 1
+            let c = g.cells[i]
+            for d in 0..4 {
+                let q = aoc2024.add(p, aoc2024.direction(d))
+                if aoc2024.at(g, q) != c { edges = edges + 1 }
+                else {
+                    let j = aoc2024.index(g, q)
+                    if !seen[j] { seen[j] = true; cells.push(j) }
+                }
+            }
+            for ox in 0..2 {
+                for oy in 0..2 {
+                    let dx = 2 * ox.to_i64() - 1
+                    let dy = 2 * oy.to_i64() - 1
+                    let a = aoc2024.at(g, aoc2024.Point { x: p.x + dx, y: p.y }) == c
+                    let b = aoc2024.at(g, aoc2024.Point { x: p.x, y: p.y + dy }) == c
+                    if (!a && !b) || (a && b && aoc2024.at(g, aoc2024.Point { x: p.x + dx, y: p.y + dy }) != c) { corners = corners + 1 }
+                }
+            }
+        }
+        total = total + cells.len().to_i64() * if part == 1 { edges } else { corners }
+    }
+    total
+}
+test "garden perimeter, sides and holes" {
+    assert solve("AAAA\nBBCD\nBBCC\nEEEC", 1) == 140
+    assert solve("AAAA\nBBCD\nBBCC\nEEEC", 2) == 80
+    assert solve("AAA\nABA\nAAA", 2) == 68
+}

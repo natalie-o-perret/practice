@@ -1,0 +1,102 @@
+namespace aoc2024.d17
+fn run(p: Vec<u64>, initial: u64, b0: u64, c0: u64, cap: u64) -> Option<Vec<u64>> {
+    let a = initial
+    let b = b0
+    let c = c0
+    let ip: u64 = 0
+    let out: Vec<u64> = []
+    let seen = Set.new<(u64, u64, u64, u64)>()
+    while ip < p.len() {
+        if !seen.insert((ip, a, b, c)) { return .None }
+        aoc2024.need(ip + 1 < p.len())
+        let op = p[ip]
+        let v = p[ip + 1]
+        aoc2024.need(!((op == 0 || op == 2 || op >= 5) && v == 7))
+        let combo = if v < 4 { v } else if v == 4 { a } else if v == 5 { b } else if v == 6 { c } else { 0 }
+        let divided = if combo >= 64 { 0u64 } else { a >> combo }
+        match op {
+            0 => { a = divided },
+            1 => { b = b ^ v },
+            2 => { b = combo % 8 },
+            3 => { if a != 0 { ip = v; continue } },
+            4 => { b = b ^ c },
+            5 => { out.push(combo % 8); if out.len() > cap { return .None } },
+            6 => { b = divided },
+            _ => { c = divided },
+        }
+        ip = ip + 2
+    }
+    .Some(move out)
+}
+fn loop_shift(p: Vec<u64>) -> u64 {
+    if p.len() < 4 || p[p.len() - 2] != 3 || p[p.len() - 1] != 0 { return 0 }
+    let assigned = Set.new<u64>()
+    let shift: u64 = 0
+    let outputs: u64 = 0
+    for i in 0..p.len() / 2 - 1 {
+        let op = p[i * 2]
+        let v = p[i * 2 + 1]
+        if op == 3 || ((op == 0 || op == 2 || op >= 5) && (v == 5 || v == 6) && !assigned.contains(v)) { return 0 }
+        if (op == 1 && !assigned.contains(5)) || (op == 4 && (!assigned.contains(5) || !assigned.contains(6))) { return 0 }
+        if op == 0 { if shift != 0 || v < 1 || v > 3 { return 0 }; shift = v }
+        if op == 1 || op == 2 || op == 4 || op == 6 { assigned.insert(5) }
+        if op == 7 { assigned.insert(6) }
+        if op == 5 { outputs = outputs + 1 }
+    }
+    if outputs == 1 { shift } else { 0 }
+}
+fn equal(out: Option<Vec<u64>>, p: Vec<u64>, start: u64) -> bool {
+    let .Some(v) = out else { return false }
+    if v.len() != p.len() - start { return false }
+    for i in 0..v.len() { if v[i] != p[start + i] { return false } }
+    true
+}
+pub fn solve(s: str, part: u64) -> str fails { std.Malformed, std.Overflow } {
+    let rows = aoc2024.lines(s)
+    aoc2024.need(rows.len() == 4 && rows[0].starts_with("Register A: ") && rows[1].starts_with("Register B: ") && rows[2].starts_with("Register C: ") && rows[3].starts_with("Program: "))
+    let regs: Vec<u64> = []
+    for i in 0..3 { regs.push(std.num.parse_u64(rows[i][12..rows[i].len()])?) }
+    let p: Vec<u64> = []
+    let program = rows[3][9..rows[3].len()].clone()
+    for f in program.split(",") { aoc2024.need(f.len() == 1); let v = std.num.parse_u64(f)?; aoc2024.need(v < 8); p.push(v) }
+    aoc2024.need(!p.is_empty() && p.len() % 2 == 0)
+    for i in 0..p.len() / 2 { aoc2024.need(!((p[i * 2] == 0 || p[i * 2] == 2 || p[i * 2] >= 5) && p[i * 2 + 1] == 7)) }
+    if part == 1 {
+        let .Some(out) = run(p, regs[0], regs[1], regs[2], 18446744073709551615) else { fail std.Malformed { at: 0 } }
+        let fields = out.map { n => "$n" }
+        return std.text.join(fields, ",")
+    }
+    let shift = loop_shift(p)
+    let answer: u64 = 1
+    if shift > 0 {
+        let candidates: Vec<u64> = [0]
+        let start = p.len()
+        while start > 0 {
+            start = start - 1
+            let next: Vec<u64> = []
+            for high in candidates {
+                for low in 0..(1u64 << shift) {
+                    aoc2024.need(high <= (18446744073709551615u64 >> shift))
+                    let a = (high << shift) | low
+                    if equal(run(p, a, regs[1], regs[2], p.len() - start), p, start) { next.push(a) }
+                }
+            }
+            aoc2024.need(!next.is_empty())
+            candidates = move next
+        }
+        candidates.sort()
+        answer = candidates[0]
+    } else {
+        // shortcut: unusual non-contracting VMs use exhaustive search, add symbolic execution if needed.
+        while !equal(run(p, answer, regs[1], regs[2], p.len()), p, 0) { answer = answer + 1 }
+    }
+    aoc2024.need(equal(run(p, answer, regs[1], regs[2], p.len()), p, 0))
+    "$answer"
+}
+test "VM output, quine and cycle detection" {
+    let s = "Register A: 2024\nRegister B: 0\nRegister C: 0\n\nProgram: 0,3,5,4,3,0"
+    assert solve(s, 1)? == "5,7,3,0"
+    assert solve(s, 2)? == "117440"
+    let p: Vec<u64> = [3, 0]
+    assert run(p, 1, 0, 0, 10).is_none()
+}

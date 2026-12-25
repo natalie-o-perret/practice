@@ -1,0 +1,24 @@
+namespace aoc2024.d19
+pub fn solve(s: str, part: u64) -> i64 {
+    let sections = s.trim().split("\n\n")
+    aoc2024.need(sections.len() == 2)
+    let towels = sections[0].split(", ")
+    let seen = Set.new<str>()
+    for t in towels { aoc2024.need(!t.is_empty() && seen.insert(t.clone())) }
+    let total: i64 = 0
+    for design in aoc2024.lines(sections[1]) {
+        let dp = aoc2024.ints(design.len() + 1, 0)
+        dp[0] = 1
+        for i in 1..=design.len() {
+            for t in towels {
+                if i >= t.len() && design.is_char_boundary(i - t.len()) && design.is_char_boundary(i) && design[i - t.len()..i] == t { dp[i] = dp[i] + dp[i - t.len()] }
+            }
+        }
+        total = total + if part == 1 { if dp[design.len()] > 0 { 1 } else { 0 } } else { dp[design.len()] }
+    }
+    total
+}
+test "towel compositions rather than greedy matching" {
+    assert solve("a, aa\n\naaa\nb", 1) == 1
+    assert solve("a, aa\n\naaa\nb", 2) == 3
+}

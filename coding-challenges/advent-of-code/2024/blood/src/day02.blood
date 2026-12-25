@@ -1,0 +1,31 @@
+namespace aoc2024.d02
+fn safe(v: Vec<i64>, skip: u64) -> bool {
+    let up = true
+    let down = true
+    let last: Option<i64> = .None
+    for i in 0..v.len() {
+        if i != skip {
+            if last is .Some(n) {
+                let d = v[i] - n
+                up = up && d >= 1 && d <= 3
+                down = down && d >= -3 && d <= -1
+            }
+            last = .Some(v[i])
+        }
+    }
+    up || down
+}
+pub fn solve(s: str, part: u64) -> i64 fails { std.Malformed, std.Overflow } {
+    let total: i64 = 0
+    for row in aoc2024.lines(s) {
+        let v = aoc2024.numbers(row)?
+        let ok = safe(v, v.len())
+        if part == 2 { for i in 0..v.len() { ok = ok || safe(v, i) } }
+        if ok { total = total + 1 }
+    }
+    total
+}
+test "dampener at either end and equal levels" {
+    assert solve("1 2 3\n3 2 1\n1 5 6\n1 2 7 3\n1 1", 1)? == 2
+    assert solve("1 2 3\n3 2 1\n1 5 6\n1 2 7 3\n1 1", 2)? == 5
+}

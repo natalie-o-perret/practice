@@ -1,0 +1,40 @@
+namespace aoc2024.d03
+pub fn solve(s: str, part: u64) -> i64 {
+    let enabled = true
+    let total: i64 = 0
+    let i: u64 = 0
+    while i < s.len() {
+        if !s.is_char_boundary(i) { i = i + 1; continue }
+        let tail: view str = s[i..s.len()]
+        if tail.starts_with("do()") { enabled = true; i = i + 4; continue }
+        if tail.starts_with("don't()") { enabled = false; i = i + 7; continue }
+        if tail.starts_with("mul(") {
+            let j = i + 4
+            let values: Vec<i64> = []
+            for k in 0..2 {
+                let start = j
+                let n: i64 = 0
+                while j < s.len() && s.byte(j) >= 48 && s.byte(j) <= 57 && j - start < 3 {
+                    n = 10 * n + (s.byte(j) - 48).to_i64()
+                    j = j + 1
+                }
+                if j == start || j >= s.len() || s.byte(j) != if k == 0 { 44u8 } else { 41u8 } { break }
+                values.push(n)
+                j = j + 1
+            }
+            if values.len() == 2 {
+                if enabled || part == 1 { total = total + values[0] * values[1] }
+                i = j
+                continue
+            }
+        }
+        i = i + 1
+    }
+    total
+}
+test "corrupt multiplication and enable tokens" {
+    let s = "mul(2,3)don't()mul(5,4)do()mul(3,7)mul(1000,2)"
+    assert solve(s, 1) == 47
+    assert solve(s, 2) == 27
+    assert solve("mul(mul(2,3),4)mul(,2)", 1) == 6
+}

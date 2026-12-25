@@ -1,0 +1,29 @@
+namespace aoc2024.d18
+fn distance(points: Vec<u64>, prefix: u64) -> i64 {
+    let cells: Vec<u8> = []
+    for _ in 0..5041 { cells.push(46) }
+    for i in 0..prefix { cells[points[i]] = 35 }
+    if cells[0] == 35 || cells[5040] == 35 { return -1 }
+    let g = aoc2024.Grid { cells: move cells, w: 71, h: 71 }
+    aoc2024.bfs(g, 0)[5040]
+}
+pub fn solve(s: str, part: u64) -> str fails { std.Malformed, std.Overflow } {
+    let points: Vec<u64> = []
+    for row in aoc2024.lines(s) {
+        let p = aoc2024.nums(row, ",")?
+        aoc2024.need(p.len() == 2 && p[0] >= 0 && p[1] >= 0 && p[0] < 71 && p[1] < 71)
+        points.push((p[1] * 71 + p[0]).to_u64())
+    }
+    if part == 1 { return "${distance(points, std.num.min(1024, points.len()))}" }
+    aoc2024.need(distance(points, points.len()) < 0)
+    let lo: u64 = 0
+    let hi = points.len()
+    while hi - lo > 1 { let mid = (lo + hi) / 2; if distance(points, mid) < 0 { hi = mid } else { lo = mid } }
+    let p = points[hi - 1]
+    "${p % 71},${p / 71}"
+}
+test "first blocking byte and blocked origin" {
+    assert solve("1,0\n0,1", 1)? == "-1"
+    assert solve("1,0\n0,1", 2)? == "0,1"
+    assert solve("0,0", 2)? == "0,0"
+}

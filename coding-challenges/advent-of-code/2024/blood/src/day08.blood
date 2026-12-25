@@ -1,0 +1,34 @@
+namespace aoc2024.d08
+pub fn solve(s: str, part: u64) -> i64 {
+    let g = aoc2024.grid(s)
+    let groups = Map.new<u8, Vec<u64>>()
+    for i in 0..g.cells.len() {
+        let c = g.cells[i]
+        if c != 46 { let group = groups.lookup(c) ?? Vec.new<u64>(); group.push(i); groups.insert(c, move group) }
+    }
+    let found = Set.new<aoc2024.Point>()
+    groups.for_each { _, points =>
+        for a in points {
+            for b in points {
+                if a == b { continue }
+                let p = aoc2024.position(g, a)
+                let q = aoc2024.position(g, b)
+                let dx = q.x - p.x
+                let dy = q.y - p.y
+                if part == 2 { let divisor = aoc2024.gcd(dx, dy); dx = dx / divisor; dy = dy / divisor }
+                let r = if part == 2 { p } else { aoc2024.Point { x: p.x - dx, y: p.y - dy } }
+                while aoc2024.inside(g, r) {
+                    found.insert(r)
+                    if part == 1 { break }
+                    r.x = r.x - dx; r.y = r.y - dy
+                }
+            }
+        }
+    }
+    found.len().to_i64()
+}
+test "resonance includes intermediate lattice points" {
+    let s = "A....\n.....\n..A..\n.....\n....A"
+    assert solve(s, 1) == 2
+    assert solve(s, 2) == 5
+}

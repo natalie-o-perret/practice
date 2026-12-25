@@ -1,0 +1,37 @@
+namespace aoc2024.d07
+fn possible(target: i64, v: Vec<i64>, n: u64, concat: bool) -> bool {
+    if n == 1 { return target == v[0] }
+    let last = v[n - 1]
+    if target >= last && possible(target - last, v, n - 1, concat) { return true }
+    if last == 0 { if target == 0 { return true } }
+    else if target % last == 0 && possible(target / last, v, n - 1, concat) { return true }
+    if concat {
+        let digits = "$last".len()
+        let text = "$target"
+        let suffix = "$last"
+        if text.len() > digits && text.ends_with(suffix) {
+            let prefix: i64 = std.num.parse_i64(text[0..text.len() - digits]) ?? -1
+            if prefix >= 0 && possible(prefix, v, n - 1, true) { return true }
+        }
+        if target == last && possible(0, v, n - 1, true) { return true }
+    }
+    false
+}
+pub fn solve(s: str, part: u64) -> i64 fails { std.Malformed, std.Overflow } {
+    let total: i64 = 0
+    for row in aoc2024.lines(s) {
+        let f = row.split(":")
+        aoc2024.need(f.len() == 2)
+        let target = aoc2024.natural(f[0])?
+        let v = aoc2024.numbers(f[1])?
+        aoc2024.need(!v.is_empty())
+        for n in v { aoc2024.need(n >= 0) }
+        if possible(target, v, v.len(), part == 2) { total = total + target }
+    }
+    total
+}
+test "reverse calibration with zero and concatenation" {
+    let s = "5: 9 0 5\n0: 9 0\n10: 1 0\n3: 0 3\n100: 10 0"
+    assert solve(s, 1)? == 8
+    assert solve(s, 2)? == 118
+}

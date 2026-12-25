@@ -1,0 +1,48 @@
+namespace aoc2024.d16
+fn distances(g: aoc2024.Grid, seed: u64, reverse: bool) -> Vec<i64> {
+    let dist = aoc2024.ints(g.cells.len() * 4, 1000000000000000)
+    let heap: Vec<(i64, u64)> = []
+    for d in 0..4 { if reverse || d == 0 { dist[seed * 4 + d] = 0; aoc2024.heap_push(mut heap, 0, seed * 4 + d) } }
+    while !heap.is_empty() {
+        let (cost, state) = aoc2024.heap_pop(mut heap)
+        if cost != dist[state] { continue }
+        let i = state / 4
+        let d = state % 4
+        for step in 0..3 {
+            let next = i * 4 + if step == 0 { (d + 1) % 4 } else { (d + 3) % 4 }
+            let weight: i64 = 1000
+            if step == 2 {
+                let delta = aoc2024.direction(d)
+                if reverse { delta.x = -delta.x; delta.y = -delta.y }
+                let p = aoc2024.add(aoc2024.position(g, i), delta)
+                if !aoc2024.inside(g, p) || aoc2024.at(g, p) == 35 { continue }
+                next = aoc2024.index(g, p) * 4 + d
+                weight = 1
+            }
+            if cost + weight < dist[next] { dist[next] = cost + weight; aoc2024.heap_push(mut heap, cost + weight, next) }
+        }
+    }
+    dist
+}
+pub fn solve(s: str, part: u64) -> i64 {
+    let g = aoc2024.maze(s)
+    let start = aoc2024.endpoint(g, 83)
+    let end = aoc2024.endpoint(g, 69)
+    let forward = distances(g, start, false)
+    let best: i64 = 1000000000000000
+    for d in 0..4 { best = std.num.min(best, forward[end * 4 + d]) }
+    aoc2024.need(best < 1000000000000000)
+    if part == 1 { return best }
+    let backward = distances(g, end, true)
+    let count: i64 = 0
+    for i in 0..g.cells.len() {
+        let on_path = false
+        for d in 0..4 { on_path = on_path || forward[i * 4 + d] + backward[i * 4 + d] == best }
+        if on_path { count = count + 1 }
+    }
+    count
+}
+test "maze rotations and all optimal tiles" {
+    assert solve("#####\n#E.S#\n#####", 1) == 2002
+    assert solve("#######\n#.....#\n#S#.#E#\n#.....#\n#######", 2) == 12
+}
