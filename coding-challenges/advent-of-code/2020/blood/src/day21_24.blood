@@ -1,0 +1,187 @@
+namespace aoc2020
+
+pub fn day21(source: str, part: u64) -> str fails { std.Malformed } {
+    let foods: Vec<Vec<str>> = []
+    let allergens: Vec<str> = []
+    let ingredients: Vec<str> = []
+    let possible = Map.new<str, Vec<str>>()
+    for row in rows(source)? {
+        let f = row.split(" (contains ")
+        require(f.len() == 2 && f[1].ends_with(")"))?
+        let food = words(f[0])
+        let seen = Set.new<str>()
+        for name in food {
+            require(lower(name) && seen.insert(name.clone()))?
+            if !ingredients.contains(name) { ingredients.push(name.clone()) }
+        }
+        require(!food.is_empty())?
+        let tail = f[1][0..f[1].len()-1].clone()
+        let als = tail.split(", ")
+        let unique = Set.new<str>()
+        for name in als {
+            require(lower(name) && unique.insert(name.clone()))?
+            if !allergens.contains(name) { allergens.push(name.clone()); possible.insert(name.clone(), food.clone()) }
+            else {
+                let cs = possible.get(name) ?? []
+                cs.retain { ingredient => food.contains(ingredient) }
+                possible.insert(name.clone(), move cs)
+            }
+        }
+        foods.push(food.clone())
+    }
+    allergens.sort()
+    let candidates: Vec<Vec<u64>> = []
+    for allergen in allergens {
+        let cs: Vec<u64> = []
+        let ps = possible.get(allergen) ?? []
+        for i in 0..ingredients.len() { if ps.contains(ingredients[i]) { cs.push(i) } }
+        candidates.push(move cs)
+    }
+    let selected = assignment(candidates, ingredients.len())?
+    let dangerous: Vec<str> = []
+    for i in selected { dangerous.push(ingredients[i].clone()) }
+    if part == 2 { return std.text.join(dangerous, ",") }
+    let total: u64 = 0
+    for food in foods { for ingredient in food { if !dangerous.contains(ingredient) { total = total+1 } } }
+    "$total"
+}
+
+pub fn combat(move left: Vec<u64>, move right: Vec<u64>, recursive: bool) -> (u64, Vec<u64>) fails { std.Malformed } {
+    let seen = Set.new<str>()
+    while !left.is_empty() && !right.is_empty() {
+        let key = "${std.text.show(left)}|${std.text.show(right)}"
+        if !seen.insert(move key) { require(recursive)?; return (1, move left) }
+        let a = left[0]
+        let b = right[0]
+        left = left.slice(1, left.len())
+        right = right.slice(1, right.len())
+        let winner = if recursive && left.len() >= a && right.len() >= b {
+            combat(left.slice(0, a), right.slice(0, b), true)?.0
+        } else if a > b { 1u64 } else { 2u64 }
+        if winner == 1 { left.push(a); left.push(b) } else { right.push(b); right.push(a) }
+    }
+    if right.is_empty() { (1, move left) } else { (2, move right) }
+}
+
+pub fn day22(source: str, part: u64) -> u64 fails { std.Malformed, std.Overflow } {
+    let bs = blocks(source)
+    require(bs.len() == 2)?
+    let decks: Vec<Vec<u64>> = []
+    let unique = Set.new<u64>()
+    for player in 0..2 {
+        let rs = rows(bs[player])?
+        require(rs.len() >= 2 && rs[0] == "Player ${player+1}:")?
+        let deck: Vec<u64> = []
+        for i in 1..rs.len() {
+            let card = natural(rs[i])?.to_u64()
+            require(card > 0 && unique.insert(card))?
+            deck.push(card)
+        }
+        decks.push(move deck)
+    }
+    let result = combat(decks[0].clone(), decks[1].clone(), part == 2)?
+    let score: u64 = 0
+    for i in 0..result.1.len() { score = score+(result.1.len()-i)*result.1[i] }
+    score
+}
+
+pub fn cups(source: str, total: u64, moves: u64) -> Vec<u64> fails { std.Malformed } {
+    let s = source.trim()
+    require(s.len() >= 4 && s.len() <= 9 && total >= s.len())?
+    let labels: Vec<u64> = []
+    let seen = Set.new<u64>()
+    for c in s.chars() {
+        require(c >= 49 && c <= 57)?
+        let n = (c-48).to_u64()
+        require(n <= s.len() && seen.insert(n))?
+        labels.push(n)
+    }
+    let links = Vec.filled(total+1, 0u64)
+    let previous = labels[0]
+    for i in 1..labels.len() { links[previous] = labels[i]; previous = labels[i] }
+    for n in labels.len()+1..=total { links[previous] = n; previous = n }
+    links[previous] = labels[0]
+    let current = labels[0]
+    for _ in 0..moves {
+        let a = links[current]
+        let b = links[a]
+        let c = links[b]
+        let destination = if current == 1 { total } else { current-1 }
+        while destination == a || destination == b || destination == c { destination = if destination == 1 { total } else { destination-1 } }
+        links[current] = links[c]
+        links[c] = links[destination]
+        links[destination] = a
+        current = links[current]
+    }
+    links
+}
+
+pub fn day23(source: str, part: u64) -> str fails { std.Malformed } {
+    let links = cups(source, if part == 1 { source.trim().len() } else { 1000000 }, if part == 1 { 100 } else { 10000000 })?
+    if part == 2 { return "${links[1]*links[links[1]]}" }
+    let result = ""
+    let label = links[1]
+    while label != 1 { result.push("$label"); label = links[label] }
+    result
+}
+
+pub fn hex_tiles(source: str, part: u64, days: u64) -> u64 fails { std.Malformed } {
+    let black = Set.new<(i64,i64)>()
+    let directions = [(1i64,0i64), (-1i64,0i64), (1i64,-1i64), (0i64,-1i64), (0i64,1i64), (-1i64,1i64)]
+    for row in rows(source)? {
+        let x: i64 = 0
+        let y: i64 = 0
+        let i: u64 = 0
+        while i < row.len() {
+            let c = row.byte(i)
+            let direction: u64 = 0
+            if c == 101 { direction = 0; i = i+1 }
+            else if c == 119 { direction = 1; i = i+1 }
+            else {
+                require(i+1 < row.len() && (c == 110 || c == 115))?
+                let next = row.byte(i+1)
+                require(next == 101 || next == 119)?
+                direction = if c == 110 { if next == 101 { 2 } else { 3 } } else { if next == 101 { 4 } else { 5 } }
+                i = i+2
+            }
+            x = x+directions[direction].0
+            y = y+directions[direction].1
+        }
+        let key = (x,y)
+        if black.contains(key) { black.remove(key) } else { black.insert(key) }
+    }
+    if part == 2 {
+        for _ in 0..days {
+            let counts = Map.new<(i64,i64), u64>()
+            for p in black.items_view() { for d in directions {
+                let key = (p.0+d.0,p.1+d.1)
+                counts.insert(key, (counts.get(key) ?? 0)+1)
+            } }
+            let next = Set.new<(i64,i64)>()
+            for p in counts.keys_view() {
+                let n = counts.get(p) ?? 0
+                if n == 2 || (n == 1 && black.contains(p)) { next.insert(p) }
+            }
+            black = move next
+        }
+    }
+    black.len()
+}
+
+test "allergen assignment, recursive combat, cup links and hex toggles" {
+    let food = "mxmxvkd kfcds sqjhc nhms (contains dairy, fish)\ntrh fvjkl sbzzf mxmxvkd (contains dairy)\nsqjhc fvjkl (contains soy)\nsqjhc mxmxvkd sbzzf (contains fish)"
+    assert day21(food, 1)? == "5"
+    assert day21(food, 2)? == "mxmxvkd,sqjhc,fvjkl"
+    assert (try day21("a b (contains x)", 2)).is_err()
+    let decks = "Player 1:\n9\n2\n6\n3\n1\n\nPlayer 2:\n5\n8\n4\n7\n10"
+    assert day22(decks, 1)? == 306
+    assert day22(decks, 2)? == 291
+    assert combat([43u64,19u64], [2u64,29u64,14u64], true)?.0 == 1
+    assert cups("389125467", 9, 10)?[1] == 9
+    assert day23("389125467", 1)? == "67384529"
+    assert cups("1234", 4, 1)?[1] == 2
+    assert hex_tiles("e\ne", 1, 100)? == 0
+    assert hex_tiles("e\nw", 2, 1)? == 1
+    let excluded: Option<str> = try solve("", 25, 1)
+    assert excluded.is_none()
+}

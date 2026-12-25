@@ -1,0 +1,83 @@
+namespace aoc2020
+
+pub fn day17(source: str, part: u64) -> u64 fails { std.Malformed } {
+    let g = grid(source, ".#")?
+    let active = Set.new<(i64, i64, i64, i64)>()
+    for y in 0..g.len() { for x in 0..g[0].len() { if g[y].byte(x) == 35 { active.insert((x.to_i64(), y.to_i64(), 0, 0)) } } }
+    for _ in 0..6 {
+        let counts = Map.new<(i64, i64, i64, i64), u64>()
+        for p in active.items_view() {
+            for dx in -1i64..=1 { for dy in -1i64..=1 { for dz in -1i64..=1 {
+                for dw in (if part == 1 { 0i64 } else { -1i64 })..=(if part == 1 { 0i64 } else { 1i64 }) {
+                    if dx == 0 && dy == 0 && dz == 0 && dw == 0 { continue }
+                    let key = (p.0+dx, p.1+dy, p.2+dz, p.3+dw)
+                    counts.insert(key, (counts.get(key) ?? 0)+1)
+                }
+            } } }
+        }
+        let next = Set.new<(i64, i64, i64, i64)>()
+        for p in counts.keys_view() {
+            let n = counts.get(p) ?? 0
+            if n == 3 || (n == 2 && active.contains(p)) { next.insert(p) }
+        }
+        active = move next
+    }
+    active.len()
+}
+
+fn expression(tokens: Vec<str>, mut position: u64, minimum: u64, advanced: bool) -> i64 fails { std.Malformed, std.Overflow } {
+    require(position < tokens.len())?
+    let token = tokens[position].clone()
+    position = position+1
+    let value: i64 = 0
+    if token == "(" {
+        value = expression(tokens, mut position, 0, advanced)?
+        require(position < tokens.len() && tokens[position] == ")")?
+        position = position+1
+    } else { value = natural(token)? }
+    while position < tokens.len() && (tokens[position] == "+" || tokens[position] == "*") {
+        let add = tokens[position] == "+"
+        let precedence: u64 = if advanced && add { 2 } else { 1 }
+        if precedence < minimum { break }
+        position = position+1
+        let right = expression(tokens, mut position, precedence+1, advanced)?
+        value = if add { value+right } else { value*right }
+    }
+    value
+}
+
+pub fn day18(source: str, part: u64) -> i64 fails { std.Malformed, std.Overflow } {
+    let total: i64 = 0
+    for row in rows(source)? {
+        let tokens: Vec<str> = []
+        let i: u64 = 0
+        while i < row.len() {
+            let c = row.byte(i)
+            if c == 32 || c == 9 { i = i+1; continue }
+            let start = i
+            if c >= 48 && c <= 57 {
+                while i < row.len() && row.byte(i) >= 48 && row.byte(i) <= 57 { i = i+1 }
+            } else {
+                require(c == 43 || c == 42 || c == 40 || c == 41)?
+                i = i+1
+            }
+            tokens.push(row[start..i].clone())
+        }
+        let position: u64 = 0
+        total = total+expression(tokens, mut position, 0, part == 2)?
+        require(position == tokens.len())?
+    }
+    total
+}
+
+test "Conway neighbours and expression precedence" {
+    assert day17(".#.\n..#\n###", 1)? == 112
+    assert day17(".#.\n..#\n###", 2)? == 848
+    assert day17("#", 2)? == 0
+    assert day18("1 + 2 * 3 + 4 * 5 + 6", 1)? == 71
+    assert day18("1 + 2 * 3 + 4 * 5 + 6", 2)? == 231
+    assert day18("12 * (3 + 4)", 2)? == 84
+    let trailing: Option<i64> = try day18("1 2", 1)
+    let unclosed: Option<i64> = try day18("(2", 1)
+    assert trailing.is_none() && unclosed.is_none()
+}

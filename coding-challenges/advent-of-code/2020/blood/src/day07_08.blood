@@ -1,0 +1,103 @@
+namespace aoc2020
+
+pub struct Bag { name: str, contents: Vec<(str, i64)> }
+
+fn bag_visit(bags: Vec<Bag>, names: Map<str, u64>, index: u64, part: u64, mut state: Vec<u64>, mut memo: Vec<i64>) -> i64 fails { std.Malformed } {
+    require(state[index] != 1)?
+    if state[index] == 2 { return memo[index] }
+    state[index] = 1
+    let total: i64 = 0
+    for child in bags[index].contents {
+        let i = names.get(child.0) ?? bags.len()
+        require(i < bags.len())?
+        let n = bag_visit(bags, names, i, part, mut state, mut memo)?
+        if part == 2 { total = total + child.1 * (n + 1) }
+        else if child.0 == "shiny gold" || n > 0 { total = 1 }
+    }
+    state[index] = 2
+    memo[index] = total
+    total
+}
+
+pub fn day07(source: str, part: u64) -> i64 fails { std.Malformed, std.Overflow } {
+    let bags: Vec<Bag> = []
+    let names = Map.new<str, u64>()
+    for row in rows(source)? {
+        let f = row.split(" bags contain ")
+        require(f.len() == 2 && f[1].ends_with(".") && !names.contains(f[0]))?
+        let name = words(f[0])
+        require(name.len() == 2 && lower(name[0]) && lower(name[1]))?
+        let contents: Vec<(str, i64)> = []
+        let tail = f[1][0..f[1].len()-1].clone()
+        if tail != "no other bags" {
+            for item in tail.split(", ") {
+                let cs = words(item)
+                require(cs.len() == 4 && lower(cs[1]) && lower(cs[2]) && (cs[3] == "bag" || cs[3] == "bags"))?
+                let n = natural(cs[0])?
+                require(n > 0)?
+                contents.push(("${cs[1]} ${cs[2]}", n))
+            }
+        }
+        names.insert(f[0].clone(), bags.len())
+        bags.push(Bag { name: f[0].clone(), contents })
+    }
+    require(names.contains("shiny gold"))?
+    let state = Vec.filled(bags.len(), 0u64)
+    let memo = Vec.filled(bags.len(), 0i64)
+    let total: i64 = 0
+    for i in 0..bags.len() {
+        let value = bag_visit(bags, names, i, part, mut state, mut memo)?
+        if bags[i].name != "shiny gold" { total = total + value }
+    }
+    if part == 1 { total } else { memo[names.get("shiny gold") ?? 0] }
+}
+
+@derive(Copy)
+pub struct Instruction { op: u64, n: i64 }
+
+fn execute(program: Vec<Instruction>, flip: i64) -> (i64, i64) {
+    let seen = Vec.filled(program.len(), false)
+    let pc: i64 = 0
+    let acc: i64 = 0
+    while pc >= 0 && pc < program.len().to_i64() && !seen[pc.to_u64()] {
+        let i = pc.to_u64()
+        seen[i] = true
+        let op = if pc == flip { 3 - program[i].op } else { program[i].op }
+        if op == 0 { acc = acc + program[i].n }
+        pc = pc + if op == 1 { program[i].n } else { 1 }
+    }
+    (pc, acc)
+}
+
+pub fn day08(source: str, part: u64) -> i64 fails { std.Malformed, std.Overflow } {
+    let program: Vec<Instruction> = []
+    for row in rows(source)? {
+        let f = words(row)
+        require(f.len() == 2 && (f[1].starts_with("+") || f[1].starts_with("-")))?
+        let magnitude = natural(f[1][1..f[1].len()])?
+        let n = if f[1].starts_with("-") { -magnitude } else { magnitude }
+        let op: u64 = if f[0] == "acc" { 0 } else if f[0] == "jmp" { 1 } else if f[0] == "nop" { 2 } else { 3 }
+        require(op < 3)?
+        program.push(Instruction { op, n })
+    }
+    if part == 1 {
+        let result = execute(program, -1)
+        require(result.0 >= 0 && result.0 <= program.len().to_i64())?
+        return result.1
+    }
+    for i in 0..program.len() {
+        if program[i].op == 0 { continue }
+        let result = execute(program, i.to_i64())
+        if result.0 == program.len().to_i64() { return result.1 }
+    }
+    fail std.Malformed { at: 0 }
+}
+
+test "bag recursion, cycle rejection and boot repair" {
+    assert day07("shiny gold bags contain 2 dark red bags.\ndark red bags contain no other bags.", 2)? == 2
+    let cycle: Option<i64> = try day07("shiny gold bags contain 1 shiny gold bag.", 2)
+    assert cycle.is_none()
+    let sample = "nop +0\nacc +1\njmp +4\nacc +3\njmp -3\nacc -99\nacc +1\njmp -4\nacc +6"
+    assert day08(sample, 1)? == 5
+    assert day08(sample, 2)? == 8
+}

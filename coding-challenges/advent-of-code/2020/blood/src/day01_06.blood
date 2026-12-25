@@ -1,0 +1,158 @@
+namespace aoc2020
+
+pub fn day01(source: str, part: u64) -> i64 fails { std.Malformed, std.Overflow } {
+    let ns = numbers(source)?
+    for i in 0..ns.len() {
+        for j in i+1..ns.len() {
+            if part == 1 && ns[i] + ns[j] == 2020 { return ns[i] * ns[j] }
+            if part == 2 {
+                for k in j+1..ns.len() {
+                    if ns[i] + ns[j] + ns[k] == 2020 { return ns[i] * ns[j] * ns[k] }
+                }
+            }
+        }
+    }
+    fail std.Malformed { at: 0 }
+}
+
+pub fn day02(source: str, part: u64) -> u64 fails { std.Malformed, std.Overflow } {
+    let total: u64 = 0
+    for line in rows(source)? {
+        let f = words(line)
+        require(f.len() == 3 && f[1].len() == 2 && f[1].ends_with(":"))?
+        let bounds = f[0].split("-")
+        require(bounds.len() == 2)?
+        let lo = natural(bounds[0])?.to_u64()
+        let hi = natural(bounds[1])?.to_u64()
+        let password = f[2]
+        require(lo > 0 && lo <= hi && lower(f[1][0..1]) && lower(password))?
+        let valid = false
+        if part == 1 {
+            let count: u64 = 0
+            for i in 0..password.len() { if password.byte(i) == f[1].byte(0) { count = count + 1 } }
+            valid = lo <= count && count <= hi
+        } else {
+            require(hi <= password.len())?
+            valid = (password.byte(lo-1) == f[1].byte(0)) != (password.byte(hi-1) == f[1].byte(0))
+        }
+        if valid { total = total + 1 }
+    }
+    total
+}
+
+fn trees(g: Vec<str>, dx: u64, dy: u64) -> u64 {
+    let x: u64 = 0
+    let y = dy
+    let total: u64 = 0
+    while y < g.len() {
+        x = (x + dx) % g[0].len()
+        if g[y].byte(x) == 35 { total = total + 1 }
+        y = y + dy
+    }
+    total
+}
+
+pub fn day03(source: str, part: u64) -> u64 fails { std.Malformed } {
+    let g = grid(source, ".#")?
+    if part == 1 { trees(g, 3, 1) } else { trees(g, 1, 1) * trees(g, 3, 1) * trees(g, 5, 1) * trees(g, 7, 1) * trees(g, 1, 2) }
+}
+
+fn year(s: str, lo: i64, hi: i64) -> bool fails { std.Malformed, std.Overflow } {
+    if s.len() != 4 || !digits(s) { return false }
+    let n = natural(s)?
+    n >= lo && n <= hi
+}
+
+fn passport(p: Map<str, str>) -> bool fails { std.Malformed, std.Overflow } {
+    let byr = p.get("byr") ?? ""
+    let iyr = p.get("iyr") ?? ""
+    let eyr = p.get("eyr") ?? ""
+    if !year(byr, 1920, 2002)? || !year(iyr, 2010, 2020)? || !year(eyr, 2020, 2030)? { return false }
+    let h = p.get("hgt") ?? ""
+    if h.len() < 3 { return false }
+    let value = h[0..h.len()-2]
+    if !digits(value) { return false }
+    let n = natural(value)?
+    if !(h.ends_with("cm") && n >= 150 && n <= 193) && !(h.ends_with("in") && n >= 59 && n <= 76) { return false }
+    let hair = p.get("hcl") ?? ""
+    if hair.len() != 7 || !hair.starts_with("#") { return false }
+    for i in 1..7 { if !"0123456789abcdef".contains(hair[i..i+1]) { return false } }
+    let eye = p.get("ecl") ?? ""
+    let eyes: Vec<str> = ["amb", "blu", "brn", "gry", "grn", "hzl", "oth"]
+    if !eyes.contains(eye) { return false }
+    let pid = p.get("pid") ?? ""
+    pid.len() == 9 && digits(pid)
+}
+
+pub fn day04(source: str, part: u64) -> u64 fails { std.Malformed, std.Overflow } {
+    let total: u64 = 0
+    for block in blocks(source) {
+        let p = Map.new<str, str>()
+        for word in words(block) {
+            let f = word.split(":")
+            require(f.len() == 2 && !f[1].is_empty())?
+            let keys: Vec<str> = ["byr", "iyr", "eyr", "hgt", "hcl", "ecl", "pid", "cid"]
+            require(keys.contains(f[0]) && !p.contains(f[0]))?
+            p.insert(f[0].clone(), f[1].clone())
+        }
+        let present = true
+        for key in ["byr", "iyr", "eyr", "hgt", "hcl", "ecl", "pid"] { present = present && p.contains(key) }
+        if present && (part == 1 || passport(p)?) { total = total + 1 }
+    }
+    total
+}
+
+pub fn day05(source: str, part: u64) -> u64 fails { std.Malformed } {
+    let seats = Set.new<u64>()
+    let maximum: u64 = 0
+    let minimum: u64 = 1024
+    for row in rows(source)? {
+        require(row.len() == 10)?
+        let n: u64 = 0
+        for i in 0..10 {
+            let c = row.byte(i)
+            require(if i < 7 { c == 70 || c == 66 } else { c == 76 || c == 82 })?
+            n = n * 2 + if c == 66 || c == 82 { 1 } else { 0 }
+        }
+        require(seats.insert(n))?
+        maximum = std.num.max(maximum, n)
+        minimum = std.num.min(minimum, n)
+    }
+    if part == 1 { return maximum }
+    let candidates: Vec<u64> = []
+    for n in minimum+1..maximum {
+        if !seats.contains(n) && seats.contains(n-1) && seats.contains(n+1) { candidates.push(n) }
+    }
+    require(candidates.len() == 1)?
+    candidates[0]
+}
+
+pub fn day06(source: str, part: u64) -> u64 fails { std.Malformed } {
+    let total: u64 = 0
+    let groups = blocks(source)
+    require(!groups.is_empty())?
+    for block in groups {
+        let answers: u64 = if part == 1 { 0 } else { (1u64 << 26) - 1 }
+        for row in rows(block)? {
+            require(lower(row))?
+            let bits: u64 = 0
+            for c in row.chars() { bits = bits | (1u64 << (c-97)) }
+            answers = if part == 1 { answers | bits } else { answers & bits }
+        }
+        for i in 0..26 { if answers & (1u64 << i) != 0 { total = total + 1 } }
+    }
+    total
+}
+
+test "expense multiplicity, policies, slopes, passports and questionnaire sets" {
+    assert day01("1721\n979\n366\n299\n675\n1456", 1)? == 514579
+    assert day01("1721\n979\n366\n299\n675\n1456", 2)? == 241861950
+    assert day02("1-3 a: abcde\n1-3 b: cdefg\n2-9 c: ccccccccc", 1)? == 2
+    assert day02("1-3 a: abcde\n1-3 b: cdefg\n2-9 c: ccccccccc", 2)? == 1
+    assert day03("#..\n.#.\n..#", 1)? == 0
+    assert day05("FFFFFFBLRL\nFFFFFFBLRR\nFFFFFFBRLR", 2)? == 12
+    assert day06("ab\nac\n\na", 1)? == 4
+    assert day06("ab\nac\n\na", 2)? == 2
+    assert day04("byr:2000 iyr:2015 eyr:2025 hgt:170cm hcl:#abcdef ecl:gry pid:123456789", 2)? == 1
+    assert day04("byr:2000 iyr:2015 eyr:2025 hgt:170cm hcl:#abcdeg ecl:gry pid:123456789", 2)? == 0
+}
