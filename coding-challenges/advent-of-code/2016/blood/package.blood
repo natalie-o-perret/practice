@@ -1,0 +1,4 @@
+Package {
+    name: "aoc2016"
+    entry: "aoc2016.main"
+}

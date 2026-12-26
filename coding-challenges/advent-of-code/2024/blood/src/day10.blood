@@ -1,0 +1,28 @@
+namespace aoc2024.d10
+fn trails(g: aoc2024.Grid, i: u64, mut ends: Set<u64>) -> i64 {
+    if g.cells[i] == 57 { ends.insert(i); return 1 }
+    let count: i64 = 0
+    for d in 0..4 {
+        let p = aoc2024.add(aoc2024.position(g, i), aoc2024.direction(d))
+        if aoc2024.at(g, p) == g.cells[i] + 1 { count = count + trails(g, aoc2024.index(g, p), mut ends) }
+    }
+    count
+}
+pub fn solve(s: str, part: u64) -> i64 {
+    let g = aoc2024.grid(s)
+    for c in g.cells { aoc2024.need(c >= 48 && c <= 57) }
+    let total: i64 = 0
+    for i in 0..g.cells.len() {
+        if g.cells[i] == 48 {
+            let ends = Set.new<u64>()
+            let paths = trails(g, i, mut ends)
+            total = total + if part == 1 { ends.len().to_i64() } else { paths }
+        }
+    }
+    total
+}
+test "trails and unreachable peaks" {
+    assert solve("0123456789", 1) == 1
+    assert solve("0123456789", 2) == 1
+    assert solve("000", 2) == 0
+}

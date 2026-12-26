@@ -1,0 +1,103 @@
+namespace aoc2016
+
+pub fn operand(s: str) -> Vec<i64> {
+    if s.len() == 1 && s.byte(0) >= 97 && s.byte(0) <= 100 { [(s.byte(0)-97).to_i64(), 1] }
+    else { [number(s), 0] }
+}
+pub fn program(s: str) -> Vec<Vec<i64>> {
+    let rows = lines(s)
+    demand(!rows.is_empty())
+    let code: Vec<Vec<i64>> = []
+    for row in rows {
+        let w = words(row)
+        demand(w.len() >= 2)
+        let op: i64 = if w[0] == "cpy" { 0 } else if w[0] == "inc" { 1 } else if w[0] == "dec" { 2 } else if w[0] == "jnz" { 3 } else if w[0] == "tgl" { 4 } else if w[0] == "out" { 5 } else { -1 }
+        demand(op >= 0 && w.len() == if op == 0 || op == 3 { 3 } else { 2 })
+        let x = operand(w[1])
+        let y: Vec<i64> = if w.len() == 3 { operand(w[2]) } else { [0, 0] }
+        code.push([op, x[0], x[1], y[0], y[1], w.len().to_i64()-1])
+    }
+    code
+}
+pub fn value(regs: Vec<i64>, arg: i64, register: i64) -> i64 {
+    if register == 1 { regs[arg.to_u64()] } else { arg }
+}
+pub fn codekey(code: Vec<Vec<i64>>) -> str {
+    let out = ""
+    for instruction in code { out.push(key(instruction)); out.push("|") }
+    out
+}
+priv fn execute(original: Vec<Vec<i64>>, a: i64, c: i64, clock: bool, optimise: bool) -> Vec<i64> {
+    let code = original.clone()
+    let regs: Vec<i64> = [a, 0, c, 0]
+    let ip: i64 = 0; let emitted: i64 = 0; let expected: i64 = 0
+    let seen = Map.new<str, i64>()
+    let signature = codekey(code)
+    while ip >= 0 && ip < code.len().to_i64() {
+        if clock {
+            let k = "$ip|${key(regs)}|$expected|$signature"
+            let prior = seen.get(k) ?? -1
+            if prior >= 0 { return [regs[0], if emitted > prior { 1 } else { 0 }] }
+            seen.insert(move k, emitted)
+        }
+        let i = ip.to_u64()
+        let advanced = false
+        if optimise && i+5 < code.len() {
+            let p = code[i].clone(); let q = code[i+1].clone(); let r = code[i+2].clone()
+            let t = code[i+3].clone(); let u = code[i+4].clone(); let v = code[i+5].clone()
+            if p[0] == 0 && p[4] == 1 && q[0] == 1 && q[2] == 1 && r[0] == 2 && r[2] == 1 && t == [3,r[1],1,-2,0,2] && u[0] == 2 && u[2] == 1 && v == [3,u[1],1,-5,0,2] && p[3] == r[1] && q[1] != r[1] && q[1] != u[1] && r[1] != u[1] && (p[2] == 0 || (p[1] != q[1] && p[1] != r[1] && p[1] != u[1])) {
+                let source = value(regs,p[1],p[2]); let multiplier = regs[u[1].to_u64()]
+                if source > 0 && multiplier > 0 {
+                    regs[q[1].to_u64()] = regs[q[1].to_u64()]+source*multiplier
+                    regs[r[1].to_u64()] = 0; regs[u[1].to_u64()] = 0
+                    ip = ip+6; advanced = true
+                }
+            }
+        }
+        if !advanced && optimise && i+2 < code.len() {
+            let p = code[i].clone(); let q = code[i+1].clone(); let r = code[i+2].clone()
+            if p[0] == 1 && p[2] == 1 && q[0] == 2 && q[2] == 1 && p[1] != q[1] && r == [3,q[1],1,-2,0,2] && regs[q[1].to_u64()] > 0 {
+                regs[p[1].to_u64()] = regs[p[1].to_u64()]+regs[q[1].to_u64()]
+                regs[q[1].to_u64()] = 0; ip = ip+3; advanced = true
+            }
+        }
+        if !advanced {
+            let p = code[i].clone()
+            let x = value(regs,p[1],p[2])
+            let jump: i64 = 1
+            if p[0] == 0 && p[4] == 1 { regs[p[3].to_u64()] = x }
+            if (p[0] == 1 || p[0] == 2) && p[2] == 1 { regs[p[1].to_u64()] = x+if p[0] == 1 { 1 } else { -1 } }
+            if p[0] == 3 && x != 0 { jump = value(regs,p[3],p[4]) }
+            if p[0] == 4 && x >= -ip && x < code.len().to_i64()-ip {
+                let target = (ip+x).to_u64()
+                let changed = code[target].clone()
+                changed[0] = if changed[5] == 1 { if changed[0] == 1 { 2 } else { 1 } } else { if changed[0] == 3 { 0 } else { 3 } }
+                code[target] = move changed
+                if clock { signature = codekey(code) }
+            }
+            if p[0] == 5 && clock {
+                if x != expected { return [regs[0],0] }
+                expected = 1-expected; emitted = emitted+1
+            }
+            if jump < -ip { ip = -1 }
+            else if jump >= code.len().to_i64()-ip { ip = code.len().to_i64() }
+            else { ip = ip+jump }
+        }
+    }
+    [regs[0],0]
+}
+pub fn bunny(s: str, part: u64, day: u64) -> str {
+    let code = program(s)
+    if day == 25 {
+        let seed: i64 = 1
+        while true {
+            let result = execute(code,seed,0,true,true)
+            if result[1] == 1 { return "$seed" }
+            seed = seed+1
+        }
+        ""
+    } else {
+        let result = execute(code, if day == 23 { if part == 1 { 7 } else { 12 } } else { 0 }, if day == 12 && part == 2 { 1 } else { 0 }, false, true)
+        "${result[0]}"
+    }
+}

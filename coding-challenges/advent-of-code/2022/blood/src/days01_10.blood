@@ -1,0 +1,267 @@
+namespace aoc2022
+
+fn day01(s: str, part: u64) -> str {
+    let totals: Vec<i64> = []
+    let blocks = split(s.trim().replace("\r\n", "\n"), "\n\n")
+    for block in blocks {
+        let total: i64 = 0
+        let lines = rows(block)
+        for line in lines { total = total + natural(line) }
+        totals.push(total)
+    }
+    totals.sort()
+    let count: u64 = if part == 1 { 1 } else { 3 }
+    let total: i64 = 0
+    for i in 0..totals.len() { if i + count >= totals.len() { total = total + totals[i] } }
+    "$total"
+}
+fn day02(s: str, part: u64) -> str {
+    let total: i64 = 0
+    let lines = rows(s)
+    for line in lines {
+        let f = words(line)
+        demand(f.len() == 2 && f[0].len() == 1 && f[1].len() == 1)
+        let a = byte(f[0], 0) - 65
+        let b = byte(f[1], 0) - 88
+        demand(a >= 0 && a < 3 && b >= 0 && b < 3)
+        let played = if part == 1 { b } else { modulo(a + b - 1, 3) }
+        total = total + played + 1 + if played == a { 3 } else if modulo(played - a, 3) == 1 { 6 } else { 0 }
+    }
+    "$total"
+}
+fn itemmask(s: str) -> u64 {
+    let mask: u64 = 0
+    for i in 0..s.len() {
+        let c = byte(s, i)
+        demand((c >= 97 && c <= 122) || (c >= 65 && c <= 90))
+        let bit = if c >= 97 { c - 97 } else { c - 65 + 26 }
+        mask = mask | (1u64 << bit.to_u64())
+    }
+    mask
+}
+fn day03(s: str, part: u64) -> str {
+    let lines = rows(s)
+    let total: i64 = 0
+    let i: u64 = 0
+    while i < lines.len() {
+        let mask: u64 = 0
+        if part == 1 {
+            let line = lines[i].clone()
+            demand(line.len() % 2 == 0)
+            mask = itemmask(text(line, 0, line.len() / 2)) & itemmask(text(line, line.len() / 2, line.len()))
+            i = i + 1
+        } else {
+            demand(i + 2 < lines.len())
+            mask = itemmask(lines[i]) & itemmask(lines[i + 1]) & itemmask(lines[i + 2])
+            i = i + 3
+        }
+        demand(mask != 0 && (mask & (mask - 1)) == 0)
+        for bit in 0..52u64 { if mask == (1u64 << bit) { total = total + bit.to_i64() + 1 } }
+    }
+    "$total"
+}
+fn day04(s: str, part: u64) -> str {
+    let total: i64 = 0
+    let lines = rows(s)
+    for line in lines {
+        let f = words(line.replace("-", " ").replace(",", " "))
+        demand(f.len() == 4)
+        let a = natural(f[0]); let b = natural(f[1]); let c = natural(f[2]); let d = natural(f[3])
+        demand(a <= b && c <= d)
+        let overlap = if part == 1 { (a <= c && d <= b) || (c <= a && b <= d) } else { high(a, c) <= low(b, d) }
+        if overlap { total = total + 1 }
+    }
+    "$total"
+}
+fn day05(s: str, part: u64) -> str {
+    let sections = split(s.replace("\r\n", "\n"), "\n\n")
+    demand(sections.len() == 2)
+    let drawing = split(sections[0], "\n")
+    demand(drawing.len() >= 2)
+    let labels = drawing[drawing.len() - 1].clone()
+    let positions: Vec<u64> = []
+    for i in 0..labels.len() {
+        if byte(labels, i) >= 48 && byte(labels, i) <= 57 && (i == 0 || byte(labels, i - 1) == 32) { positions.push(i) }
+        demand(byte(labels, i) == 32 || (byte(labels, i) >= 48 && byte(labels, i) <= 57))
+    }
+    demand(positions.len() > 0)
+    let ids = words(labels)
+    demand(ids.len() == positions.len())
+    for i in 0..ids.len() { demand(natural(ids[i]) == i.to_i64() + 1) }
+    for y in 0..drawing.len() - 1 {
+        for x in 0..drawing[y].len() {
+            if byte(drawing[y], x) != 32 {
+                let valid = false
+                for position in positions {
+                    if position > 0 && position + 1 < drawing[y].len() && byte(drawing[y], position) != 32 {
+                        demand(byte(drawing[y], position - 1) == 91 && byte(drawing[y], position + 1) == 93)
+                        if x >= position - 1 && x <= position + 1 { valid = true }
+                    }
+                }
+                demand(valid)
+            }
+        }
+    }
+    let stacks: Vec<Vec<str>> = []
+    for position in positions {
+        let stack: Vec<str> = []
+        let y = drawing.len() - 1
+        while y > 0 {
+            y = y - 1
+            if position < drawing[y].len() && byte(drawing[y], position) != 32 {
+                demand(byte(drawing[y], position) >= 65 && byte(drawing[y], position) <= 90)
+                stack.push(text(drawing[y], position, position + 1))
+            }
+        }
+        stacks.push(move stack)
+    }
+    let moves = rows(sections[1])
+    for line in moves {
+        let f = words(line)
+        demand(f.len() == 6 && f[0] == "move" && f[2] == "from" && f[4] == "to")
+        let n = natural(f[1]).to_u64()
+        let a = natural(f[3]).to_u64(); let b = natural(f[5]).to_u64()
+        demand(a > 0 && b > 0 && a <= stacks.len() && b <= stacks.len())
+        demand(n <= stacks[a - 1].len())
+        if a != b && n > 0 {
+            let source = stacks[a - 1].clone()
+            let target = stacks[b - 1].clone()
+            let cargo = source.slice(source.len() - n, source.len())
+            source.truncate(source.len() - n)
+            if part == 1 { cargo.reverse() }
+            for c in cargo { target.push(c.clone()) }
+            stacks[a - 1] = move source
+            stacks[b - 1] = move target
+        }
+    }
+    let result = ""
+    for stack in stacks { demand(stack.len() > 0); result.push(stack[stack.len() - 1]) }
+    result
+}
+fn day06(s: str, part: u64) -> str {
+    let source = s.trim()
+    let n: u64 = if part == 1 { 4 } else { 14 }
+    demand(source.len() >= n)
+    for end in n..source.len() + 1 {
+        let unique = true
+        for a in end - n..end { for b in a + 1..end { if byte(source, a) == byte(source, b) { unique = false } } }
+        if unique { return "$end" }
+    }
+    demand(false)
+    ""
+}
+fn day07(s: str, part: u64) -> str {
+    let path: Vec<str> = ["/"]
+    let dirs: Vec<str> = ["/"]
+    let files = Map.new<str, i64>()
+    let filenames: Vec<str> = []
+    let sizes = Map.new<str, i64>()
+    let lines = rows(s)
+    for line in lines {
+        let f = words(line)
+        demand(f.len() >= 2)
+        let current = path[path.len() - 1].clone()
+        if f[0] == "$" {
+            if f[1] == "cd" {
+                demand(f.len() == 3)
+                if f[2] == "/" { path = ["/"] }
+                else if f[2] == ".." { demand(path.len() > 1); path.truncate(path.len() - 1) }
+                else {
+                    demand(!f[2].contains("/"))
+                    let name = "$current${f[2]}/"
+                    if !dirs.contains(name) { dirs.push(name.clone()) }
+                    path.push(move name)
+                }
+            } else { demand(f.len() == 2 && f[1] == "ls") }
+        } else if f[0] == "dir" {
+            demand(f.len() == 2 && !f[1].contains("/"))
+            let name = "$current${f[1]}/"
+            if !dirs.contains(name) { dirs.push(move name) }
+        } else {
+            demand(f.len() == 2 && !f[1].contains("/"))
+            let name = "$current${f[1]}"
+            if !files.contains(name) { filenames.push(name.clone()) }
+            files.insert(move name, natural(f[0]))
+        }
+    }
+    for dir in dirs {
+        let size: i64 = 0
+        for name in filenames { if name.starts_with(dir) { size = size + get(files, name, 0) } }
+        sizes.insert(dir.clone(), size)
+    }
+    let required = high(0, get(sizes, "/", 0) - 40000000)
+    let total: i64 = 0
+    let best: i64 = 9223372036854775807
+    for dir in dirs {
+        let n = get(sizes, dir, 0)
+        if n <= 100000 { total = total + n }
+        if n >= required { best = low(best, n) }
+    }
+    if part == 1 { "$total" } else { "$best" }
+}
+fn day08(s: str, part: u64) -> str {
+    let grid = rows(s)
+    demand(grid.len() > 0)
+    let w = grid[0].len().to_i64(); let h = grid.len().to_i64()
+    demand(w > 0)
+    for row in grid { demand(row.len().to_i64() == w); for i in 0..row.len() { demand(byte(row, i) >= 48 && byte(row, i) <= 57) } }
+    let visible: i64 = 0; let best: i64 = 0
+    for yy in 0..grid.len() { for xx in 0..grid[0].len() {
+        let seen = false; let score: i64 = 1
+        for d in 0..4u64 {
+            let step = delta(d)
+            let x = xx.to_i64() + step.x; let y = yy.to_i64() + step.y
+            let distance: i64 = 0
+            while x >= 0 && x < w && y >= 0 && y < h {
+                distance = distance + 1
+                if byte(grid[y.to_u64()], x.to_u64()) >= byte(grid[yy], xx) { break }
+                x = x + step.x; y = y + step.y
+            }
+            if x < 0 || x >= w || y < 0 || y >= h { seen = true }
+            score = score * distance
+        }
+        if seen { visible = visible + 1 }
+        best = high(best, score)
+    } }
+    if part == 1 { "$visible" } else { "$best" }
+}
+fn day09(s: str, part: u64) -> str {
+    let n: u64 = if part == 1 { 2 } else { 10 }
+    let rope = Vec.filled(n, point(0, 0, 0))
+    let visited = Set.new<Point>()
+    visited.insert(point(0, 0, 0))
+    let lines = rows(s)
+    for line in lines {
+        let f = words(line)
+        demand(f.len() == 2 && (f[0] == "R" || f[0] == "D" || f[0] == "L" || f[0] == "U"))
+        let d: u64 = if f[0] == "R" { 0 } else if f[0] == "D" { 1 } else if f[0] == "L" { 2 } else { 3 }
+        let step = delta(d)
+        for j in 0..natural(f[1]).to_u64() {
+            rope[0] = plus(rope[0], step)
+            for i in 1..n {
+                let a = rope[i - 1].x - rope[i].x; let b = rope[i - 1].y - rope[i].y
+                if high(abs(a), abs(b)) > 1 { rope[i] = plus(rope[i], point(sign(a), sign(b), 0)) }
+            }
+            visited.insert(rope[n - 1])
+        }
+    }
+    "${visited.len()}"
+}
+fn day10(s: str, part: u64) -> str {
+    let x: i64 = 1; let cycle: i64 = 0; let signal: i64 = 0
+    let pixels = ""
+    let lines = rows(s)
+    for line in lines {
+        let f = words(line)
+        demand((f.len() == 1 && f[0] == "noop") || (f.len() == 2 && f[0] == "addx"))
+        let ticks: u64 = if f[0] == "noop" { 1 } else { 2 }
+        for j in 0..ticks {
+            if cycle > 0 && cycle % 40 == 0 { pixels.push("\n") }
+            pixels.push(if abs(cycle % 40 - x) <= 1 { "#" } else { "." })
+            cycle = cycle + 1
+            if cycle <= 220 && (cycle - 20) % 40 == 0 { signal = signal + cycle * x }
+        }
+        if ticks == 2 { x = x + number(f[1]) }
+    }
+    if part == 1 { "$signal" } else { pixels }
+}

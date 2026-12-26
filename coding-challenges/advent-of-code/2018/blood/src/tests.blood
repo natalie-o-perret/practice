@@ -1,0 +1,102 @@
+namespace aoc2018
+
+pub fn test_basics() {
+    demand(day01("+1\n-2\n+3\n+1", 1) == "3" && day01("+1\n-2\n+3\n+1", 2) == "2")
+    demand(day01("1000000000 -999999999", 2) == "1000000000")
+    demand(day01("-1000000000 999999999", 2) == "-1000000000" && day01("1 -1", 2) == "0")
+    demand(day02("abcdef bababc abbcde abcccd aabcdd abcdee ababab", 1) == "12")
+    demand(day02("ab ba abc fghij fguij", 2) == "fgij" && day02("abc abc axc", 2) == "ac")
+    let claims = "#1 @ 0,0: 1000000000x2\n#2 @ 0,0: 1000000000x2\n#3 @ 1000000000,0: 2x2"
+    demand(day03(claims, 1) == "2000000000" && day03(claims, 2) == "3")
+    demand(day03("#42 @ 999999999,0: 2x2", 2) == "42")
+    let events = "[1518-11-01 00:25] wakes up\n[1518-11-01 00:00] Guard #10 begins shift\n[1518-11-01 00:05] falls asleep"
+    demand(day04(events, 1) == "50" && day04(events, 2) == "50")
+    demand(day04("[1518-01-01 00:00] Guard #1 begins shift", 1) == "0")
+    demand(day05("dabAcCaCBAcCcaDA", 1) == "10" && day05("dabAcCaCBAcCcaDA", 2) == "4")
+    demand(day05("abBA", 1) == "0" && day05("", 2) == "0")
+    demand(day06("1,1\n1,6\n8,3\n3,4\n5,5\n8,9", 1) == "17")
+    demand(day06("0,0\n10000,10000", 2) == "0" && day06("0,0", 1) == "0")
+    let steps = "Step A must be finished before step D can begin.\nStep B must be finished before step C can begin.\nStep D must be finished before step E can begin.\nStep C must be finished before step E can begin."
+    demand(day07(steps, 1) == "ABCDE" && day07(steps, 2) == "190")
+    demand(day08("2 3 0 3 10 11 12 1 1 0 1 99 2 1 1 2", 1) == "138")
+    demand(day08("2 3 0 3 10 11 12 1 1 0 1 99 2 1 1 2", 2) == "66")
+    demand(day08("1 3 0 1 7 0 1 2", 2) == "7")
+    let deep = ""
+    for i in 0..10000u64 { append(mut deep, "1 1 ") }
+    append(mut deep, "0 1 7 ")
+    for i in 0..10000u64 { append(mut deep, "1 ") }
+    demand(day08(deep, 1) == "10007" && day08(deep, 2) == "7")
+    demand(day09("9 players; last marble is worth 25 points", 1) == "32")
+    demand(day09("9 players; last marble is worth 25 points", 2) == "22563")
+    demand(day09("1 players; last marble is worth 0 points", 1) == "0")
+}
+pub fn test_simulations() {
+    for seed in 0..40u64 {
+        let points: Vec<Vec<i64>> = []; let source = ""
+        for i in 0..4u64 {
+            let x = ((seed * (i + 3)) % 17).to_i64() - 8; let y = ((seed + i * 7) % 19).to_i64() - 9
+            let vx = ((seed + i) % 5).to_i64() - 2; let vy = ((seed * 3 + i) % 5).to_i64() - 2
+            points.push([x, y, vx, vy]); append(mut source, "position=<$x,$y> velocity=<$vx,$vy>\n")
+        }
+        let best = sky_area(points, 0); let time = 0i64
+        for t in 1u64..100u64 { let a = sky_area(points, t.to_i64()); if a < best { best = a; time = t.to_i64() } }
+        demand(day10(source, 2) == "$time")
+    }
+    demand(day10("position=<0,0> velocity=<0,0>\nposition=<4,40> velocity=<-1,-2>", 2) == "20")
+    demand(day10("position=<0,0> velocity=<1,0>\nposition=<2000002,0> velocity=<-1,0>", 2) == "1000001")
+    demand(day10("position=<0,0> velocity=<0,0>\nposition=<2,2> velocity=<0,0>", 1) == "#..\n...\n..#")
+    demand(day11("18", 1) == "33,45" && day11("18", 2) == "90,269,16")
+    demand(day12("initial state: #\n\n..#.. => #\n...#. => #\n..##. => #", 2) == "-25000000000")
+    demand(day12("initial state: #\n\n.#... => #", 2) == "50000000000" && day12("initial state: #", 2) == "0")
+    let tracks = "/>-<\\\n|   |\n| /<+-\\\n| | | v\n\\>+</ |\n  |   ^\n  \\<->/"
+    demand(day13(tracks, 1) == "2,0" && day13(tracks, 2) == "6,4")
+    demand(day13("><", 1) == "1,0" && day13(">><", 2) == "1,0")
+    demand(day14("9", 1) == "5158916779" && day14("01245", 2) == "5")
+    demand(day14("37", 2) == "0" && day14("7", 2) == "1" && day14("10", 2) == "2")
+    let map = "#######\n#.G...#\n#...EG#\n#.#.#G#\n#..G#E#\n#.....#\n#######"
+    demand(day15(map, 1) == "27730" && day15(map, 2) == "4988")
+    demand(day15("#####\n#EG.#\n#####", 2) == "134")
+    demand(day17("x=498, y=1..2\nx=501, y=1..3\ny=3, x=500..501", 1) == "4")
+    demand(day17("x=499, y=1..3\nx=501, y=1..3\ny=3, x=499..501", 2) == "2")
+    demand(day17("y=10000, x=499..501", 2) == "0")
+    demand(day18(".|\n#.", 2) == "0" && day18("#", 1) == "0")
+}
+pub fn test_device() {
+    demand(day16("Before: [3, 2, 1, 1]\n9 2 1 2\nAfter: [3, 2, 2, 1]", 1) == "1")
+    let masks = ints(16, 0); for i in 0..16u64 { masks[i] = 1i64 << i.to_i64() }; masks[1] = 3
+    let assigned = ints(16, -1); let solutions: Vec<Vec<i64>> = []
+    find_mapping(masks, mut assigned, 0, mut solutions); demand(solutions.len() == 1)
+    for i in 0..16u64 { demand(solutions[0][i] == i.to_i64()) }
+    demand(!valid_instruction([0, 4, 0, 0], 4) && valid_instruction([9, 100, -1, 0], 4))
+    demand(device("#ip 5\naddi 0 7 0\nseti 99 0 5", 19, 1) == "7")
+    demand(device("#ip 5\naddi 0 7 0\nseti 99 0 5", 19, 2) == "8")
+    let divisor = "#ip 5\nseti 6 0 4\nseti 1 0 1\nseti 1 0 2\nmulr 1 2 3\neqrr 3 4 3\naddr 3 5 5\naddi 5 1 5\naddr 1 0 0\naddi 2 1 2\ngtrr 2 4 3\naddr 5 3 5\nseti 2 0 5\naddi 1 1 1\ngtrr 1 4 3\naddr 3 5 5\nseti 1 0 5\naddi 0 1000 0\nseti 99 0 5"
+    demand(device(divisor, 19, 2) == "1013")
+    let division = "#ip 5\nseti 1000000000000 0 4\nseti 0 0 1\naddi 1 1 2\nmuli 2 256 2\ngtrr 2 4 2\naddr 2 5 5\naddi 5 1 5\nseti 9 0 5\naddi 1 1 1\nseti 1 0 5\nsetr 1 0 4\nseti 11 0 5\neqrr 4 0 3\naddr 3 5 5\nseti 0 0 5"
+    demand(device(division, 21, 1) == "3906250000" && device(division, 21, 2) == "0")
+    let checkpoint = "#ip 5\naddi 1 1 1\nbani 1 3 1\neqrr 1 0 2\naddr 2 5 5\nseti -1 0 5"
+    demand(device(checkpoint, 21, 1) == "1" && device(checkpoint, 21, 2) == "0")
+}
+pub fn test_searches() {
+    demand(day20("^ENWWW(NEEE|SSE(EE|N))$", 1) == "10")
+    demand(day20("^(E|NNNN)SSSS$", 1) == "5" && day20("^N(E|)N$", 1) == "3")
+    demand(day20("^$", 1) == "0")
+    demand(day22("depth: 510\ntarget: 10,10", 1) == "114" && day22("depth: 510\ntarget: 10,10", 2) == "45")
+    demand(day22("depth: 27\ntarget: 2,5", 2) == "9" && day22("depth: 0\ntarget: 0,0", 2) == "0")
+    let bots = "pos=<10,12,12>, r=2\npos=<12,14,12>, r=2\npos=<16,12,12>, r=4\npos=<14,14,14>, r=6\npos=<50,50,50>, r=200\npos=<10,10,10>, r=5"
+    demand(day23(bots, 1) == "6" && day23(bots, 2) == "36")
+    demand(day23("pos=<-5,-5,-5>, r=1\npos=<-4,-5,-5>, r=0", 2) == "14")
+    demand(day23("pos=<5,0,0>, r=0\npos=<2,0,0>, r=0", 2) == "2")
+    let armies = "Immune System:\n1 units each with 10 hit points with an attack that does 1 fire damage at initiative 2\nInfection:\n1 units each with 10 hit points with an attack that does 10 cold damage at initiative 1"
+    demand(day24(armies, 1) == "1" && day24(armies, 2) == "1")
+    let nonmonotonic = "Immune System:\n10 units each with 17 hit points (weak to cold) with an attack that does 5 cold damage at initiative 6\n7 units each with 30 hit points (weak to slashing) with an attack that does 13 fire damage at initiative 4\n2 units each with 52 hit points with an attack that does 11 slashing damage at initiative 2\nInfection:\n13 units each with 38 hit points with an attack that does 12 fire damage at initiative 5\n3 units each with 11 hit points with an attack that does 13 slashing damage at initiative 3\n9 units each with 37 hit points (weak to fire) with an attack that does 3 cold damage at initiative 1"
+    demand(day24(nonmonotonic, 2) == "5")
+    demand(day25("0,0,0,0\n0,0,0,0\n3,0,0,0\n6,0,0,0\n10,0,0,0") == "2" && day25("") == "0")
+    let heap: Vec<Node> = []
+    for i in 0..100u64 { heap_push(mut heap, Node { score: 99 - i.to_i64(), dist: 0, size: 0, x: 0, y: 0, z: 0 }) }
+    for i in 0..100u64 { demand(heap_pop(mut heap).score == i.to_i64()) }
+}
+test "frequency, identifiers, compression, ordering and trees" { test_basics(); assert day01("0", 2) == "0" }
+test "cycles, cart collisions, combat and deep water" { test_simulations(); assert day14("3", 2) == "0" }
+test "opcode inference and exact device accelerations" { test_device(); assert !valid_instruction([16, 0, 0, 0], 4) }
+test "graph, unbounded cave, octree and army searches" { test_searches(); assert day25("0,0,0,0") == "1" }

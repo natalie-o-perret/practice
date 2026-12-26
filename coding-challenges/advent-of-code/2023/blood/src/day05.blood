@@ -1,0 +1,35 @@
+namespace aoc2023
+
+@derive(Copy, Eq)
+pub struct Interval { lo: i64, hi: i64 }
+pub fn day05(s: str, part: u64) -> i64 {
+  let blocks = split(s.trim(), "\n\n"); demand(blocks.len() >= 2)
+  let seeds = numbers(blocks[0]); let ranges = Vec.new<Interval>()
+  demand(seeds.len() > 0 && (part == 1 || seeds.len() % 2 == 0))
+  for i in 0u64..seeds.len() {
+    if (part == 1) { ranges.push(Interval { lo: seeds[i], hi: seeds[i] + 1 }) }
+    else if (i % 2 == 0) { demand(seeds[i + 1] >= 0); if (seeds[i + 1] > 0) { ranges.push(Interval { lo: seeds[i], hi: seeds[i] + seeds[i + 1] }) } }
+  }
+  for b in 1u64..blocks.len() {
+    let rows = lines(blocks[b]); let result = Vec.new<Interval>()
+    for range in ranges {
+      let pending = Vec.new<Interval>(); pending.push(range)
+      for r in 1u64..rows.len() {
+        let rule = numbers(rows[r]); demand(rule.len() == 3 && rule[2] >= 0)
+        let rest = Vec.new<Interval>()
+        for p in pending {
+          let x = high(p.lo, rule[1]); let y = low(p.hi, rule[1] + rule[2])
+          if (x < y) {
+            result.push(Interval { lo: x - rule[1] + rule[0], hi: y - rule[1] + rule[0] })
+            if (p.lo < x) { rest.push(Interval { lo: p.lo, hi: x }) }; if (y < p.hi) { rest.push(Interval { lo: y, hi: p.hi }) }
+          } else { rest.push(p) }
+        }
+        pending = rest
+      }
+      for p in pending { result.push(p) }
+    }
+    ranges = result
+  }
+  demand(ranges.len() > 0); let answer = ranges[0].lo
+  for r in ranges { answer = low(answer, r.lo) }; answer
+}

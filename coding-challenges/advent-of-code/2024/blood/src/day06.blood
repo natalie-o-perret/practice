@@ -1,0 +1,36 @@
+namespace aoc2024.d06
+fn walk(g: aoc2024.Grid, start: u64, block: u64, mut visited: Vec<bool>) -> bool {
+    let seen = aoc2024.flags(4 * g.cells.len())
+    let p = aoc2024.position(g, start)
+    let d: u64 = 3
+    while aoc2024.inside(g, p) {
+        let i = aoc2024.index(g, p)
+        if seen[i * 4 + d] { return true }
+        seen[i * 4 + d] = true
+        visited[i] = true
+        let next = aoc2024.add(p, aoc2024.direction(d))
+        if aoc2024.inside(g, next) && (aoc2024.at(g, next) == 35 || aoc2024.index(g, next) == block) { d = (d + 1) % 4 } else { p = next }
+    }
+    false
+}
+pub fn solve(s: str, part: u64) -> i64 {
+    let g = aoc2024.grid(s)
+    for c in g.cells { aoc2024.need(c == 35 || c == 46 || c == 94) }
+    let start = aoc2024.endpoint(g, 94)
+    let visited = aoc2024.flags(g.cells.len())
+    let loops = walk(g, start, g.cells.len(), mut visited)
+    let total: i64 = 0
+    for i in 0..g.cells.len() {
+        if part == 1 { if visited[i] { total = total + 1 } }
+        else if g.cells[i] == 46 {
+            let cycle = loops
+            if visited[i] { let scratch = aoc2024.flags(g.cells.len()); cycle = walk(g, start, i, mut scratch) }
+            if cycle { total = total + 1 }
+        }
+    }
+    total
+}
+test "guard already trapped and off-route obstructions" {
+    assert solve(".....\n.###.\n.#^#.\n.###.\n.....", 1) == 1
+    assert solve(".....\n.###.\n.#^#.\n.###.\n.....", 2) == 16
+}

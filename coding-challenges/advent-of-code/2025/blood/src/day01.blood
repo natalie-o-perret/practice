@@ -1,0 +1,25 @@
+namespace aoc2025.d01
+
+pub fn solve(source: str, part: u64) -> u64 fails { std.Malformed, std.Overflow } {
+    let position: u64 = 50
+    let total: u64 = 0
+    for row in aoc2025.rows(source) {
+        aoc2025.demand(row.len() >= 2 && (row.byte(0) == 76 || row.byte(0) == 82))?
+        let distance = aoc2025.natural(row[1..])?
+        aoc2025.demand(distance <= 9223372036854775807)?
+        let rem = distance % 100
+        let right = row.byte(0) == 82
+        let extra = if right { position + rem >= 100 } else { position > 0 && rem >= position }
+        let crossings = distance / 100 + if extra { 1u64 } else { 0u64 }
+        position = if right { (position + rem) % 100 } else { (position + 100 - rem) % 100 }
+        total += if part == 2 { crossings } else if position == 0 { 1u64 } else { 0u64 }
+    }
+    total
+}
+
+test "dial crossings include full turns but not stationary clicks" {
+    assert solve("L50\nL100\nR200\nL0\nR1\nL101\nR1000", 1)? == 6
+    assert solve("L50\nL100\nR200\nL0\nR1\nL101\nR1000", 2)? == 16
+    assert solve("L50\nL0\nR0\nL1\nR1", 2)? == 2
+    assert solve("", 2)? == 0
+}

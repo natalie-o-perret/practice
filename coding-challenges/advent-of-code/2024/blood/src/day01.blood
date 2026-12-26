@@ -1,0 +1,22 @@
+namespace aoc2024.d01
+pub fn solve(s: str, part: u64) -> i64 fails { std.Malformed, std.Overflow } {
+    let a: Vec<i64> = []
+    let b: Vec<i64> = []
+    for row in aoc2024.lines(s) {
+        let v = aoc2024.numbers(row)?
+        aoc2024.need(v.len() == 2)
+        a.push(v[0]); b.push(v[1])
+    }
+    a.sort(); b.sort()
+    let counts = Map.new<i64, i64>()
+    for n in b { counts.insert(n, (counts.lookup(n) ?? 0) + 1) }
+    let total: i64 = 0
+    for i in 0..a.len() {
+        total = total + if part == 1 { aoc2024.abs(a[i] - b[i]) } else { a[i] * (counts.lookup(a[i]) ?? 0) }
+    }
+    total
+}
+test "location distance and repeated similarity" {
+    assert solve("1 3\n2 2\n3 3", 1)? == 2
+    assert solve("1 3\n2 2\n3 3", 2)? == 8
+}

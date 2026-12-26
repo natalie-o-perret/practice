@@ -11,8 +11,10 @@ from unittest.mock import patch
 
 from test_solutions import (
     answer_matches,
+    build_cleverlang,
     copy_solutions,
     load_examples,
+    main as check_solutions,
     missing_examples,
     run_command,
 )
@@ -134,6 +136,53 @@ class RunnerTest(unittest.TestCase):
         self.assertEqual(result.returncode, 7)
         self.assertEqual(len(self.log.read_text().splitlines()), 1)
 
+    def test_cleverlang_compiles_and_runs_with_input_then_cleans_up(self):
+        source = self.part.parent.parent / "cleverlang" / "solution.clvr"
+        source.parent.mkdir()
+        source.touch()
+        (self.part.parent / "input.txt").write_text("()())\n")
+        self.environment["TMPDIR"] = str(self.directory)
+        self.tool("clever")
+        (self.tools / "clever").write_text(
+            f"#!{self.bash}\n"
+            'printf "%s\\n" "clever:$PWD:$*" >> "$CALL_LOG"\n'
+            'output=${!#}\n'
+            f"printf '%s\\n' {shlex.quote('#!' + self.bash)} "
+            "'printf \"native:%s:%s:%s\\n\" \"$PWD\" \"$*\" \"$(cat)\" "
+            ">> \"$CALL_LOG\"' > \"$output\"\n"
+            'chmod +x "$output"\n'
+        )
+        result = self.run_wrapper("cleverlang")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        calls = self.log.read_text().splitlines()
+        self.assertEqual(len(calls), 2)
+        self.assertTrue(
+            calls[0].startswith(
+                f"clever:{self.part}:c ../../cleverlang/solution.clvr --exe --release -o "
+            )
+        )
+        self.assertEqual(calls[1], f"native:{self.part}:01 01:()())")
+        self.assertFalse(list(self.directory.glob("tmp.*")))
+
+    def test_missing_cleverlang_source_fails_without_falling_back(self):
+        self.tool("clever")
+        result = self.run_wrapper("cleverlang")
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("Missing CleverLang solution", result.stderr)
+        self.assertFalse(self.log.exists())
+
+    def test_failed_cleverlang_compile_stops_the_batch_and_cleans_up(self):
+        source = self.part.parent.parent / "cleverlang" / "solution.clvr"
+        source.parent.mkdir()
+        source.touch()
+        self.environment["TMPDIR"] = str(self.directory)
+        self.tool("clever", status=7)
+        self.tool("python3")
+        result = self.run_wrapper("cleverlang", "python")
+        self.assertEqual(result.returncode, 7)
+        self.assertEqual(len(self.log.read_text().splitlines()), 1)
+        self.assertFalse(list(self.directory.glob("tmp.*")))
+
     def test_failed_rust_build_cleans_up_its_temporary_binary(self):
         self.tool("rustc", status=9)
         self.environment["TMPDIR"] = str(self.directory)
@@ -233,6 +282,76 @@ class RunnerTest(unittest.TestCase):
             self.assertEqual(result.stdout, "out")
             self.assertIn("Timed out after 300 seconds", result.stderr)
 
+    def test_command_preserves_stdin_bytes_and_display_whitespace(self):
+        source = "## \n .#\n"
+        result = run_command(
+            [self.bash, "-c", "cat"], self.directory, self.environment, source
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout, source)
+
+    def test_cleverlang_builder_checks_native_self_tests(self):
+        source = self.directory / "2025/cleverlang/solution.clvr"
+        source.parent.mkdir(parents=True)
+        source.touch()
+        success = subprocess.CompletedProcess([], 0, "", "")
+        with patch("test_solutions.run_command", return_value=success) as run:
+            binary = build_cleverlang(self.directory, 2025, self.environment)
+        self.assertEqual(binary, source.parent / "build/solution")
+        self.assertEqual(run.call_count, 2)
+        self.assertEqual(
+            run.call_args_list[0].args[0],
+            ["clever", "c", str(source), "--exe", "--release", "-o", str(binary)],
+        )
+        self.assertEqual(run.call_args_list[1].args[0], [str(binary), "--self-test"])
+
+    def test_cleverlang_builder_rejects_missing_source_and_failures(self):
+        with self.assertRaisesRegex(SystemExit, "missing native source"):
+            build_cleverlang(self.directory, 2025, self.environment)
+        source = self.directory / "2025/cleverlang/solution.clvr"
+        source.parent.mkdir(parents=True)
+        source.touch()
+        success = subprocess.CompletedProcess([], 0, "", "")
+        failure = subprocess.CompletedProcess([], 7, "", "bad native build")
+        for results, phase in [([failure], "compile"), ([success, failure], "self-tests")]:
+            with self.subTest(phase=phase), patch(
+                "test_solutions.run_command", side_effect=results
+            ):
+                with self.assertRaisesRegex(SystemExit, f"cleverlang {phase} "):
+                    build_cleverlang(self.directory, 2025, self.environment)
+
+    def test_checker_builds_cleverlang_once_per_year(self):
+        source = self.directory / "checker"
+        examples = [
+            {"year": 2025, "day": 1, "input": "R50\n", "answers": [0, 0]},
+            {"year": 2025, "day": 2, "input": "L50\n", "answers": [0, 0]},
+        ]
+        for day in ("01", "02"):
+            (source / "2025" / day).mkdir(parents=True)
+        (source / "examples.json").write_text(json.dumps(examples))
+        binary = self.directory / "native"
+        success = subprocess.CompletedProcess([], 0, "CleverLang: 0\n", "")
+        with (
+            patch("test_solutions.ROOT", source),
+            patch(
+                "sys.argv",
+                [
+                    "test_solutions.py", "--year", "2025", "--language", "cleverlang",
+                    "--day", "1", "2",
+                ],
+            ),
+            patch("test_solutions.build_cleverlang", return_value=binary) as build,
+            patch("test_solutions.run_command", return_value=success) as run,
+            patch("builtins.print"),
+        ):
+            check_solutions()
+        build.assert_called_once()
+        self.assertEqual(run.call_count, 4)
+        self.assertEqual(
+            [call.args[3] for call in run.call_args_list],
+            ["R50\n", "R50\n", "L50\n", "L50\n"],
+        )
+
     def test_examples_are_discovered_per_year(self):
         old = {"year": 2015, "day": 1, "input": "()", "answers": [0, 0]}
         new = {"year": 2025, "day": 1, "input": "R50", "answers": [1, 1]}
@@ -300,6 +419,95 @@ class RunnerTest(unittest.TestCase):
         self.assertFalse((copied.parent / "input.txt").exists())
         self.assertFalse((sandbox / "2024").exists())
         self.assertEqual(private_input.read_text(), "personal input")
+
+
+@unittest.skipUnless(shutil.which("clever"), "requires CleverLang 0.4.2")
+class CleverLangTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.temporary = tempfile.TemporaryDirectory(prefix="aoc-cleverlang-")
+        cls.addClassCleanup(cls.temporary.cleanup)
+        cls.binary = Path(cls.temporary.name) / "solution"
+        source = Path(__file__).resolve().parent / "2015/cleverlang/solution.clvr"
+        subprocess.run(
+            ["clever", "c", str(source), "--exe", "--release", "-o", str(cls.binary)],
+            check=True,
+            capture_output=True,
+            text=True,
+            timeout=300,
+        )
+
+    def run_solver(self, day, part, source):
+        return subprocess.run(
+            [str(self.binary), str(day), str(part)],
+            input=source,
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+
+    def test_native_self_checks(self):
+        result = subprocess.run(
+            [str(self.binary), "--self-test"],
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout, "PASS CleverLang self-tests\n")
+
+    def test_usage_and_unsupported_days_and_parts(self):
+        result = subprocess.run(
+            [str(self.binary)], capture_output=True, text=True, timeout=30
+        )
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("usage:", result.stderr)
+        for day, part in [(0, 1), (26, 1), (1, 0), (1, 3), (25, 2)]:
+            with self.subTest(day=day, part=part):
+                self.assertNotEqual(self.run_solver(day, part, "").returncode, 0)
+
+    def test_malformed_inputs_fail(self):
+        cases = {
+            2: ["1x2", "1x0x2", "1x2x-3", "1x2x3x4"],
+            3: ["^x"],
+            6: [
+                "turn on 1000,0 through 1000,0", "toggle 2,2 through 1,1",
+                "on 0,0 through 0,0",
+            ],
+            7: [
+                "b -> a\na -> b", "missing -> a", "1 -> a\n2 -> a", "65536 -> a",
+                "1 XOR 2 -> a", "1 -> a\nx -> x",
+            ],
+            8: ["abc", '"\\q"', '"\\xgg"', '"a"b"', '"\t"'],
+            9: ["", "A to B = 1\nC to D = 2", "A to B = -1", "A B 1"],
+            10: ["", "12x", "١"],
+            11: ["short", "zzzzzzzz", "ABCDEFGH"],
+            12: ["[1.5]", "NaN", "[true", '{"x":"red","n":1.5}'],
+            13: ["", "A would gain 1 happiness units by sitting next to B."],
+            14: ["A can fly 1 km/s for 0 seconds, but then must rest for 1 seconds."],
+            15: [""],
+            16: [
+                "", "Sue 1: unknown: 0", "Sue 1: cats: 0",
+                "Sue 1: cars: 2\nSue 2: cars: 2", "Sue 1: cars: 2, cars: 2",
+            ],
+            17: ["-1"],
+            18: ["", "..\n.", ".x", " ."],
+            20: ["", "0", "-1", "+1", "1 2", "1.5"],
+            21: ["Damage: 8\nArmor: 1"],
+            22: ["Hit Points: 0\nDamage: 8"],
+            23: ["inc c"],
+            24: ["", "0\n1\n2", "1\n2\n4", "1\n2\n3\n6"],
+            25: [
+                "", "0 1", "-1 2", "1 2 3", "row 1", "row -1, column 2",
+                "row 1, column 0", "row 1, row 2, column 3", "row 1x, column 2",
+            ],
+        }
+        for day, sources in cases.items():
+            for source in sources:
+                with self.subTest(day=day, source=source):
+                    result = self.run_solver(day, 2 if day == 12 else 1, source)
+                    self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertNotEqual(self.run_solver(19, 2, "e => A\n\nB").returncode, 0)
 
 
 if __name__ == "__main__":

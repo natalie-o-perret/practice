@@ -1,0 +1,279 @@
+namespace aoc2019
+
+fn day01(s: str, part: u64) -> i64 {
+    let total: i64 = 0
+    let rows = lines(s)
+    demand(rows.len() > 0)
+    for row in rows {
+        let mass = number(row)
+        demand(mass >= 0)
+        let fuel = high(0, mass / 3 - 2)
+        total = total + fuel
+        while part == 2 && fuel > 0 { fuel = high(0, fuel / 3 - 2); total = total + fuel }
+    }
+    total
+}
+fn day02(s: str, part: u64) -> i64 {
+    let code = program(s)
+    demand(code.len() >= 3)
+    if part == 1 {
+        let v = machine(code)
+        write(mut v, 1, 12); write(mut v, 2, 2)
+        let _unused = run(mut v, ints(0, 0))
+        return readmem(v, 0)
+    }
+    for noun in 0..100u64 { for verb in 0..100u64 {
+        let v = machine(code)
+        write(mut v, 1, noun.to_i64()); write(mut v, 2, verb.to_i64())
+        let _unused = run(mut v, ints(0, 0))
+        if readmem(v, 0) == 19690720 { return 100 * noun.to_i64() + verb.to_i64() }
+    } }
+    demand(false)
+    0
+}
+fn wire(s: str) -> Map<str, i64> {
+    let visited = Map.new<str, i64>()
+    let p = point(0, 0)
+    let distance: i64 = 0
+    let moves = split(s, ",")
+    for m in moves {
+        demand(m.len() >= 2)
+        let c = byte(m, 0)
+        demand(c == 82 || c == 76 || c == 85 || c == 68)
+        let d = if c == 85 { 0i64 } else if c == 82 { 1i64 } else if c == 68 { 2i64 } else { 3i64 }
+        let n = number(text(m, 1, m.len()))
+        demand(n > 0)
+        for i in 0..n.to_u64() {
+            p = step(p, d); distance = distance + 1
+            let k = key(p)
+            if mg(visited, k, -1) == -1 { visited.insert(k.clone(), distance) }
+        }
+    }
+    visited
+}
+fn day03(s: str, part: u64) -> i64 {
+    let rows = lines(s)
+    demand(rows.len() == 2)
+    let a = wire(rows[0])
+    let b = wire(rows[1])
+    let best: i64 = 9223372036854775807
+    let keys = a.keys_view()
+    for k in keys {
+        let n = mg(b, k, -1)
+        if n >= 0 && k != "0,0" {
+            let xy = split(k, ",")
+            let cost = if part == 1 { abs(number(xy[0])) + abs(number(xy[1])) } else { n + mg(a, k, 0) }
+            best = low(best, cost)
+        }
+    }
+    demand(best < 9223372036854775807)
+    best
+}
+fn password(n: i64, part: u64) -> bool {
+    let s = "$n"
+    if s.len() != 6 { return false }
+    let adjacent = false
+    let count: i64 = 1
+    for i in 1..6u64 {
+        if byte(s, i) < byte(s, i - 1) { return false }
+        if byte(s, i) == byte(s, i - 1) { count = count + 1 }
+        else { adjacent = adjacent || (if part == 1 { count >= 2 } else { count == 2 }); count = 1 }
+    }
+    adjacent || (if part == 1 { count >= 2 } else { count == 2 })
+}
+fn day04(s: str, part: u64) -> i64 {
+    let bounds = split(s.trim(), "-")
+    demand(bounds.len() == 2)
+    let lo = number(bounds[0])
+    let hi = number(bounds[1])
+    demand(lo >= 100000 && hi <= 999999 && lo <= hi)
+    let n = lo
+    let total: i64 = 0
+    while n <= hi { if password(n, part) { total = total + 1 }; n = n + 1 }
+    total
+}
+fn day06(s: str, part: u64) -> i64 {
+    let parents = Map.new<str, str>()
+    let names = Vec.new<str>()
+    let rows = lines(s)
+    demand(rows.len() > 0)
+    for row in rows {
+        let f = split(row, ")")
+        demand(f.len() == 2 && !f[0].is_empty() && !f[1].is_empty())
+        demand(!parents.contains(f[1]))
+        parents.insert(f[1].clone(), f[0].clone())
+        names.push(f[1].clone())
+    }
+    let total: i64 = 0
+    if part == 1 {
+        for name in names {
+            let node = name.clone()
+            let seen = Map.new<str, i64>()
+            while parents.contains(node) {
+                demand(mg(seen, node, 0) == 0)
+                seen.insert(node.clone(), 1)
+                node = parents.lookup(node) ?? ""
+                total = total + 1
+            }
+        }
+        return total
+    }
+    demand(parents.contains("YOU") && parents.contains("SAN"))
+    let path = Map.new<str, i64>()
+    let node = parents.lookup("YOU") ?? ""
+    let distance: i64 = 0
+    while !node.is_empty() {
+        demand(mg(path, node, -1) == -1)
+        path.insert(node.clone(), distance)
+        distance = distance + 1
+        node = parents.lookup(node) ?? ""
+    }
+    node = parents.lookup("SAN") ?? ""
+    distance = 0
+    let seen = Map.new<str, i64>()
+    while !node.is_empty() {
+        if mg(path, node, -1) >= 0 { return distance + mg(path, node, 0) }
+        demand(mg(seen, node, 0) == 0); seen.insert(node.clone(), 1)
+        distance = distance + 1; node = parents.lookup(node) ?? ""
+    }
+    demand(false)
+    0
+}
+fn amplify(code: Vec<i64>, phases: Vec<i64>, feedback: bool) -> i64 {
+    let machines = Vec.new<Vec<i64>>()
+    let queues = Vec.new<Vec<i64>>()
+    let cursors = ints(5, 0)
+    for i in 0..5u64 {
+        machines.push(machine(code))
+        let q = ints(1, phases[i])
+        if i == 0 { q.push(0) }
+        queues.push(q)
+    }
+    let answer: i64 = 0
+    let done = false
+    while !done {
+        let progress = false
+        for i in 0..5u64 {
+            let v = machines[i].clone()
+            if v[2] == 0 {
+                let pending = false
+                let value: i64 = 0
+                let active = true
+                while active {
+                    let result = resume(mut v, value, pending, 10000000)
+                    pending = false
+                    if v[3] == 1 {
+                        if cursors[i].to_u64() < queues[i].len() {
+                            value = queues[i][cursors[i].to_u64()]
+                            cursors[i] = cursors[i] + 1
+                            pending = true; progress = true
+                        } else { active = false }
+                    } else if v[3] == 2 {
+                        if i == 4 { answer = result }
+                        if i < 4 || feedback { queues[(i + 1) % 5].push(result) }
+                        progress = true; active = false
+                    } else if v[3] == 0 { active = false; progress = true }
+                }
+                machines[i] = v
+            }
+        }
+        done = machines[4][2] == 1
+        demand(done || progress)
+    }
+    answer
+}
+fn permute(code: Vec<i64>, mut phases: Vec<i64>, at: u64, feedback: bool) -> i64 {
+    if at == 5 { return amplify(code, phases, feedback) }
+    let best: i64 = -9223372036854775807
+    for i in at..5u64 {
+        let t = phases[i]; phases[i] = phases[at]; phases[at] = t
+        best = high(best, permute(code, mut phases, at + 1, feedback))
+        let u = phases[i]; phases[i] = phases[at]; phases[at] = u
+    }
+    best
+}
+fn day07(s: str, part: u64) -> i64 {
+    let phases = ints(5, 0)
+    for i in 0..5u64 { phases[i] = i.to_i64() + if part == 1 { 0 } else { 5 } }
+    permute(program(s), mut phases, 0, part == 2)
+}
+fn day08(source: str, part: u64) -> str {
+    let s = source.trim()
+    demand(s.len() > 0 && s.len() % 150 == 0)
+    let pixels = ints(150, 2)
+    let best: i64 = 151
+    let answer: i64 = 0
+    for layer in 0..s.len() / 150 {
+        let counts = ints(3, 0)
+        for i in 0..150u64 {
+            let n = byte(s, layer * 150 + i) - 48
+            demand(n >= 0 && n <= 2)
+            counts[n.to_u64()] = counts[n.to_u64()] + 1
+            if pixels[i] == 2 { pixels[i] = n }
+        }
+        if counts[0] < best { best = counts[0]; answer = counts[1] * counts[2] }
+    }
+    if part == 1 { return "$answer" }
+    let out = ""
+    for i in 0..150u64 { if i > 0 && i % 25 == 0 { out.push("\n") }; out.push(if pixels[i] == 1 { "#" } else { " " }) }
+    out
+}
+fn direction(a: P, b: P) -> P {
+    let dx = b.x - a.x; let dy = b.y - a.y
+    let g = gcd(dx, dy)
+    point(dx / g, dy / g)
+}
+fn angle_less(a: P, b: P) -> bool {
+    let ah = if a.x > 0 || (a.x == 0 && a.y < 0) { 0i64 } else { 1i64 }
+    let bh = if b.x > 0 || (b.x == 0 && b.y < 0) { 0i64 } else { 1i64 }
+    ah < bh || (ah == bh && a.x * b.y - a.y * b.x > 0)
+}
+fn day10(s: str, part: u64) -> i64 {
+    let rocks = Vec.new<P>()
+    let rows = lines(s)
+    demand(rows.len() > 0)
+    for y in 0..rows.len() {
+        demand(rows[y].len() == rows[0].len())
+        for x in 0..rows[y].len() {
+            let c = byte(rows[y], x); demand(c == 35 || c == 46)
+            if c == 35 { rocks.push(point(x.to_i64(), y.to_i64())) }
+        }
+    }
+    demand(rocks.len() > 0)
+    let best: i64 = -1
+    let station = rocks[0]
+    for a in rocks {
+        let seen = Map.new<str, i64>()
+        for b in rocks { if a != b { seen.insert(key(direction(a, b)), 1) } }
+        if seen.len().to_i64() > best { best = seen.len().to_i64(); station = a }
+    }
+    if part == 1 { return best }
+    demand(rocks.len() > 200)
+    let dirs = Vec.new<P>()
+    let seen = Map.new<str, i64>()
+    for b in rocks { if b != station {
+        let d = direction(station, b)
+        if mg(seen, key(d), 0) == 0 { dirs.push(d); seen.insert(key(d), 1) }
+    } }
+    for i in 0..dirs.len() { for j in i + 1..dirs.len() {
+        if angle_less(dirs[j], dirs[i]) { let t = dirs[i]; dirs[i] = dirs[j]; dirs[j] = t }
+    } }
+    let removed = Map.new<str, i64>()
+    let count: i64 = 0
+    while count < 200 {
+        for d in dirs {
+            let nearest = station
+            let distance: i64 = 9223372036854775807
+            for b in rocks { if b != station && mg(removed, key(b), 0) == 0 && direction(station, b) == d {
+                let dist = abs(b.x - station.x) + abs(b.y - station.y)
+                if dist < distance { nearest = b; distance = dist }
+            } }
+            if nearest != station {
+                removed.insert(key(nearest), 1); count = count + 1
+                if count == 200 { return nearest.x * 100 + nearest.y }
+            }
+        }
+    }
+    demand(false)
+    0
+}

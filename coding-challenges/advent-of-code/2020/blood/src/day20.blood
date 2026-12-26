@@ -1,0 +1,134 @@
+namespace aoc2020
+
+pub struct TileVariant { tile: u64, id: u64, image: Vec<str>, top: str, bottom: str, left: str, right: str }
+
+pub fn rotate(g: Vec<str>) -> Vec<str> {
+    let out: Vec<str> = []
+    for x in 0..g[0].len() {
+        let row = ""
+        for y in 0..g.len() { row.push(g[g.len()-1-y][x..x+1]) }
+        out.push(move row)
+    }
+    out
+}
+
+fn flip_grid(g: Vec<str>) -> Vec<str> {
+    let out: Vec<str> = []
+    for line in g {
+        let row = ""
+        for x in 0..line.len() { row.push(line[line.len()-1-x..line.len()-x]) }
+        out.push(move row)
+    }
+    out
+}
+
+fn place_tiles(variants: Vec<TileVariant>, by_top: Map<str, Vec<u64>>, by_left: Map<str, Vec<u64>>, width: u64, mut placed: Vec<u64>, mut used: Vec<bool>) -> bool {
+    let pos = placed.len()
+    if pos == used.len() { return true }
+    let top = if pos >= width { variants[placed[pos-width]].bottom.clone() } else { "" }
+    let left = if pos%width != 0 { variants[placed[pos-1]].right.clone() } else { "" }
+    let candidates: Vec<u64> = []
+    if !left.is_empty() { candidates = by_left.get(left) ?? [] }
+    else if !top.is_empty() { candidates = by_top.get(top) ?? [] }
+    else { for i in 0..variants.len() { candidates.push(i) } }
+    for i in candidates {
+        let v = variants[i]
+        if used[v.tile] || (!top.is_empty() && v.top != top) { continue }
+        used[v.tile] = true
+        placed.push(i)
+        if place_tiles(variants, by_top, by_left, width, mut placed, mut used) { return true }
+        placed.pop() ?? 0
+        used[v.tile] = false
+    }
+    false
+}
+
+pub fn monster_coverage(g: Vec<str>) -> u64 {
+    if g.len() < 3 || g[0].len() < 20 { return 0 }
+    let pattern = ["                  # ", "#    ##    ##    ###", " #  #  #  #  #  #   "]
+    let offsets: Vec<(u64, u64)> = []
+    for y in 0..3 { for x in 0..20 { if pattern[y].byte(x) == 35 { offsets.push((x,y)) } } }
+    let covered = Set.new<(u64,u64)>()
+    for y in 0..=g.len()-3 { for x in 0..=g[0].len()-20 {
+        let found = true
+        for d in offsets { found = found && g[y+d.1].byte(x+d.0) == 35 }
+        if found { for d in offsets { covered.insert((x+d.0,y+d.1)) } }
+    } }
+    covered.len()
+}
+
+pub fn day20(source: str, part: u64) -> str fails { std.Malformed, std.Overflow } {
+    let bs = blocks(source)
+    require(!bs.is_empty())?
+    let width: u64 = 1
+    while width*width < bs.len() { width = width+1 }
+    require(width*width == bs.len())?
+    let ids = Set.new<u64>()
+    let variants: Vec<TileVariant> = []
+    let by_top = Map.new<str, Vec<u64>>()
+    let by_left = Map.new<str, Vec<u64>>()
+    let size: u64 = 0
+    for tile in 0..bs.len() {
+        let rs = rows(bs[tile])?
+        require(rs.len() >= 4 && rs[0].starts_with("Tile ") && rs[0].ends_with(":"))?
+        let id = natural(rs[0][5..rs[0].len()-1])?.to_u64()
+        require(id > 0 && ids.insert(id))?
+        let g = rs.slice(1, rs.len())
+        require(g.len() >= 3 && (size == 0 || g.len() == size))?
+        size = g.len()
+        for row in g { require(row.len() == size)?; for c in row.chars() { require(c == 46 || c == 35)? } }
+        for flipped in 0..2 {
+            let image = if flipped == 0 { g.clone() } else { flip_grid(g) }
+            for _ in 0..4 {
+                let left = ""
+                let right = ""
+                for row in image { left.push(row[0..1]); right.push(row[size-1..size]) }
+                let top = image[0].clone()
+                let bottom = image[size-1].clone()
+                let index = variants.len()
+                let tops = by_top.get(top) ?? []
+                tops.push(index)
+                by_top.insert(top.clone(), move tops)
+                let lefts = by_left.get(left) ?? []
+                lefts.push(index)
+                by_left.insert(left.clone(), move lefts)
+                variants.push(TileVariant { tile, id, image: image.clone(), top, bottom, left, right })
+                image = rotate(image)
+            }
+        }
+    }
+    let placed: Vec<u64> = []
+    let used = Vec.filled(bs.len(), false)
+    require(place_tiles(variants, by_top, by_left, width, mut placed, mut used))?
+    if part == 1 {
+        let product = uint.U128.ONE
+        for i in [0u64, width-1, placed.len()-width, placed.len()-1] {
+            product = product.checked_mul(uint.U128.from_u64(variants[placed[i]].id))?
+        }
+        return "$product"
+    }
+    let image: Vec<str> = []
+    let total: u64 = 0
+    for row in 0..width { for y in 1..size-1 {
+        let line = ""
+        for col in 0..width { line.push(variants[placed[row*width+col]].image[y][1..size-1]) }
+        for c in line.chars() { if c == 35 { total = total+1 } }
+        image.push(move line)
+    } }
+    let best: u64 = 0
+    for flipped in 0..2 {
+        let oriented = if flipped == 0 { image.clone() } else { flip_grid(image) }
+        for _ in 0..4 { best = std.num.max(best, monster_coverage(oriented)); oriented = rotate(oriented) }
+    }
+    "${total-best}"
+}
+
+test "jigsaw placement, tile reuse and all orientations" {
+    let sample = "Tile 1:\n...\n.#.\n...\n\nTile 2:\n...\n.#.\n...\n\nTile 3:\n...\n.#.\n...\n\nTile 4:\n...\n.#.\n..."
+    assert day20(sample, 1)? == "24"
+    assert day20(sample, 2)? == "4"
+    let g: Vec<str> = ["#..", ".##"]
+    assert rotate(rotate(rotate(rotate(g)))) == g
+    let monster: Vec<str> = ["..................#.", "#....##....##....###", ".#..#..#..#..#..#..."]
+    assert monster_coverage(monster) == 15
+}

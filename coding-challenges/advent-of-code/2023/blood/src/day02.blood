@@ -1,0 +1,23 @@
+namespace aoc2023
+
+pub fn day02(s: str, part: u64) -> i64 {
+  let rows = lines(s); let total = 0i64
+  for row in rows {
+    let halves = split(row, ":"); demand(halves.len() == 2)
+    let label = words(halves[0]); demand(label.len() == 2 && label[0] == "Game")
+    let maximum = ints(3, 0)
+    let draws = split(halves[1], ";")
+    for draw in draws {
+      let counts = ints(3, 0); let items = split(draw, ",")
+      for item in items {
+        let pair = words(item); demand(pair.len() == 2)
+        let index = if (pair[1] == "red") { 0u64 } else { if (pair[1] == "green") { 1u64 } else { 2u64 } }
+        demand(pair[1] == "red" || pair[1] == "green" || pair[1] == "blue")
+        counts[index] = counts[index] + natural(pair[0])
+      }
+      for j in 0u64..3u64 { maximum[j] = high(maximum[j], counts[j]) }
+    }
+    total = total + if (part == 1) { (if (maximum[0] <= 12 && maximum[1] <= 13 && maximum[2] <= 14) { natural(label[1]) } else { 0i64 }) } else { maximum[0] * maximum[1] * maximum[2] }
+  }
+  total
+}

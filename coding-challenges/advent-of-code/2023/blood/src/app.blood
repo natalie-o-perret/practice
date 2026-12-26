@@ -1,0 +1,126 @@
+namespace aoc2023
+
+
+pub fn demand(ok: bool) { assert ok }
+pub fn low(a: i64, b: i64) -> i64 { if (a < b) { a } else { b }}
+pub fn high(a: i64, b: i64) -> i64 { if (a > b) { a } else { b }}
+pub fn absn(a: i64) -> i64 { if (a < 0) { -a } else { a }}
+pub fn text(s: str, a: u64, b: u64) -> str { s[a..b].clone() }
+pub fn byte(s: str, i: u64) -> u8 { s.byte(i) }
+pub fn split(s: str, sep: str) -> Vec<str> { s.split(sep) }
+pub fn lines(s: str) -> Vec<str> {
+  let rows = split(s.trim(), "\n")
+  let out = Vec.new<str>()
+  for row in rows { demand(row.len() > 0); out.push(row.trim()) }
+  out
+}
+pub fn words(s: str) -> Vec<str> {
+  let out = split(s.replace("\t", " "), " ")
+  out = out.filter { v => v.len() > 0 }
+  out
+}
+pub fn number(s: str) -> i64 { std.num.parse_i64(s) ?? { assert false; 0i64 } }
+pub fn natural(s: str) -> i64 {
+  demand(s.len() > 0)
+  let b = s.chars()
+  for c in b { demand(c >= 48u8 && c <= 57u8) }
+  number(s)
+}
+pub fn numbers(s: str) -> Vec<i64> {
+  let out = Vec.new<i64>()
+  let i = 0u64
+  while (i < s.len()) {
+    let c = byte(s, i)
+    if ((c >= 48u8 && c <= 57u8) || c == 45u8) {
+      let start = i
+      i = i + 1
+      while (i < s.len() && byte(s, i) >= 48u8 && byte(s, i) <= 57u8) { i = i + 1 }
+      out.push(number(text(s, start, i)))
+    } else { i = i + 1 }
+  }
+  out
+}
+pub fn ints(n: u64, value: i64) -> Vec<i64> { Vec.filled(n, value) }
+pub fn flags(n: u64) -> Vec<bool> { Vec.filled(n, false) }
+pub fn grid(s: str, allowed: str) -> Vec<str> {
+  let rows = lines(s)
+  demand(rows.len() > 0 && rows[0].len() > 0)
+  for row in rows {
+    demand(row.len() == rows[0].len())
+    let b = row.chars()
+    for c in b { let found = false; let ab = allowed.chars(); for a in ab { if (a == c) { found = true } }; demand(found) }
+  }
+  rows
+}
+pub fn dx(d: u64) -> i64 { if (d == 0) { 1i64 } else { if (d == 2) { -1i64 } else { 0i64 } }}
+pub fn dy(d: u64) -> i64 { if (d == 1) { 1i64 } else { if (d == 3) { -1i64 } else { 0i64 } }}
+pub fn inside(x: i64, y: i64, w: u64, h: u64) -> bool { x >= 0 && y >= 0 && x < w.to_i64() && y < h.to_i64() }
+pub fn gcd(a0: i64, b0: i64) -> i64 {
+  let a = absn(a0); let b = absn(b0)
+  while (b != 0) { let c = a % b; a = b; b = c }
+  a
+}
+pub fn modulo(a: i64, m: i64) -> i64 { (a % m + m) % m }
+pub fn inverse(a0: i64, m: i64) -> i64 {
+  let a = a0; let b = m; let x = 1i64; let y = 0i64
+  while (b != 0) { let q = a / b; let c = a - q * b; a = b; b = c; let z = x - q * y; x = y; y = z }
+  demand(a == 1); modulo(x, m)
+}
+@derive(Copy, Eq)
+pub struct Cong { a: i64, m: i64 }
+pub fn combine(a: i64, m: i64, b: i64, n: i64) -> Cong {
+  let g = gcd(m, n)
+  if ((b - a) % g != 0) { return Cong { a: -1i64, m: 1i64 } }
+  let q = n / g
+  let k = if (q == 1) { 0i64 } else { modulo((b - a) / g * inverse(m / g, q), q) }
+  Cong { a: modulo(a + m * k, m * q), m: m * q }
+}
+pub fn symbol(mut names: Vec<str>, s: str) -> u64 {
+  for i in 0u64..names.len() { if (names[i] == s) { return i } }
+  let n = names.len(); names.push(s.clone()); n
+}
+
+pub fn solve(source: str, day: u64, part: u64) -> str {
+  demand(day >= 1 && day <= 25 && part >= 1 && part <= 2 && (day != 25 || part == 1))
+  let s = source.replace("\r\n", "\n")
+  match day {
+    1u64 => "${day01(s, part)}",
+    2u64 => "${day02(s, part)}",
+    3u64 => "${day03(s, part)}",
+    4u64 => "${day04(s, part)}",
+    5u64 => "${day05(s, part)}",
+    6u64 => "${day06(s, part)}",
+    7u64 => "${day07(s, part)}",
+    8u64 => "${day08(s, part)}",
+    9u64 => "${day09(s, part)}",
+    10u64 => "${day10(s, part)}",
+    11u64 => "${day11(s, part)}",
+    12u64 => "${day12(s, part)}",
+    13u64 => "${day13(s, part)}",
+    14u64 => "${day14(s, part)}",
+    15u64 => "${day15(s, part)}",
+    16u64 => "${day16(s, part)}",
+    17u64 => "${day17(s, part)}",
+    18u64 => "${day18(s, part)}",
+    19u64 => "${day19(s, part)}",
+    20u64 => "${day20(s, part)}",
+    21u64 => "${day21(s, part)}",
+    22u64 => "${day22(s, part)}",
+    23u64 => "${day23(s, part)}",
+    24u64 => day24(s, part),
+    _ => "${day25(s)}",
+  }
+}
+
+
+pub fn main() fails { std.Malformed, std.Overflow, std.sys.IoError } {
+    provide { std.sys.Host } {
+        let args = std.os.args()
+        if args.len() != 3 { fail std.Malformed { at: 0 } }
+        let day = std.num.parse_u64(args[0])?
+        let part = std.num.parse_u64(args[1])?
+        let source = std.sys.Fs.read_text(args[2])?
+        let answer = solve(source, day, part)
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $answer\n"))?
+    }
+}

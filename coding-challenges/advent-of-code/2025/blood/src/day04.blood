@@ -1,0 +1,36 @@
+namespace aoc2025.d04
+
+pub fn solve(source: str, part: u64) -> u64 fails { std.Malformed } {
+    let rows = aoc2025.grid(source, ".@")?
+    let w = rows[0].len()
+    let h = rows.len()
+    let occupied = Vec.filled(w * h, false)
+    for y in 0..h { for x in 0..w { occupied[y * w + x] = rows[y].byte(x) == 64 } }
+    let total: u64 = 0
+    loop {
+        let remove: Vec<u64> = []
+        for y in 0..h {
+            for x in 0..w {
+                if !occupied[y * w + x] { continue }
+                let count: u64 = 0
+                for yy in (if y > 0 { y - 1 } else { 0 })..std.num.min(y + 2, h) {
+                    for xx in (if x > 0 { x - 1 } else { 0 })..std.num.min(x + 2, w) {
+                        if (xx != x || yy != y) && occupied[yy * w + xx] { count += 1 }
+                    }
+                }
+                if count < 4 { remove.push(y * w + x) }
+            }
+        }
+        total += remove.len()
+        if part == 1 || remove.is_empty() { break }
+        for i in remove { occupied[i] = false }
+    }
+    total
+}
+
+test "simultaneous roll removal reaches a fixed point" {
+    assert solve("@@@\n@@@\n@@@", 1)? == 4
+    assert solve("@@@\n@@@\n@@@", 2)? == 9
+    assert solve("@@@@\n@@@@\n@@@@\n@@@@", 2)? == 4
+    assert solve(".", 2)? == 0
+}

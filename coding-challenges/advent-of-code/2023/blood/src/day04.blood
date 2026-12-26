@@ -1,0 +1,16 @@
+namespace aoc2023
+
+pub fn day04(s: str, part: u64) -> i64 {
+  let rows = lines(s); let copies = ints(rows.len(), 1); let total = 0i64
+  for i in 0u64..rows.len() {
+    let fields = split(rows[i], ":"); demand(fields.len() == 2)
+    let sides = split(fields[1], "|"); demand(sides.len() == 2)
+    let left = numbers(sides[0]); let right = numbers(sides[1]); let seen = Set.new<i64>(); let count = 0u64
+    for n in right { if (left.contains(n) && !seen.contains(n)) { seen.insert(n); count = count + 1 } }
+    let score = 0i64
+    for j in 0u64..count { score = if (j == 0) { 1i64 } else { score * 2 }}
+    total = total + if (part == 1) { score } else { copies[i] }
+    for j in i + 1..low(rows.len().to_i64(), (i + count + 1).to_i64()).to_u64() { copies[j] = copies[j] + copies[i] }
+  }
+  total
+}

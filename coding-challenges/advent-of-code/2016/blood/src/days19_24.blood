@@ -1,0 +1,272 @@
+namespace aoc2016
+
+pub fn day19(s: str, part: u64) -> str {
+    let n = natural(s.trim())
+    demand(n > 0)
+    let p: i64 = 1
+    let base: i64 = if part == 1 { 2 } else { 3 }
+    while p <= n/base { p = p*base }
+    let result = if part == 1 { 2*(n-p)+1 } else if n == p { n } else if n-p <= p { n-p } else { (n-p)*2-p }
+    "$result"
+}
+pub fn day20(s: str, part: u64) -> str {
+    let starts: Vec<i64> = []; let ends: Vec<i64> = []
+    let rows = lines(s)
+    for row in rows {
+        let w = row.split("-")
+        demand(w.len() == 2)
+        let a = natural(w[0]); let b = natural(w[1])
+        demand(a <= b && b <= 4294967295)
+        starts.push(a); ends.push(b)
+    }
+    let cursor: i64 = 0; let count: i64 = 0; let first: i64 = -1
+    for i in 0..starts.len()+1 {
+        let a: i64 = 4294967296; let b: i64 = 4294967296
+        let best = starts.len()
+        for j in 0..starts.len() { if starts[j] < a { best = j; a = starts[j]; b = ends[j] } }
+        if best < starts.len() { starts[best] = 4294967297 }
+        if a > cursor { if first < 0 { first = cursor }; count = count+a-cursor }
+        cursor = high(cursor, b+1)
+    }
+    if part == 1 { demand(first >= 0); "$first" } else { "$count" }
+}
+
+pub fn rotate(s: Vec<i64>, n: i64) -> Vec<i64> {
+    let len = s.len().to_i64()
+    let amount = (n%len+len)%len
+    let out = s.clone()
+    for i in 0..s.len() { out[(i+amount.to_u64())%s.len()] = s[i] }
+    out
+}
+pub fn scramble(s: Vec<i64>, line: str, inverse: bool) -> Vec<i64> {
+    let w = words(line)
+    let out = s.clone()
+    demand(!w.is_empty())
+    if w[0] == "swap" {
+        demand(w.len() == 6 && w[3] == "with" && w[1] == w[4])
+        if w[1] == "position" {
+            let a = natural(w[2]).to_u64(); let b = natural(w[5]).to_u64()
+            demand(a < s.len() && b < s.len())
+            out[a] = s[b]; out[b] = s[a]
+        } else {
+            demand(w[1] == "letter" && w[2].len() == 1 && w[5].len() == 1)
+            let a = w[2].byte(0).to_i64(); let b = w[5].byte(0).to_i64()
+            demand(s.contains(a) && s.contains(b))
+            for i in 0..s.len() { if s[i] == a { out[i] = b } else if s[i] == b { out[i] = a } }
+        }
+    } else if w[0] == "rotate" {
+        if w.len() == 4 {
+            demand((w[1] == "left" || w[1] == "right") && (w[3] == "step" || w[3] == "steps"))
+            let amount = natural(w[2])%s.len().to_i64()
+            return rotate(s, amount*(if w[1] == "left" { -1 } else { 1 })*(if inverse { -1 } else { 1 }))
+        }
+        demand(w.len() == 7 && w[1] == "based" && w[2] == "on" && w[3] == "position" && w[4] == "of" && w[5] == "letter" && w[6].len() == 1)
+        let letter = w[6].byte(0).to_i64()
+        demand(s.contains(letter))
+        if inverse {
+            let found: i64 = 0
+            for n in 0..s.len() {
+                let candidate = rotate(s, n.to_i64())
+                if scramble(candidate, line, false) == s { out = candidate.clone(); found = found+1 }
+            }
+            demand(found == 1)
+        } else {
+            let index: i64 = 0
+            for i in 0..s.len() { if s[i] == letter { index = i.to_i64() } }
+            return rotate(s, 1+index+if index >= 4 { 1 } else { 0 })
+        }
+    } else if w[0] == "reverse" {
+        demand(w.len() == 5 && w[1] == "positions" && w[3] == "through")
+        let a = natural(w[2]).to_u64(); let b = natural(w[4]).to_u64()
+        demand(a <= b && b < s.len())
+        for i in a..b+1 { out[i] = s[b-(i-a)] }
+    } else {
+        demand(w.len() == 6 && w[0] == "move" && w[1] == "position" && w[3] == "to" && w[4] == "position")
+        let a = natural(w[if inverse { 5 } else { 2 }]).to_u64()
+        let b = natural(w[if inverse { 2 } else { 5 }]).to_u64()
+        demand(a < s.len() && b < s.len())
+        if a < b { for i in a..b { out[i] = s[i+1] } }
+        if a > b { for i in b+1..a+1 { out[i] = s[i-1] } }
+        out[b] = s[a]
+    }
+    out
+}
+pub fn day21(s: str, part: u64) -> str {
+    let seed = if part == 1 { "abcdefgh" } else { "fbgdceah" }
+    let password: Vec<i64> = []
+    for c in seed.chars() { password.push(c.to_i64()) }
+    let rows = lines(s)
+    for i in 0..rows.len() { password = scramble(password, rows[if part == 1 { i } else { rows.len()-1-i }], part == 2) }
+    let out = ""
+    for c in password { out.push(ch("abcdefghijklmnopqrstuvwxyz", (c-97).to_u64())) }
+    out
+}
+
+pub fn day22(s: str, part: u64) -> str {
+    let rows = lines(s)
+    let xs: Vec<i64> = []; let ys: Vec<i64> = []; let sizes: Vec<i64> = []; let used: Vec<i64> = []
+    let target: i64 = -1; let goal: i64 = -1; let maxx: i64 = -1
+    for row in rows {
+        if row.starts_with("/dev/grid/node-x") {
+            let w = words(row)
+            demand(w.len() == 5)
+            let coordinates = text(w[0], 16, w[0].len()).split("-y")
+            demand(coordinates.len() == 2)
+            let x = natural(coordinates[0]); let y = natural(coordinates[1])
+            for i in 0..xs.len() { demand(xs[i] != x || ys[i] != y) }
+            demand(w[1].ends_with("T") && w[2].ends_with("T") && w[3].ends_with("T") && w[4].ends_with("%"))
+            let size = natural(text(w[1],0,w[1].len()-1))
+            let u = natural(text(w[2],0,w[2].len()-1))
+            let avail = natural(text(w[3],0,w[3].len()-1))
+            let percent = natural(text(w[4],0,w[4].len()-1))
+            demand(size > 0 && u <= size && avail == size-u && percent <= 100)
+            if x == 0 && y == 0 { target = xs.len().to_i64() }
+            if y == 0 && x > maxx { maxx = x; goal = xs.len().to_i64() }
+            xs.push(x); ys.push(y); sizes.push(size); used.push(u)
+        } else { demand(row.starts_with("root@") || row.starts_with("Filesystem")) }
+    }
+    demand(target >= 0 && goal >= 0)
+    let n = xs.len()
+    if part == 1 {
+        let count: i64 = 0
+        for a in 0..n { for b in 0..n { if a != b && used[a] > 0 && used[a] <= sizes[b]-used[b] { count = count+1 } } }
+        return "$count"
+    }
+    demand(used[goal.to_u64()] > 0)
+    let adjacent: Vec<Vec<i64>> = []
+    let floor = sizes[0]
+    for i in 0..n {
+        floor = low(floor, sizes[i])
+        let neighbours: Vec<i64> = []
+        for j in 0..n { if abs(xs[i]-xs[j])+abs(ys[i]-ys[j]) == 1 { neighbours.push(j.to_i64()) } }
+        adjacent.push(move neighbours)
+    }
+    let empty: i64 = -1; let holes: i64 = 0; let minsize: i64 = 9223372036854775807; let maxsize: i64 = 0
+    let positive: Vec<i64> = []
+    for i in 0..n {
+        if used[i] <= floor {
+            minsize = low(minsize, sizes[i]); maxsize = high(maxsize, sizes[i])
+            if used[i] == 0 { holes = holes+1; empty = i.to_i64() } else { positive.push(used[i]) }
+        }
+    }
+    positive.sort()
+    let fast = holes == 1 && used[goal.to_u64()] <= floor && used[target.to_u64()] <= floor && !positive.is_empty()
+    if fast {
+        fast = positive[positive.len()-1] <= minsize && (positive.len() < 2 || positive[0]+positive[1] > maxsize)
+        for w in 0..n {
+            if used[w] > floor {
+                if used[w] <= maxsize || sizes[w]-used[w] >= positive[0] { fast = false }
+                for v in adjacent[w] { if used[v.to_u64()] > floor && used[w] <= sizes[v.to_u64()]-used[v.to_u64()] { fast = false } }
+            }
+        }
+    }
+    // The reduced state is exact only when every transfer swaps a payload with the unique hole.
+    let start: Vec<i64> = if fast { [empty, goal] } else { let a = used.clone(); a.push(goal); a }
+    let queue: Vec<Vec<i64>> = []; let distances: Vec<i64> = [0]
+    let seen = Set.new<str>()
+    seen.insert(key(start)); queue.push(move start)
+    let head: u64 = 0
+    while head < queue.len() {
+        let state = queue[head].clone(); let d = distances[head]
+        head = head+1
+        let g = state[state.len()-1]
+        if g == target { return "$d" }
+        let successors: Vec<Vec<i64>> = []
+        if fast {
+            let hole = state[0]
+            for a in adjacent[hole.to_u64()] {
+                if used[a.to_u64()] <= floor { successors.push([a, if a == g { hole } else { g }]) }
+            }
+        } else {
+            for a in 0..n {
+                if state[a] > 0 {
+                    for v in adjacent[a] {
+                        let b = v.to_u64()
+                        if state[a] <= sizes[b]-state[b] {
+                            let moved = state.clone()
+                            moved[b] = moved[b]+state[a]; moved[a] = 0
+                            if g == a.to_i64() { moved[n] = b.to_i64() }
+                            successors.push(move moved)
+                        }
+                    }
+                }
+            }
+        }
+        for successor in move successors {
+            let k = key(successor)
+            if !seen.contains(k) { seen.insert(move k); queue.push(move successor); distances.push(d+1) }
+        }
+    }
+    demand(false)
+    ""
+}
+
+pub fn day24(s: str, part: u64) -> str {
+    let raw = s.replace("\r\n", "\n").split("\n")
+    let start: u64 = 0
+    let end = raw.len()
+    while start < end && raw[start].is_empty() { start = start+1 }
+    while end > start && raw[end-1].is_empty() { end = end-1 }
+    let rows = raw.slice(start, end)
+    demand(!rows.is_empty())
+    let width = rows[0].len(); let height = rows.len()
+    demand(width > 0)
+    let positions = ints(10, -1)
+    for y in 0..height {
+        demand(rows[y].len() == width)
+        for x in 0..width {
+            let c = rows[y].byte(x)
+            if c >= 48 && c <= 57 {
+                let i = (c-48).to_u64()
+                demand(positions[i] < 0); positions[i] = (y*width+x).to_i64()
+            } else { demand(c == 35 || c == 46) }
+        }
+    }
+    demand(positions[0] >= 0)
+    let points: Vec<i64> = []
+    for p in positions { if p >= 0 { points.push(p) } }
+    let n = points.len()
+    let distances = ints(n*n, -1)
+    for from in 0..n {
+        let d = ints(width*height, -1)
+        let queue: Vec<i64> = []
+        queue.push(points[from]); d[points[from].to_u64()] = 0
+        let head: u64 = 0
+        while head < queue.len() {
+            let p = queue[head]; head = head+1
+            let x = p%width.to_i64(); let y = p/width.to_i64()
+            for direction in 0..4 {
+                let nx = x+if direction == 0 { -1 } else if direction == 1 { 1 } else { 0 }
+                let ny = y+if direction == 2 { -1 } else if direction == 3 { 1 } else { 0 }
+                if nx >= 0 && nx < width.to_i64() && ny >= 0 && ny < height.to_i64() {
+                    let q = ny.to_u64()*width+nx.to_u64()
+                    if rows[ny.to_u64()].byte(nx.to_u64()) != 35 && d[q] < 0 { d[q] = d[p.to_u64()]+1; queue.push(q.to_i64()) }
+                }
+            }
+        }
+        for to in 0..n { demand(d[points[to].to_u64()] >= 0); distances[from*n+to] = d[points[to].to_u64()] }
+    }
+    let masks = 1u64 << n
+    let dp = ints(masks*n, -1)
+    dp[n] = 0
+    for mask in 1..masks {
+        for last in 0..n {
+            if dp[mask*n+last] >= 0 {
+                for to in 0..n {
+                    let bit = 1u64 << to
+                    if (mask & bit) == 0 {
+                        let index = (mask | bit)*n+to
+                        let value = dp[mask*n+last]+distances[last*n+to]
+                        if dp[index] < 0 || value < dp[index] { dp[index] = value }
+                    }
+                }
+            }
+        }
+    }
+    let best: i64 = 9223372036854775807
+    for last in 0..n {
+        let d = dp[(masks-1)*n+last]
+        if d >= 0 { best = low(best, d+if part == 2 { distances[last*n] } else { 0 }) }
+    }
+    "$best"
+}

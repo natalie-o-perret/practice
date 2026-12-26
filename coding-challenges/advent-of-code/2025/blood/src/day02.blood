@@ -1,0 +1,69 @@
+namespace aoc2025.d02
+
+fn mobius(value: u64) -> i64 {
+    let n = value
+    let sign: i64 = 1
+    let p: u64 = 2
+    while p * p <= n {
+        if n % p == 0 {
+            n /= p
+            sign = -sign
+            if n % p == 0 { return 0 }
+        }
+        p += 1
+    }
+    if n > 1 { -sign } else { sign }
+}
+
+pub fn solve(source: str, part: u64) -> uint.U128 fails { std.Malformed, std.Overflow } {
+    let ranges: Vec<(u64, u64)> = []
+    for item in source.trim().split(",") {
+        let fields = item.trim().split("-")
+        aoc2025.demand(fields.len() == 2)?
+        for f in fields { aoc2025.demand(!f.is_empty() && f.len() <= 18 && f.byte(0) != 48)? }
+        let lo = aoc2025.natural(fields[0])?
+        let hi = aoc2025.natural(fields[1])?
+        aoc2025.demand(lo <= hi)?
+        ranges.push((lo, hi))
+    }
+    ranges.sort()
+    let merged: Vec<(u64, u64)> = []
+    for range in ranges {
+        if !merged.is_empty() && range.0 <= merged[merged.len() - 1].1 + 1 {
+            let i = merged.len() - 1
+            merged[i] = (merged[i].0, std.num.max(merged[i].1, range.1))
+        } else { merged.push(range) }
+    }
+    let powers: Vec<u64> = [1]
+    for _ in 0..18 { powers.push(powers[powers.len() - 1] * 10) }
+    let positive = uint.U128.ZERO
+    let negative = uint.U128.ZERO
+    for range in merged {
+        // Mobius coefficients count numbers with several repeating periods only once.
+        for length in 2u64..=18 {
+            for width in 1..=length / 2 {
+                if length % width != 0 || (part == 1 && length != 2 * width) { continue }
+                let coefficient = if part == 1 { 1i64 } else { -mobius(length / width) }
+                let factor = (powers[length] - 1) / (powers[width] - 1)
+                let first = std.num.max(powers[width - 1], (range.0 + factor - 1) / factor)
+                let last = std.num.min(powers[width] - 1, range.1 / factor)
+                if first <= last && coefficient != 0 {
+                    let a = uint.U128.from_u64(first + last)
+                    let b = uint.U128.from_u64(last - first + 1)
+                    let sum = a.checked_mul(b)?.shr(1).checked_mul(uint.U128.from_u64(factor))?
+                    if coefficient > 0 { positive = positive.checked_add(sum)? }
+                    else { negative = negative.checked_add(sum)? }
+                }
+            }
+        }
+    }
+    positive.checked_sub(negative)?
+}
+
+test "repeating ids, overlapping ranges and exact wide totals" {
+    assert solve("1-120", 1)? == uint.U128.from_u64(495)
+    assert solve("1-120", 2)? == uint.U128.from_u64(606)
+    assert solve("11-22,22-33", 2)? == uint.U128.from_u64(66)
+    assert solve("121212-121212", 1)? == uint.U128.ZERO
+    assert "${solve("1-999999999999999999", 2)?}" == "495990051040401571498681800"
+}

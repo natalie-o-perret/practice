@@ -1,0 +1,240 @@
+namespace aoc2024.d24
+@derive(Copy)
+struct Gate { a: u64, b: u64, op: u64 }
+struct Circuit { names: Vec<str>, values: Vec<i64>, gates: Vec<Gate>, outputs: Vec<u64> }
+fn symbol(mut names: Vec<str>, name: str) -> u64 {
+    aoc2024.need(!name.is_empty())
+    for c in name.chars() { aoc2024.need((c >= 48 && c <= 57) || (c >= 65 && c <= 90) || (c >= 97 && c <= 122) || c == 95) }
+    for i in 0..names.len() { if names[i] == name { return i } }
+    names.push(name.clone())
+    names.len() - 1
+}
+fn parse(s: str) -> Circuit fails { std.Malformed, std.Overflow } {
+    let sections = s.trim().split("\n\n")
+    aoc2024.need(sections.len() == 2)
+    let names: Vec<str> = []
+    let initial = Map.new<u64, i64>()
+    let defined = Set.new<u64>()
+    for row in aoc2024.lines(sections[0]) {
+        let f = row.split(": ")
+        aoc2024.need(f.len() == 2 && (f[1] == "0" || f[1] == "1"))
+        let id = symbol(mut names, f[0])
+        aoc2024.need(defined.insert(id))
+        initial.insert(id, std.num.parse_i64(f[1])?)
+    }
+    let gates: Vec<Gate> = []
+    let outputs: Vec<u64> = []
+    for row in aoc2024.lines(sections[1]) {
+        let f = aoc2024.words(row)
+        aoc2024.need(f.len() == 5 && f[3] == "->" && (f[1] == "AND" || f[1] == "OR" || f[1] == "XOR"))
+        let a = symbol(mut names, f[0])
+        let b = symbol(mut names, f[2])
+        let out = symbol(mut names, f[4])
+        aoc2024.need(defined.insert(out))
+        gates.push(Gate { a, b, op: if f[1] == "AND" { 0 } else if f[1] == "OR" { 1 } else { 2 } })
+        outputs.push(out)
+    }
+    for g in gates { aoc2024.need(defined.contains(g.a) && defined.contains(g.b)) }
+    let values = aoc2024.ints(names.len(), -1)
+    initial.for_each { i, v => values[i] = v }
+    Circuit { names: move names, values: move values, gates: move gates, outputs: move outputs }
+}
+fn evaluate(c: Circuit) -> u64 fails { std.Malformed, std.Overflow } {
+    let values = c.values.clone()
+    let done = aoc2024.flags(c.gates.len())
+    let left = c.gates.len()
+    while left > 0 {
+        let before = left
+        for i in 0..c.gates.len() {
+            let g = c.gates[i]
+            if done[i] || values[g.a] < 0 || values[g.b] < 0 { continue }
+            let a = values[g.a]
+            let b = values[g.b]
+            values[c.outputs[i]] = if g.op == 0 { a & b } else if g.op == 1 { a | b } else { a ^ b }
+            done[i] = true
+            left = left - 1
+        }
+        aoc2024.need(left < before)
+    }
+    let indices = Set.new<u64>()
+    let result: u64 = 0
+    for i in 0..c.names.len() {
+        let name = c.names[i].clone()
+        if name.starts_with("z") {
+            let bit = aoc2024.natural(name[1..name.len()])?.to_u64()
+            aoc2024.need(bit < 64 && indices.insert(bit))
+            result = result | (values[i].to_u64() << bit)
+        }
+    }
+    for i in 0..indices.len() { aoc2024.need(indices.contains(i)) }
+    result
+}
+fn lookup(gates: Vec<Gate>, op: u64, a: u64, b: u64) -> Option<u64> {
+    for i in 0..gates.len() { let g = gates[i]; if g.op == op && ((g.a == a && g.b == b) || (g.a == b && g.b == a)) { return .Some(i) } }
+    .None
+}
+fn wire(prefix: str, i: u64, width: u64) -> str {
+    let digits = "$i"
+    let out = prefix.clone()
+    for _ in digits.len()..width { out.push("0") }
+    out.push(digits)
+    out
+}
+struct Repair { gates: Vec<Gate>, basic: Vec<(u64, u64)>, zs: Vec<u64>, pairs: u64 }
+@derive(Copy)
+struct Alternative { op: u64, a: u64, b: u64, paired: bool }
+fn apply(r: Repair, outputs: Vec<u64>, used: Vec<bool>, count: u64, requirements: Vec<(u64, u64)>, mut seen: Set<str>) -> Option<Vec<u64>> {
+    let trial = outputs.clone()
+    let touched = used.clone()
+    let pairs = count
+    for req in requirements {
+        let current = trial[req.0]
+        let target = req.1
+        if current == target { continue }
+        if touched[current] || touched[target] { return .None }
+        let other = trial.len()
+        for i in 0..trial.len() { if trial[i] == target { other = i; break } }
+        if other == trial.len() { return .None }
+        trial[req.0] = target
+        trial[other] = current
+        touched[current] = true
+        touched[target] = true
+        pairs = pairs + 1
+        if pairs > r.pairs { return .None }
+    }
+    if pairs == count { return .None }
+    search(r, trial, touched, pairs, mut seen)
+}
+fn missing(r: Repair, outputs: Vec<u64>, used: Vec<bool>, count: u64, alt: Alternative, mut seen: Set<str>) -> Option<Vec<u64>> {
+    for g in r.gates {
+        if g.op != alt.op || !outputs.contains(g.a) || !outputs.contains(g.b) { continue }
+        if alt.paired && lookup(r.gates, 0, g.a, g.b).is_none() { continue }
+        for swap in 0..2 {
+            let req: Vec<(u64, u64)> = [(alt.a, if swap == 0 { g.a } else { g.b }), (alt.b, if swap == 0 { g.b } else { g.a })]
+            if apply(r, outputs, used, count, req, mut seen) is .Some(result) { return .Some(move result) }
+        }
+    }
+    .None
+}
+fn search(r: Repair, outputs: Vec<u64>, used: Vec<bool>, count: u64, mut seen: Set<str>) -> Option<Vec<u64>> {
+    let fields = outputs.map { n => "$n" }
+    let key = std.text.join(fields, ",")
+    if !seen.insert(move key) { return .None }
+    let (p0, carry0) = r.basic[0]
+    if outputs[p0] != r.zs[0] { return apply(r, outputs, used, count, [(p0, r.zs[0])], mut seen) }
+    let carry = carry0
+    let alternatives: Vec<Alternative> = []
+    let forced: Vec<(u64, u64)> = []
+    let complete = for bit in 1..r.basic.len() {
+        let (p, g) = r.basic[bit]
+        alternatives.push(Alternative { op: 2, a: p, b: carry, paired: true })
+        let sum = lookup(r.gates, 2, outputs[p], outputs[carry])
+        let h = lookup(r.gates, 0, outputs[p], outputs[carry])
+        let (.Some(sum_id), .Some(h_id)) = (sum, h) else { break false }
+        if outputs[sum_id] != r.zs[bit] { forced.push((sum_id, r.zs[bit])); break false }
+        alternatives.push(Alternative { op: 1, a: g, b: h_id, paired: false })
+        let .Some(next) = lookup(r.gates, 1, outputs[g], outputs[h_id]) else { break false }
+        carry = next
+    } else { true }
+    if complete && outputs[carry] != r.zs[r.basic.len()] { forced.push((carry, r.zs[r.basic.len()])); complete = false }
+    if complete && count == r.pairs {
+        let result: Vec<u64> = []
+        for i in 0..used.len() { if used[i] { result.push(i) } }
+        return .Some(move result)
+    }
+    if !forced.is_empty() { if apply(r, outputs, used, count, forced, mut seen) is .Some(result) { return .Some(move result) } }
+    let i = alternatives.len()
+    while i > 0 {
+        i = i - 1
+        if missing(r, outputs, used, count, alternatives[i], mut seen) is .Some(result) { return .Some(move result) }
+    }
+    .None
+}
+fn repair(c: Circuit, pairs: u64) -> str {
+    let xs: Vec<str> = []
+    let ys: Vec<str> = []
+    for i in 0..c.names.len() {
+        if c.values[i] >= 0 {
+            if c.names[i].starts_with("x") { xs.push(c.names[i].clone()) }
+            if c.names[i].starts_with("y") { ys.push(c.names[i].clone()) }
+        }
+    }
+    xs.sort(); ys.sort()
+    aoc2024.need(!xs.is_empty() && xs.len() == ys.len())
+    let width = xs[0].len() - 1
+    let ids = Map.new<str, u64>()
+    for i in 0..c.names.len() { ids.insert(c.names[i].clone(), i) }
+    let basic: Vec<(u64, u64)> = []
+    let zs: Vec<u64> = []
+    let unique = Set.new<(u64, u64, u64)>()
+    for g in c.gates { aoc2024.need(unique.insert((g.op, std.num.min(g.a, g.b), std.num.max(g.a, g.b)))) }
+    for i in 0..=xs.len() {
+        let z = wire("z", i, width)
+        let .Some(id) = ids.lookup(z) else { aoc2024.need(false); return "" }
+        aoc2024.need(c.outputs.contains(id))
+        zs.push(id)
+        if i < xs.len() {
+            aoc2024.need(xs[i] == wire("x", i, width) && ys[i] == wire("y", i, width))
+            let x = ids.lookup(xs[i]) ?? 0
+            let y = ids.lookup(ys[i]) ?? 0
+            let (.Some(p), .Some(g)) = (lookup(c.gates, 2, x, y), lookup(c.gates, 0, x, y)) else { aoc2024.need(false); return "" }
+            basic.push((p, g))
+        }
+    }
+    for id in c.outputs { if c.names[id].starts_with("z") { aoc2024.need(zs.contains(id)) } }
+    let r = Repair { gates: c.gates.clone(), basic: move basic, zs: move zs, pairs }
+    let used = aoc2024.flags(c.names.len())
+    let seen = Set.new<str>()
+    let .Some(result) = search(r, c.outputs, used, 0, mut seen) else { aoc2024.need(false); return "" }
+    let names: Vec<str> = []
+    for id in result { names.push(c.names[id].clone()) }
+    names.sort()
+    std.text.join(names, ",")
+}
+pub fn solve(s: str, part: u64) -> str fails { std.Malformed, std.Overflow } {
+    let c = parse(s)?
+    if part == 1 { "${evaluate(c)?}" } else { repair(c, 4) }
+}
+test "circuit evaluation and structural adder repair" {
+    let c = parse("x00: 1\ny00: 1\n\nx00 XOR y00 -> z00\nx00 AND y00 -> z01")?
+    assert evaluate(c)? == 2
+    assert repair(c, 0) == ""
+    let broken = parse("x00: 0\ny00: 1\n\nx00 XOR y00 -> z01\nx00 AND y00 -> z00")?
+    assert repair(broken, 1) == "z00,z01"
+}
+test "four disjoint internal swaps and exhaustive four-bit sums" {
+    let source = ""
+    for i in 0..4 { source.push("${wire("x", i, 2)}: 0\n${wire("y", i, 2)}: 0\n") }
+    source.push("\nx00 XOR y00 -> z00\nx00 AND y00 -> c01\n")
+    for i in 1..4 {
+        let x = wire("x", i, 2)
+        let y = wire("y", i, 2)
+        let p = wire("p", i, 2)
+        let g = wire("g", i, 2)
+        let h = wire("h", i, 2)
+        let carry = wire("c", i, 2)
+        let sum = wire("z", i, 2)
+        let next = wire(if i == 3 { "z" } else { "c" }, i + 1, 2)
+        source.push("$x XOR $y -> $p\n$x AND $y -> $g\n$p XOR $carry -> $sum\n$p AND $carry -> $h\n$g OR $h -> $next\n")
+    }
+    let c = parse(source)?
+    assert repair(c, 0) == ""
+    let ids = Map.new<str, u64>()
+    for i in 0..c.names.len() { ids.insert(c.names[i].clone(), i) }
+    for x in 0..16 {
+        for y in 0..16 {
+            for bit in 0..4 {
+                c.values[ids.lookup(wire("x", bit, 2)) ?? 0] = ((x >> bit) & 1).to_i64()
+                c.values[ids.lookup(wire("y", bit, 2)) ?? 0] = ((y >> bit) & 1).to_i64()
+            }
+            assert evaluate(c)? == x + y
+        }
+    }
+    let swaps: Vec<(str, str)> = [("z00", "z01"), ("z02", "z03"), ("p01", "g01"), ("p02", "g02")]
+    for pair in swaps {
+        let a = ids.lookup(pair.0) ?? 0
+        let b = ids.lookup(pair.1) ?? 0
+        for i in 0..c.outputs.len() { if c.outputs[i] == a { c.outputs[i] = b } else if c.outputs[i] == b { c.outputs[i] = a } }
+    }
+    assert repair(c, 4) == "g01,g02,p01,p02,z00,z01,z02,z03"
+}

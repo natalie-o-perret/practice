@@ -1,0 +1,44 @@
+namespace aoc2025.d11
+
+fn name(s: str) fails { std.Malformed } {
+    aoc2025.demand(!s.is_empty())?
+    for c in s.chars() { aoc2025.demand(c >= 97 && c <= 122)? }
+}
+
+fn paths(node: str, seen: u64, required: bool, graph: Map<str, Vec<str>>, mut memo: Map<(str, u64), uint.U128>, mut visiting: Set<(str, u64)>) -> uint.U128 fails { std.Malformed, std.Overflow } {
+    let mask = seen | if node == "dac" { 1u64 } else if node == "fft" { 2u64 } else { 0u64 }
+    if node == "out" { return if !required || mask == 3 { uint.U128.ONE } else { uint.U128.ZERO } }
+    let key = (node.clone(), mask)
+    if memo.lookup(key) is .Some(value) { return value }
+    aoc2025.demand(visiting.insert(key.clone()))?
+    let total = uint.U128.ZERO
+    if graph.get_view(node) is .Some(children) {
+        for child in children.view_of() { total = total.checked_add(paths(child, mask, required, graph, mut memo, mut visiting)?)? }
+    }
+    visiting.remove(key)
+    memo.insert(move key, total)
+    total
+}
+
+pub fn solve(source: str, part: u64) -> uint.U128 fails { std.Malformed, std.Overflow } {
+    let graph = Map.new<str, Vec<str>>()
+    for row in aoc2025.rows(source) {
+        if row.trim().is_empty() { continue }
+        let f = row.split(":")
+        aoc2025.demand(f.len() == 2 && !graph.contains(f[0]))?
+        name(f[0])?
+        let children = aoc2025.words(f[1])
+        for child in children { name(child)? }
+        graph.insert(f[0].clone(), move children)
+    }
+    let memo = Map.new<(str, u64), uint.U128>()
+    let visiting = Set.new<(str, u64)>()
+    paths(if part == 1 { "you" } else { "svr" }, 0, part == 2, graph, mut memo, mut visiting)?
+}
+
+test "paths require both devices in either order" {
+    assert solve("you: a b\na: out\nb: out", 1)? == uint.U128.from_u64(2)
+    assert solve("svr: dac\ndac: fft\nfft: out", 2)? == uint.U128.ONE
+    assert solve("svr: fft\nfft: dac\ndac: out", 2)? == uint.U128.ONE
+    assert solve("svr: fft\nfft: out", 2)? == uint.U128.ZERO
+}

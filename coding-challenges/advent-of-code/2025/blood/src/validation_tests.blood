@@ -1,0 +1,24 @@
+namespace aoc2025
+
+fn rejected(source: str, day: u64, part: u64) -> bool {
+    try { solve(source, day, part)?; false } catch {
+        std.Malformed { .. } | std.Overflow {} => true,
+    }
+}
+
+test "invalid CLI selection and malformed puzzle inputs fail" {
+    assert rejected("", 0, 1)
+    assert rejected("", 12, 2)
+    assert rejected("R-1", 1, 1)
+    assert rejected("01-22", 2, 1)
+    assert rejected("1230", 3, 1)
+    assert rejected("@@\n@", 4, 1)
+    assert rejected("4-2\n\n3", 5, 1)
+    assert rejected("1\n?", 6, 1)
+    assert rejected("SS", 7, 1)
+    assert rejected("0,0,0", 8, 2)
+    assert rejected("0,0\n2,2\n2,0\n0,2", 9, 2)
+    assert rejected("[#] (1) {0}", 10, 1)
+    assert rejected("you: a\na: you", 11, 1)
+    assert rejected("0:\n.\n\n1x1: 1", 12, 1)
+}

@@ -1,0 +1,345 @@
+namespace aoc2018
+
+pub fn bounds(points: Vec<Vec<i64>>, t: i64) -> Vec<i64> {
+    let b: Vec<i64> = [9223372036854775807i64, -9223372036854775807i64, 9223372036854775807i64, -9223372036854775807i64]
+    for p in points { let x = p[0] + p[2] * t; let y = p[1] + p[3] * t; b[0] = low(b[0], x); b[1] = high(b[1], x); b[2] = low(b[2], y); b[3] = high(b[3], y) }
+    b
+}
+pub fn sky_area(points: Vec<Vec<i64>>, t: i64) -> i64 {
+    let b = bounds(points, t)
+    (b[1] - b[0] + 1) * (b[3] - b[2] + 1)
+}
+pub fn day10(s: str, part: u64) -> str {
+    let points: Vec<Vec<i64>> = []
+    for row in lines(s) {
+        let compact = row.replace(" ", "").replace("\t", "")
+        demand(compact.starts_with("position=<") && compact.ends_with(">"))
+        let sides = text(compact, 10, slen(compact) - 1).split(">velocity=<"); demand(sides.len() == 2)
+        let position = sides[0].split(","); let velocity = sides[1].split(","); demand(position.len() == 2 && velocity.len() == 2)
+        points.push([number(position[0]), number(position[1]), number(velocity[0]), number(velocity[1])])
+    }
+    demand(points.len() > 0)
+    let cuts: Vec<i64> = [0]
+    for p in points {
+        for q in points {
+            for axis in 0..2u64 {
+                let dv = p[axis + 2] - q[axis + 2]
+                if dv != 0 { let t = floor_div(q[axis] - p[axis], dv); if t >= 0 { cuts.push(t); cuts.push(t + 1) } }
+            }
+        }
+    }
+    unique(mut cuts)
+    let candidates = cuts.clone()
+    // Between coordinate crossings the bounding area is quadratic.
+    for i in 1u64..cuts.len() {
+        let lo = cuts[i - 1]; let hi = cuts[i]
+        if hi - lo > 2 {
+            let a0 = sky_area(points, lo); let a1 = sky_area(points, lo + 1); let a2 = sky_area(points, lo + 2)
+            let a = (a2 - 2 * a1 + a0) / 2; let b = a1 - a0 - a
+            if a > 0 { let vertex = floor_div(-b, 2 * a); candidates.push(high(lo, low(hi, lo + vertex))); candidates.push(high(lo, low(hi, lo + vertex + 1))) }
+        }
+    }
+    let best = sky_area(points, 0); let time = 0i64
+    for t in candidates { let a = sky_area(points, t); if a < best || (a == best && t < time) { best = a; time = t } }
+    if part == 2 { return "$time" }
+    let b = bounds(points, time); let occupied: Set<str> = Set.new()
+    for p in points { occupied.insert("${p[0] + p[2] * time},${p[1] + p[3] * time}") }
+    let out = ""; let y = b[2]
+    while y <= b[3] {
+        if y != b[2] { append(mut out, "\n") }
+        let x = b[0]
+        while x <= b[1] { append(mut out, if occupied.contains("$x,$y") { "#" } else { "." }); x = x + 1 }
+        y = y + 1
+    }
+    out
+}
+
+pub fn day11(s: str, part: u64) -> str {
+    let serial = natural(s.trim()); let sat = ints(301 * 301, 0)
+    for y in 1u64..301u64 {
+        for x in 1u64..301u64 {
+            let rack = x.to_i64() + 10
+            let power = ((rack * y.to_i64() + serial) * rack / 100) % 10 - 5
+            sat[y * 301 + x] = power + sat[(y - 1) * 301 + x] + sat[y * 301 + x - 1] - sat[(y - 1) * 301 + x - 1]
+        }
+    }
+    let best = -9223372036854775807i64; let answer = ""
+    let start = if part == 1 { 3u64 } else { 1u64 }; let end = if part == 1 { 4u64 } else { 301u64 }
+    for size in start..end {
+        for y in size..301u64 {
+            for x in size..301u64 {
+                let power = sat[y * 301 + x] - sat[(y - size) * 301 + x] - sat[y * 301 + x - size] + sat[(y - size) * 301 + x - size]
+                if power > best { best = power; answer = if part == 1 { "${x - size + 1},${y - size + 1}" } else { "${x - size + 1},${y - size + 1},$size" } }
+            }
+        }
+    }
+    answer
+}
+
+pub fn day12(s: str, part: u64) -> str {
+    let rows = lines(s); demand(rows.len() > 0 && rows[0].starts_with("initial state: "))
+    let initial = text(rows[0], 15, slen(rows[0])); demand(slen(initial) > 0)
+    let state: Vec<i64> = []
+    for i in 0..slen(initial) { let c = byte(initial, i); demand(c == 35 || c == 46); if c == 35 { state.push(i.to_i64()) } }
+    let rules = ints(32, 0); let declared = ints(32, 0)
+    for i in 1u64..rows.len() {
+        let row = rows[i]; demand(slen(row) == 10 && text(row, 5, 9) == " => ")
+        let mask = 0u64
+        for j in 0..5u64 { let c = byte(row, j); demand(c == 35 || c == 46); mask = mask * 2 + if c == 35 { 1u64 } else { 0u64 } }
+        demand(declared[mask] == 0 && (byte(row, 9) == 35 || byte(row, 9) == 46))
+        declared[mask] = 1; rules[mask] = if byte(row, 9) == 35 { 1i64 } else { 0i64 }
+    }
+    demand(rules[0] == 0)
+    let target = if part == 1 { 20i64 } else { 50000000000i64 }
+    let generation = 0i64; let seen: Map<str, Vec<i64>> = Map.new()
+    while generation < target && state.len() > 0 {
+        let origin = state[0]; let shape: Vec<i64> = []
+        for p in state { shape.push(p - origin) }
+        let key = state_key(shape)
+        if seen.lookup(key) is .Some(old) {
+            let count = (target - generation) / (generation - old[0])
+            if count > 0 { for p in mut state { p = p + count * (origin - old[1]) }; generation = generation + count * (generation - old[0]) }
+        }
+        if generation < target {
+            seen.insert(key.clone(), [generation, state[0]])
+            let next: Vec<i64> = []; let x = state[0] - 2; let end = state[state.len() - 1] + 2
+            while x <= end {
+                let mask = 0u64
+                for d in 0..5u64 { mask = mask * 2 + if state.contains(x + d.to_i64() - 2) { 1u64 } else { 0u64 } }
+                if rules[mask] == 1 { next.push(x) }
+                x = x + 1
+            }
+            state = next; generation = generation + 1
+        }
+    }
+    let total = 0i64
+    for p in state { total = total + p }
+    "$total"
+}
+
+pub fn day13(source: str, part: u64) -> str {
+    let rows = source.replace("\r", "").lines(); let w = 0u64
+    for row in rows { w = std.num.max(w, slen(row)) }
+    let grid = ints(w * rows.len(), 32); let carts: Vec<Vec<i64>> = []
+    for y in 0..rows.len() {
+        for x in 0..slen(rows[y]) {
+            let c = byte(rows[y], x).to_i64(); let dir = -1i64
+            if c == 94 { dir = 0 } else if c == 62 { dir = 1 } else if c == 118 { dir = 2 } else if c == 60 { dir = 3 }
+            if dir >= 0 { carts.push([x.to_i64(), y.to_i64(), dir, 0, 1]); c = if dir % 2 == 0 { 124i64 } else { 45i64 } }
+            demand(c == 32 || c == 45 || c == 124 || c == 47 || c == 92 || c == 43)
+            grid[y * w + x] = c
+        }
+    }
+    demand(carts.len() > 0)
+    let seen: Set<str> = Set.new()
+    loop {
+        let order: Vec<i64> = []; let key = ""
+        for i in 0..carts.len() { if carts[i][4] == 1 { order.push(carts[i][1] * w.to_i64() + carts[i][0]); append(mut key, state_key(carts[i])) } }
+        demand(order.len() > 0)
+        if part == 2 && order.len() == 1 { for c in carts { if c[4] == 1 { return "${c[0]},${c[1]}" } } }
+        demand(seen.insert(key))
+        order.sort()
+        let turns: Vec<i64> = []
+        for p in order { for i in 0..carts.len() { if carts[i][4] == 1 && carts[i][1] * w.to_i64() + carts[i][0] == p { turns.push(i.to_i64()) } } }
+        for actor in turns {
+            let i = actor.to_u64()
+            if carts[i][4] == 1 {
+                let dir = carts[i][2]
+                carts[i][0] = carts[i][0] + if dir == 1 { 1i64 } else if dir == 3 { -1i64 } else { 0i64 }
+                carts[i][1] = carts[i][1] + if dir == 2 { 1i64 } else if dir == 0 { -1i64 } else { 0i64 }
+                let x = carts[i][0]; let y = carts[i][1]
+                demand(x >= 0 && y >= 0 && x < w.to_i64() && y < rows.len().to_i64())
+                let collision = false
+                for j in 0..carts.len() { if i != j && carts[j][4] == 1 && carts[j][0] == x && carts[j][1] == y { collision = true; carts[j][4] = 0; carts[i][4] = 0 } }
+                if collision && part == 1 { return "$x,$y" }
+                if !collision {
+                    let track = grid[y.to_u64() * w + x.to_u64()]; demand(track != 32)
+                    if track == 47 { carts[i][2] = dir ^ 1 }
+                    else if track == 92 { carts[i][2] = 3 - dir }
+                    else if track == 43 { carts[i][2] = (dir + carts[i][3] + 3) % 4; carts[i][3] = (carts[i][3] + 1) % 3 }
+                }
+            }
+        }
+    }
+}
+
+pub fn recipe_match(scores: Vec<i64>, target: Vec<i64>, start: u64) -> bool {
+    if start + target.len() > scores.len() { return false }
+    for i in 0..target.len() { if scores[start + i] != target[i] { return false } }
+    true
+}
+pub fn day14(source: str, part: u64) -> str {
+    let s = source.trim(); let n = natural(s).to_u64(); let target: Vec<i64> = []
+    for i in 0..slen(s) { target.push(byte(s, i).to_i64() - 48) }
+    let scores: Vec<i64> = [3, 7]; let a = 0u64; let b = 1u64
+    if part == 2 { for i in 0..2u64 { if recipe_match(scores, target, i) { return "$i" } } }
+    loop {
+        if part == 1 && scores.len() >= n + 10 { let out = ""; for i in n..n + 10 { append(mut out, "${scores[i]}") }; return out }
+        let sum = scores[a] + scores[b]; let digits: Vec<i64> = []
+        if sum >= 10 { digits.push(1) }; digits.push(sum % 10)
+        for d in digits {
+            scores.push(d)
+            if part == 2 && scores.len() >= target.len() && recipe_match(scores, target, scores.len() - target.len()) { return "${scores.len() - target.len()}" }
+        }
+        a = (a + scores[a].to_u64() + 1) % scores.len(); b = (b + scores[b].to_u64() + 1) % scores.len()
+    }
+}
+
+pub fn neighbours(p: i64, w: i64) -> Vec<i64> { [p - w, p - 1, p + 1, p + w] }
+pub fn adjacent(p: i64, q: i64, w: i64) -> bool { p - q == w || q - p == w || abs(p - q) == 1 }
+pub fn combat(grid: Vec<i64>, initial: Vec<Vec<i64>>, w: i64, power: i64, protect: bool) -> i64 {
+    let units = initial.clone(); let rounds = 0i64; let seen: Set<str> = Set.new()
+    loop {
+        let key = ""; let order: Vec<i64> = []
+        for u in units { append(mut key, state_key(u)); if u[2] > 0 { order.push(u[0]) } }
+        if !seen.insert(key) { return -1 }
+        order.sort(); let turns: Vec<i64> = []
+        for p in order { for i in 0..units.len() { if units[i][2] > 0 && units[i][0] == p { turns.push(i.to_i64()) } } }
+        for actor in turns {
+            let i = actor.to_u64()
+            if units[i][2] > 0 {
+                let enemies = 0i64; let victim = -1i64
+                let occupied = ints(grid.len(), 0)
+                for j in 0..units.len() {
+                    if units[j][2] > 0 {
+                        if j != i { occupied[units[j][0].to_u64()] = 1 }
+                        if units[j][1] != units[i][1] {
+                            enemies = enemies + 1
+                            if adjacent(units[i][0], units[j][0], w) { victim = j.to_i64() }
+                        }
+                    }
+                }
+                if enemies == 0 { let hp = 0i64; for u in units { hp = hp + high(0, u[2]) }; return rounds * hp }
+                if victim < 0 {
+                    let target = ints(grid.len(), 0)
+                    for u in units { if u[2] > 0 && u[1] != units[i][1] { for p in neighbours(u[0], w) { if grid[p.to_u64()] != 35 && occupied[p.to_u64()] == 0 { target[p.to_u64()] = 1 } } } }
+                    let distance = ints(grid.len(), -1); let first = ints(grid.len(), -1); let queue: Vec<i64> = [units[i][0]]; let head = 0u64
+                    distance[units[i][0].to_u64()] = 0
+                    let best = -1i64; let bestdist = -1i64
+                    while head < queue.len() {
+                        let p = queue[head]; head = head + 1; let d = distance[p.to_u64()]
+                        if target[p.to_u64()] == 1 && (best < 0 || d < bestdist || (d == bestdist && p < best)) { best = p; bestdist = d }
+                        for q in neighbours(p, w) {
+                            let at = q.to_u64()
+                            if grid[at] != 35 && occupied[at] == 0 && distance[at] < 0 { distance[at] = d + 1; first[at] = if d == 0 { q } else { first[p.to_u64()] }; queue.push(q) }
+                        }
+                    }
+                    if best >= 0 { units[i][0] = first[best.to_u64()] }
+                }
+                victim = -1
+                for j in 0..units.len() {
+                    if units[j][2] > 0 && units[j][1] != units[i][1] && adjacent(units[i][0], units[j][0], w) {
+                        if victim < 0 || units[j][2] < units[victim.to_u64()][2] || (units[j][2] == units[victim.to_u64()][2] && units[j][0] < units[victim.to_u64()][0]) { victim = j.to_i64() }
+                    }
+                }
+                if victim >= 0 {
+                    let j = victim.to_u64(); units[j][2] = units[j][2] - if units[i][1] == 69 { power } else { 3i64 }
+                    if protect && units[j][1] == 69 && units[j][2] <= 0 { return -1 }
+                }
+            }
+        }
+        rounds = rounds + 1
+    }
+}
+pub fn day15(s: str, part: u64) -> str {
+    let rows = lines(s); demand(rows.len() >= 3 && slen(rows[0]) >= 3)
+    let w = slen(rows[0]); let grid: Vec<i64> = []; let units: Vec<Vec<i64>> = []; let elves = 0i64
+    for y in 0..rows.len() {
+        demand(slen(rows[y]) == w)
+        for x in 0..w {
+            let c = byte(rows[y], x).to_i64(); demand(c == 35 || c == 46 || c == 69 || c == 71)
+            if x == 0 || y == 0 || x + 1 == w || y + 1 == rows.len() { demand(c == 35) }
+            if c == 69 || c == 71 { units.push([(y * w + x).to_i64(), c, 200]); if c == 69 { elves = elves + 1 } }
+            grid.push(c)
+        }
+    }
+    demand(units.len() > 0)
+    if part == 1 { let result = combat(grid, units, w.to_i64(), 3, false); demand(result >= 0); return "$result" }
+    demand(elves > 0)
+    for power in 3u64..201u64 { let result = combat(grid, units, w.to_i64(), power.to_i64(), true); if result >= 0 { return "$result" } }
+    demand(false)
+    ""
+}
+
+pub fn fill_water(mut water: Map<str, i64>, x: i64, y: i64, ymax: i64) -> bool {
+    // Explicit frames keep deep veins off the native call stack.
+    let frames: Vec<Vec<i64>> = [[x, y, 0, x, x, 0, 0]]; let result = false
+    while frames.len() > 0 {
+        let top = frames.len() - 1; let a = frames[top][0]; let b = frames[top][1]; let phase = frames[top][2]; let n = frames[top][3]
+        if phase == 0 {
+            let cell = water.lookup("$a,$b").unwrap_or(0)
+            if b > ymax || cell == 1 || cell == 3 { result = b <= ymax; let _ignored = frames.pop()??[] }
+            else { water.insert("$a,$b", 2); frames[top][2] = 1; frames.push([a, b + 1, 0, a, a, 0, 0]) }
+        } else if phase == 1 {
+            if !result { let _ignored = frames.pop()??[] } else { frames[top][2] = 2 }
+        } else if phase == 2 || phase == 4 {
+            let direction = if phase == 2 { -1i64 } else { 1i64 }
+            if water.lookup("${n + direction},$b").unwrap_or(0) == 1 {
+                if phase == 2 { frames[top][4] = n; frames[top][5] = 1; frames[top][2] = 4; frames[top][3] = a }
+                else { frames[top][2] = 6; frames[top][6] = 1 }
+            } else {
+                let next = n + direction; water.insert("$next,$b", 2); frames[top][2] = phase + 1; frames[top][3] = next; frames.push([next, b + 1, 0, next, next, 0, 0])
+            }
+        } else if phase == 3 || phase == 5 {
+            if result { frames[top][2] = phase - 1 }
+            else if phase == 3 { frames[top][4] = n; frames[top][5] = 0; frames[top][2] = 4; frames[top][3] = a }
+            else { frames[top][2] = 6; frames[top][6] = 0 }
+        } else {
+            result = frames[top][5] == 1 && frames[top][6] == 1
+            if result { let p = frames[top][4]; while p <= n { water.insert("$p,$b", 3); p = p + 1 } }
+            let _ignored = frames.pop()??[]
+        }
+    }
+    result
+}
+pub fn day17(s: str, part: u64) -> str {
+    let water: Map<str, i64> = Map.new(); let ymin = 9223372036854775807i64; let ymax = 0i64
+    for row in lines(s) {
+        let f = row.split(", "); demand(f.len() == 2 && slen(f[0]) >= 3 && slen(f[1]) >= 5)
+        let axis = byte(f[0], 0); demand((axis == 120 || axis == 121) && byte(f[0], 1) == 61 && byte(f[1], 1) == 61 && axis != byte(f[1], 0) && (byte(f[1], 0) == 120 || byte(f[1], 0) == 121))
+        let fixed = natural(text(f[0], 2, slen(f[0]))); let limits = text(f[1], 2, slen(f[1])).split(".."); demand(limits.len() == 2)
+        let lo = natural(limits[0]); let hi = natural(limits[1]); demand(lo <= hi)
+        let n = lo
+        while n <= hi { let x = if axis == 120 { fixed } else { n }; let y = if axis == 120 { n } else { fixed }; water.insert("$x,$y", 1); ymin = low(ymin, y); ymax = high(ymax, y); n = n + 1 }
+    }
+    demand(ymin <= ymax)
+    fill_water(mut water, 500, 0, ymax)
+    let count = 0i64
+    for key in water.keys_view() {
+        let value = water.lookup(key).unwrap_or(0); let f = key.split(","); let y = number(f[1])
+        if y >= ymin && y <= ymax && (value == 3 || (part == 1 && value == 2)) { count = count + 1 }
+    }
+    "$count"
+}
+
+pub fn day18(s: str, part: u64) -> str {
+    let rows = lines(s); demand(rows.len() > 0 && slen(rows[0]) > 0)
+    let w = slen(rows[0]); let h = rows.len(); let state = ""
+    for row in rows { demand(slen(row) == w); for i in 0..w { let c = byte(row, i); demand(c == 46 || c == 124 || c == 35) }; append(mut state, row) }
+    let target = if part == 1 { 10i64 } else { 1000000000i64 }; let minute = 0i64; let seen: Map<str, i64> = Map.new()
+    while minute < target {
+        if seen.lookup(state) is .Some(old) { let period = minute - old; minute = minute + (target - minute) / period * period }
+        if minute < target {
+            seen.insert(state.clone(), minute); let next = ""
+            for y in 0..h {
+                for x in 0..w {
+                    let trees = 0i64; let lumber = 0i64
+                    for oy in 0..3u64 {
+                        for ox in 0..3u64 {
+                            let nx = x.to_i64() + ox.to_i64() - 1; let ny = y.to_i64() + oy.to_i64() - 1
+                            if (ox != 1 || oy != 1) && nx >= 0 && ny >= 0 && nx < w.to_i64() && ny < h.to_i64() {
+                                let c = byte(state, ny.to_u64() * w + nx.to_u64()); if c == 124 { trees = trees + 1 }; if c == 35 { lumber = lumber + 1 }
+                            }
+                        }
+                    }
+                    let c = byte(state, y * w + x)
+                    append(mut next, if c == 46 && trees >= 3 { "|" } else if c == 124 && lumber >= 3 { "#" } else if c == 35 && (trees == 0 || lumber == 0) { "." } else { chr(c.to_i64()) })
+                }
+            }
+            state = next; minute = minute + 1
+        }
+    }
+    let trees = 0i64; let lumber = 0i64
+    for i in 0..slen(state) { if byte(state, i) == 124 { trees = trees + 1 }; if byte(state, i) == 35 { lumber = lumber + 1 } }
+    "${trees * lumber}"
+}

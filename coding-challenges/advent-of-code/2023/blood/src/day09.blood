@@ -1,0 +1,13 @@
+namespace aoc2023
+
+pub fn day09(s: str, part: u64) -> i64 {
+  let rows = lines(s); let total = 0i64
+  for row in rows {
+    let values = numbers(row); demand(values.len() > 0)
+    if (part == 2) { values.reverse() }
+    for level in 0u64..values.len() {
+      total = total + values[values.len() - 1 - level]
+      for j in 0u64..values.len() - 1 - level { values[j] = values[j + 1] - values[j] }
+    }
+  }; total
+}

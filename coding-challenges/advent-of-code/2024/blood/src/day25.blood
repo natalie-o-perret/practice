@@ -1,0 +1,34 @@
+namespace aoc2024.d25
+pub fn solve(s: str) -> i64 {
+    let locks: Vec<Vec<i64>> = []
+    let keys: Vec<Vec<i64>> = []
+    for block in s.trim().split("\n\n") {
+        let g = aoc2024.grid(block)
+        aoc2024.need(g.w == 5 && g.h == 7)
+        for c in g.cells { aoc2024.need(c == 35 || c == 46) }
+        let lock = g.cells[0] == 35
+        let heights = aoc2024.ints(5, -1)
+        for x in 0..5 {
+            aoc2024.need(g.cells[x] == if lock { 35u8 } else { 46u8 })
+            aoc2024.need(g.cells[30 + x] == if lock { 46u8 } else { 35u8 })
+            let empty = false
+            for y in 0..7 {
+                let c = g.cells[(if lock { y } else { 6 - y }) * 5 + x]
+                if c == 46 { empty = true }
+                else { aoc2024.need(!empty); heights[x] = heights[x] + 1 }
+            }
+        }
+        if lock { locks.push(move heights) } else { keys.push(move heights) }
+    }
+    let count: i64 = 0
+    for lock in locks { for key in keys {
+        let fits = true
+        for i in 0..5 { fits = fits && lock[i] + key[i] <= 5 }
+        if fits { count = count + 1 }
+    } }
+    count
+}
+test "lock and key clearance includes touching profiles" {
+    assert solve("#####\n.....\n.....\n.....\n.....\n.....\n.....\n\n.....\n.....\n.....\n.....\n.....\n.....\n#####") == 1
+    assert solve("#####\n#####\n#####\n#####\n#####\n#####\n.....\n\n.....\n.....\n.....\n.....\n.....\n#####\n#####") == 0
+}

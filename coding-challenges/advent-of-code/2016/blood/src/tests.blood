@@ -1,0 +1,131 @@
+namespace aoc2016
+
+test "navigation and keypads" {
+    assert day01("R2, L3", 1) == "5"
+    assert day01("R8, R4, R4, R8", 2) == "4"
+    assert day01("R1, R1, R1, R1", 2) == "0"
+    assert day02("ULL\nRRDDD\nLURDL\nUUUUD", 1) == "1985"
+    assert day02("ULL\nRRDDD\nLURDL\nUUUUD", 2) == "5DB3"
+    assert day03("5 10 25\n3 4 5\n2 2 3", 1) == "2"
+    assert day03("101 301 501\n102 302 502\n103 303 503", 2) == "3"
+}
+
+test "rooms signals and address validation" {
+    assert day04("aaaaa-bbb-z-y-x-123[abxyz]\nnot-a-real-room-404[oarel]\ntotally-real-room-200[decoy]", 1) == "527"
+    assert day04("mnqsgonkd-naidbs-rsnqzfd-1[ndsqa]", 2) == "1"
+    assert day06("abc\nabc\nbca", 1) == "abc"
+    assert day06("abc\nabc\nbca", 2) == "bca"
+    assert day06("b\na", 1) == "a"
+    assert day07("abba[mnop]qrst\nabcd[bddb]xyyx\naaaa[qwer]tyui", 1) == "1"
+    assert day07("aba[bab]xyz\nxyx[xyx]xyx\naaa[kek]eke\nzazbz[bzb]cdb", 2) == "3"
+}
+
+test "screen decompression and bots" {
+    assert day08("rect 3x2\nrotate column x=1 by 7\nrotate row y=0 by 54", 1) == "6"
+    let display = day08("rect 1x1", 2)
+    assert display.len() == 305 && display.starts_with("#...") && display.ends_with("....")
+    assert day09(" X(8x2)(3x3) A B C Y ", 1) == "18"
+    assert day09(" X(8x2)(3x3) A B C Y ", 2) == "20"
+    assert day09("(27x12)(20x12)(13x14)(7x10)(1x12)A", 2) == "241920"
+    assert day09("A(0x20)(1x0)B", 2) == "1"
+    let bots = "value 61 goes to bot 2\nbot 2 gives low to bot 1 and high to bot 0\nvalue 1000000000 goes to bot 1\nbot 1 gives low to output 1 and high to bot 0\nbot 0 gives low to output 2 and high to output 0\nvalue 17 goes to bot 2"
+    assert day10(bots, 1) == "2"
+    assert day10(bots, 2) == "1037000000000"
+}
+
+test "elevator symmetry and maze breadth first search" {
+    let lift = "The first floor contains a hydrogen-compatible microchip and a lithium-compatible microchip.\nThe second floor contains a hydrogen generator.\nThe third floor contains a lithium generator.\nThe fourth floor contains nothing relevant."
+    assert day11(lift, 1) == "11"
+    let pair = "The first floor contains a hydrogen generator and a hydrogen-compatible microchip.\nThe second floor contains nothing relevant.\nThe third floor contains nothing relevant.\nThe fourth floor contains nothing relevant."
+    assert day11(pair, 1) == "3"
+    assert day11(pair, 2) == "27"
+    assert maze(10, 7, 4, false) == 11
+    assert maze(10, 7, 4, true) == 151
+}
+
+test "functional hashes and rolling key window" {
+    assert hexhash("") == "d41d8cd98f00b204e9800998ecf8427e"
+    assert hexhash("abc") == "900150983cd24fb0d6963f7d28e17f72"
+    let long = ""
+    for i in 0..55 { long.push("a") }
+    assert hexhash(long) == "ef1772b6dff9a122358552954ad0df65"
+    long.push("a")
+    assert hexhash(long) == "3b0c8ac703f828b04c6c197006d17218"
+    assert pad("abc", 1, 1) == 39
+    assert pad("abc", 2017, 1) == 10
+}
+
+test "discs dragon parity vault and tiles" {
+    let discs = "Disc #1 has 5 positions; at time=0, it is at position 4.\nDisc #2 has 2 positions; at time=0, it is at position 1."
+    assert day15(discs, 1) == "5"
+    assert day15(discs, 2) == "85"
+    assert day15("Disc #1 has 4 positions; at time=0, it is at position 3.\nDisc #2 has 6 positions; at time=0, it is at position 4.", 1) == "0"
+    assert dragon("10000", 20) == "01100"
+    assert dragon("1", 3) == "100"
+    assert day17("ihgpwlah", 1) == "DDRRRD"
+    assert day17("ihgpwlah", 2) == "370"
+    assert tiles(".^^.^.^^^^", 10) == "38"
+    assert tiles("^", 2) == "1"
+    let wide = "^"
+    for i in 0..63 { wide.push(".") }
+    wide.push("^")
+    assert tiles(wide, 2) == "126"
+}
+
+test "elves ranges and reversible scrambling" {
+    assert day19("1", 1) == "1" && day19("1", 2) == "1"
+    assert day19("5", 1) == "3" && day19("5", 2) == "2"
+    assert day19("9", 2) == "9" && day19("10", 2) == "1" && day19("19", 2) == "11"
+    assert day20("5-8\n0-2\n4-7", 1) == "3"
+    assert day20("5-8\n0-2\n4-7", 2) == "4294967288"
+    assert day20("0-4294967295", 2) == "0"
+    assert day20("0-4294967294", 1) == "4294967295"
+    assert day20("", 2) == "4294967296"
+    let original: Vec<i64> = []
+    for c in "abcdefgh".chars() { original.push(c.to_i64()) }
+    let instructions = "swap position 0 with position 7\nswap letter a with letter c\nrotate left 10 steps\nrotate right 1 step\nrotate based on position of letter d\nreverse positions 1 through 5\nmove position 1 to position 6\nmove position 6 to position 1"
+    let operations = lines(instructions)
+    for instruction in operations {
+        let changed = scramble(original, instruction, false)
+        assert scramble(changed, instruction, true) == original
+    }
+}
+
+test "storage exact transfers and travelling salesman" {
+    let nodes = "/dev/grid/node-x0-y0 10T 3T 7T 30%\n/dev/grid/node-x1-y0 10T 6T 4T 60%"
+    assert day22(nodes, 1) == "2" && day22(nodes, 2) == "1"
+    let holes = "/dev/grid/node-x0-y0 6T 3T 3T 50%\n/dev/grid/node-x1-y0 4T 4T 0T 100%\n/dev/grid/node-x0-y1 3T 0T 3T 0%\n/dev/grid/node-x1-y1 6T 0T 6T 0%"
+    assert day22(holes, 2) == "2"
+    assert day24("0.2", 1) == "2" && day24("0.2", 2) == "4"
+    assert day24("0", 2) == "0"
+    let maze = "###########\n#0.1.....2#\n#.#######.#\n#4.......3#\n###########"
+    assert day24(maze, 1) == "14" && day24(maze, 2) == "20"
+}
+
+test "assembunny toggles optimisations and proven clock cycles" {
+    assert bunny("cpy 41 a\ninc a\ninc a\ndec a\njnz a 2\ndec a", 1, 12) == "42"
+    assert bunny("cpy c a", 2, 12) == "1"
+    assert bunny("inc a", 1, 23) == "8" && bunny("inc a", 2, 23) == "13"
+    assert bunny("cpy 2 a\ntgl a\ntgl a\ntgl a\ncpy 1 a\ndec a\ndec a", 1, 23) == "3"
+    assert bunny("cpy 1 2\ninc 2\ninc a", 1, 12) == "1"
+    assert bunny("inc a\ntgl 9223372036854775807\ninc a\njnz 1 9223372036854775807", 1, 12) == "2"
+    let programs = "cpy 3 b\ncpy 2 d\ncpy b c\ninc a\ndec c\njnz c -2\ndec d\njnz d -5|cpy 2 b\ncpy 2 d\ncpy b c\ninc b\ndec c\njnz c -2\ndec d\njnz d -5\ncpy b a|cpy 3 b\ncpy 2 d\ntgl 2\ncpy b c\ninc a\ndec c\njnz c -2\ndec d\njnz d -5"
+    let cases = programs.split("|")
+    for source in cases {
+        let code = program(source)
+        let fast = execute(code, 0, 0, false, true)
+        let slow = execute(code, 0, 0, false, false)
+        assert fast == slow
+    }
+    let valid = execute(program("out 0\nout 1\njnz 1 -2"), 1, 0, true, true)
+    assert valid[1] == 1
+    let finite = execute(program("out 0\nout 1"), 1, 0, true, true)
+    assert finite[1] == 0
+    let toggled = execute(program("out 0\nout 1\ntgl -2\njnz 1 -3"), 1, 0, true, true)
+    assert toggled[1] == 0
+    let stalled = execute(program("jnz 1 0"), 1, 0, true, true)
+    assert stalled[1] == 0
+    let prefix = execute(program("cpy 100 b\nout 0\nout 1\ndec b\njnz b -3\nout 0\nout 0"), 1, 0, true, true)
+    assert prefix[1] == 0
+    assert bunny("dec a\ndec a\nout a\ninc a\nout a\ndec a\njnz 1 -4", 1, 25) == "2"
+}

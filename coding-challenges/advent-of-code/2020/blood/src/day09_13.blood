@@ -1,0 +1,199 @@
+namespace aoc2020
+
+pub fn xmas(source: str, part: u64, preamble: u64) -> i64 fails { std.Malformed, std.Overflow } {
+    let ns = numbers(source)?
+    require(preamble >= 2 && ns.len() > preamble)?
+    for n in ns { require(n > 0)? }
+    let invalid: Option<i64> = .None
+    for i in preamble..ns.len() {
+        let valid = false
+        let seen = Set.new<i64>()
+        for j in i-preamble..i {
+            if seen.contains(ns[i]-ns[j]) { valid = true }
+            seen.insert(ns[j])
+        }
+        if !valid { invalid = .Some(ns[i]); break }
+    }
+    let .Some(target) = invalid else { fail std.Malformed { at: 0 } }
+    if part == 1 { return target }
+    let start: u64 = 0
+    let sum: i64 = 0
+    for end in 0..ns.len() {
+        sum = sum + ns[end]
+        while sum > target && start < end { sum = sum - ns[start]; start = start + 1 }
+        if sum == target && end > start {
+            let lo = ns[start]
+            let hi = ns[start]
+            for i in start..=end { lo = std.num.min(lo, ns[i]); hi = std.num.max(hi, ns[i]) }
+            return lo + hi
+        }
+    }
+    fail std.Malformed { at: 0 }
+}
+
+pub fn day10(source: str, part: u64) -> i64 fails { std.Malformed, std.Overflow } {
+    let ns = numbers(source)?
+    ns.sort()
+    require(ns[0] > 0)?
+    ns.push(ns[ns.len()-1]+3)
+    let previous: i64 = 0
+    let ones: i64 = 0
+    let threes: i64 = 0
+    let ways = Map.new<i64, i64>()
+    ways.insert(0, 1)
+    for n in ns {
+        let gap = n-previous
+        require(gap > 0 && gap <= 3)?
+        if gap == 1 { ones = ones + 1 }
+        if gap == 3 { threes = threes + 1 }
+        let count: i64 = 0
+        for d in 1i64..=3 { count = count + (ways.get(n-d) ?? 0) }
+        ways.insert(n, count)
+        previous = n
+    }
+    if part == 1 { ones*threes } else { ways.get(previous) ?? 0 }
+}
+
+pub fn day11(source: str, part: u64) -> u64 fails { std.Malformed } {
+    let g = grid(source, ".L#")?
+    let h = g.len().to_i64()
+    let w = g[0].len().to_i64()
+    let occupied = Vec.filled((w*h).to_u64(), false)
+    let seats: Vec<u64> = []
+    let neighbours: Vec<Vec<u64>> = []
+    for y in 0..g.len() {
+        for x in 0..g[0].len() {
+            if g[y].byte(x) == 46 { continue }
+            let index = y*w.to_u64()+x
+            seats.push(index)
+            occupied[index] = g[y].byte(x) == 35
+            let ns: Vec<u64> = []
+            for dy in -1i64..=1 {
+                for dx in -1i64..=1 {
+                    if dx == 0 && dy == 0 { continue }
+                    let nx = x.to_i64()+dx
+                    let ny = y.to_i64()+dy
+                    while nx >= 0 && nx < w && ny >= 0 && ny < h {
+                        if g[ny.to_u64()].byte(nx.to_u64()) != 46 { ns.push((ny*w+nx).to_u64()); break }
+                        if part == 1 { break }
+                        nx = nx+dx
+                        ny = ny+dy
+                    }
+                }
+            }
+            neighbours.push(move ns)
+        }
+    }
+    loop {
+        let updated = occupied.clone()
+        let changed = false
+        let total: u64 = 0
+        for s in 0..seats.len() {
+            let n: u64 = 0
+            for i in neighbours[s] { if occupied[i] { n = n+1 } }
+            let i = seats[s]
+            updated[i] = if occupied[i] { n < if part == 1 { 4 } else { 5 } } else { n == 0 }
+            if updated[i] { total = total+1 }
+            changed = changed || updated[i] != occupied[i]
+        }
+        if !changed { return total }
+        occupied = move updated
+    }
+}
+
+pub fn day12(source: str, part: u64) -> i64 fails { std.Malformed, std.Overflow } {
+    let x: i64 = 0
+    let y: i64 = 0
+    let dx: i64 = if part == 1 { 1 } else { 10 }
+    let dy: i64 = if part == 1 { 0 } else { 1 }
+    for row in rows(source)? {
+        require(row.len() >= 2)?
+        let op = row.byte(0)
+        let n = natural(row[1..row.len()])?
+        if op == 76 || op == 82 {
+            require(n % 90 == 0)?
+            let turns = modulo((n/90) * if op == 76 { 1 } else { -1 }, 4)
+            for _ in 0..turns { let old = dx; dx = -dy; dy = old }
+        } else if op == 70 { x = x+n*dx; y = y+n*dy }
+        else {
+            require(op == 78 || op == 83 || op == 69 || op == 87)?
+            let a = if op == 69 { n } else if op == 87 { -n } else { 0 }
+            let b = if op == 78 { n } else if op == 83 { -n } else { 0 }
+            if part == 1 { x = x+a; y = y+b } else { dx = dx+a; dy = dy+b }
+        }
+    }
+    abs(x)+abs(y)
+}
+
+fn gcd(a: i64, b: i64) -> i64 {
+    let x = a
+    let y = b
+    while y != 0 { let r = x%y; x = y; y = r }
+    x
+}
+
+fn inverse(a: i64, modulus: i64) -> i64 {
+    let r = a
+    let next = modulus
+    let x: i64 = 1
+    let nx: i64 = 0
+    while next != 0 {
+        let q = r/next
+        let nr = r-q*next
+        r = next
+        next = nr
+        let xx = x-q*nx
+        x = nx
+        nx = xx
+    }
+    modulo(x, modulus)
+}
+
+pub fn day13(source: str, part: u64) -> i64 fails { std.Malformed, std.Overflow } {
+    let rs = rows(source)?
+    require(rs.len() == 2)?
+    let earliest = natural(rs[0])?
+    let buses = rs[1].split(",")
+    let best: i64 = std.i64.MAX
+    let answer: i64 = 0
+    let time: i64 = 0
+    let period: i64 = 1
+    let count: u64 = 0
+    for i in 0..buses.len() {
+        if buses[i] == "x" { continue }
+        let bus = natural(buses[i])?
+        require(bus > 0)?
+        count = count+1
+        if part == 1 {
+            let wait = modulo(-earliest, bus)
+            if wait < best || (wait == best && wait*bus < answer) { best = wait; answer = wait*bus }
+        } else {
+            let g = gcd(period, bus)
+            let delta = -i.to_i64()-time
+            require(delta%g == 0)?
+            let modulus = bus/g
+            let step = if modulus == 1 { 0 } else { modulo((delta/g)*inverse(period/g, modulus), modulus) }
+            time = time+period*step
+            period = period*modulus
+            time = modulo(time, period)
+        }
+    }
+    require(count > 0)?
+    if part == 1 { answer } else { time }
+}
+
+test "XMAS distinct pairs, adapter paths, seating and navigation" {
+    let sample = "35\n20\n15\n25\n47\n40\n62\n55\n65\n95\n102\n117\n150\n182\n127\n219\n299\n277\n309\n576"
+    assert xmas(sample, 1, 5)? == 127
+    assert xmas(sample, 2, 5)? == 62
+    assert day10("16\n10\n15\n5\n1\n11\n7\n19\n6\n12\n4", 1)? == 35
+    assert day10("16\n10\n15\n5\n1\n11\n7\n19\n6\n12\n4", 2)? == 8
+    assert day11("...", 2)? == 0
+    assert day11("LL", 1)? == 2
+    assert day12("F10\nN3\nF7\nR90\nF11", 1)? == 25
+    assert day12("F10\nN3\nF7\nR90\nF11", 2)? == 286
+    assert day13("939\n7,13,x,x,59,x,31,19", 2)? == 1068781
+    assert day13("0\n6,x,8", 2)? == 6
+    let inconsistent: Option<i64> = try day13("0\n6,8", 2)
+    assert inconsistent.is_none()
+}

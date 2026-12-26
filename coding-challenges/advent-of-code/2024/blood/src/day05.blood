@@ -1,0 +1,46 @@
+namespace aoc2024.d05
+pub fn solve(s: str, part: u64) -> i64 fails { std.Malformed, std.Overflow } {
+    let sections = s.trim().split("\n\n")
+    aoc2024.need(sections.len() == 2)
+    let edges: Vec<(i64, i64)> = []
+    for row in aoc2024.lines(sections[0]) {
+        let v = aoc2024.nums(row, "|")?
+        aoc2024.need(v.len() == 2)
+        edges.push((v[0], v[1]))
+    }
+    let total: i64 = 0
+    for line in aoc2024.lines(sections[1]) {
+        let row = aoc2024.nums(line, ",")?
+        aoc2024.need(row.len() % 2 == 1)
+        let positions = Map.new<i64, u64>()
+        for i in 0..row.len() { aoc2024.need(!positions.contains(row[i])); positions.insert(row[i], i) }
+        let valid = true
+        for e in edges {
+            if positions.lookup(e.0) is .Some(a) {
+                if positions.lookup(e.1) is .Some(b) { valid = valid && a < b }
+            }
+        }
+        if valid && part == 1 { total = total + row[row.len() / 2] }
+        if !valid && part == 2 {
+            let used = Set.new<i64>()
+            let ordered: Vec<i64> = []
+            while ordered.len() < row.len() {
+                let chosen: Option<i64> = .None
+                for v in row {
+                    if used.contains(v) { continue }
+                    let ready = true
+                    for e in edges { if e.1 == v && positions.contains(e.0) && !used.contains(e.0) { ready = false } }
+                    if ready { chosen = .Some(v); break }
+                }
+                let .Some(v) = chosen else { fail std.Malformed { at: 0 } }
+                used.insert(v); ordered.push(v)
+            }
+            total = total + ordered[row.len() / 2]
+        }
+    }
+    total
+}
+test "stable induced topological ordering" {
+    assert solve("1|2\n2|3\n\n1,5,2,4,3\n4,3,5,1,2", 1)? == 2
+    assert solve("1|2\n2|3\n\n1,5,2,4,3\n4,3,5,1,2", 2)? == 1
+}

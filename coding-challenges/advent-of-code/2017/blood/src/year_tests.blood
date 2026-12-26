@@ -1,0 +1,144 @@
+namespace aoc2017
+
+test "01 circular captcha" {
+    assert day01("1122", 1)? == 3
+    assert day01("1212", 2)? == 6
+    assert day01("7", 1)? == 7
+}
+test "02 spreadsheet divisible pair" {
+    assert day02("2 4\n3 9", 1)? == 8
+    assert day02("2 4\n3 9", 2)? == 5
+}
+test "03 spiral origin and stress sum" {
+    assert day03("1", 1)? == 0
+    assert day03("12", 1)? == 3
+    assert day03("1", 2)? == 2
+    assert day03("23", 2)? == 25
+    assert day03("9223372036854775807", 1)? == 2891526306
+}
+test "04 passphrase anagrams" {
+    assert day04("abc bca\nfoo bar\nx x\nabc cab bca", 2) == 1
+    assert day04("ab ba\nab a", 1) == 2
+    assert day04("éa aé", 2) == 0
+}
+test "05 jumps can leave either end" {
+    assert day05("-1", 1)? == 1
+    assert day05("0\n3\n0\n1\n-3", 2)? == 10
+}
+test "06 repeat state and loop length" {
+    assert day06("0", 2)? == 1
+    assert day06("0 2 7 0", 1)? == 5
+    assert day06("0 2 7 0", 2)? == 4
+}
+test "07 tower correction must balance every ancestor" {
+    let tower = "root (1) -> left, right\nleft (1) -> a, b, c\na (2)\nb (2)\nc (3)\nright (7)"
+    assert day07(tower, 1)? == "root"
+    assert day07(tower, 2)? == "2"
+}
+test "08 register maxima include untouched condition registers" {
+    assert day08("a inc 5 if a == 0\na dec 10 if a == 5", 1)? == -5
+    assert day08("a inc 5 if a == 0\na dec 10 if a == 5", 2)? == 5
+    assert day08("a dec 1 if b == 0", 1)? == 0
+    assert day08("a inc -9223372036854775808 if a == 0", 1)? == -9223372036854775807i64 - 1
+}
+test "09 cancellation and garbage" {
+    assert day09("{{<!!>},{<!!>},{<!!>},{<!!>}}", 1)? == 9
+    assert day09("<{o\"i!a,<{i<a>", 2)? == 10
+}
+test "10 circular reversal and dense hash" {
+    let sparse = knot([3, 4, 1, 5], 5, 1)?
+    assert sparse[0] * sparse[1] == 12
+    assert day10("", 2)? == "a2582a3a0e66e6e86e3812dcb672a272"
+    assert day10("1,2,3\n", 2)? == "3efbe78a8d82f29979031a4aa0b16a9d"
+}
+test "11 hex distance and furthest point" {
+    assert day11("ne,ne,sw,sw", 1)? == 0
+    assert day11("ne,ne,sw,sw", 2)? == 2
+}
+test "12 disconnected and self connected graph" {
+    assert day12("0 <-> 2\n2 <-> 0\n1 <-> 1", 1)? == 2
+    assert day12("0 <-> 2\n2 <-> 0\n1 <-> 1", 2)? == 2
+}
+test "13 impossible scanner schedules" {
+    assert day13("0: 1", 2)? == -1
+    assert day13("0: 2\n1: 2", 2)? == -1
+    assert day13("0: 3\n1: 2\n4: 4\n6: 4", 2)? == 10
+    assert day13("1: 1000000000\n2: 1000000001\n3: 1000000002", 2)? == 0
+}
+test "14 disk regions" {
+    assert day14("flqrgnkx", 1)? == 8108
+    assert day14("flqrgnkx", 2)? == 1242
+}
+test "15 generator filtering" {
+    assert judge(65, 8921, 5, 1, 1) == 1
+    assert judge(65, 8921, 1056, 4, 8) == 1
+}
+test "16 permutation powers" {
+    assert dance("s1,x3/4,pe/b", 5, 1)? == "baedc"
+    assert dance("s1,x3/4,pe/b", 5, 2)? == "ceadb"
+    assert dance("s0", 5, 1000000000)? == "abcde"
+}
+test "17 spinlock and zero position" {
+    assert spinlock(3, 2017, false) == 638
+    assert spinlock(0, 9, true) == 1
+    assert spinlock(0, 3, false) == 0
+}
+test "18 sound recovery and duet deadlock" {
+    assert day18("snd 7\nrcv 1", 1)? == 7
+    assert day18("snd 1\nsnd 2\nsnd p\nrcv a\nrcv b\nrcv c\nrcv d", 2)? == 3
+    assert day18("rcv a", 2)? == 0
+}
+test "19 path tracing preserves leading spaces" {
+    assert day19(" |\n A", 1)? == "A"
+    assert day19(" |\n A", 2)? == "2"
+}
+test "20 exact collisions without simulation cutoff" {
+    assert isqrt(9223372036854775807) == 3037000499
+    assert roots(1, 1, -6)? == [2]
+    assert roots(2000000000, -2000000000, -4000000000)? == [2]
+    assert day20("p=<0,0,0>, v=<1,0,0>, a=<0,0,0>\np=<4000,0,0>, v=<-1,0,0>, a=<0,0,0>", 2)? == 0
+    assert day20("p=<0,0,0>, v=<0,0,0>, a=<0,0,0>\np=<2,0,0>, v=<0,0,0>, a=<-1,0,0>", 2)? == 2
+    assert day20("p=<0,0,0>, v=<0,0,0>, a=<0,0,0>\np=<0,0,0>, v=<0,0,0>, a=<0,0,0>", 2)? == 0
+}
+test "21 fractal rotations and reflections" {
+    assert enhance("../.# => ##./#../...\n.#./..#/### => #..#/..../..../#..#", 2)? == 12
+}
+test "22 virus state transitions" {
+    assert infect("..#\n#..\n...", 7, false)? == 5
+    assert infect("..#\n#..\n...", 100, true)? == 26
+}
+test "23 generic coprocessor fallback" {
+    assert day23("set h 2\nmul h 3\nsub h -1", 1)? == 1
+    assert day23("set h 2\nmul h 3\nsub h -1", 2)? == 7
+}
+test "24 duplicate components are distinct" {
+    assert day24("0/1\n0/1\n1/1", 2)? == 4
+    assert day24("0/2\n2/2\n2/3\n3/4\n3/5\n0/1\n10/1\n9/10", 1)? == 31
+    assert day24("0/2\n2/2\n2/3\n3/4\n3/5\n0/1\n10/1\n9/10", 2)? == 19
+}
+test "25 parsed turing machine" {
+    assert day25("Begin in state A.\nPerform a diagnostic checksum after 2 steps.\n\nIn state A:\nIf the current value is 0:\n- Write the value 1.\n- Move one slot to the right.\n- Continue with state A.\nIf the current value is 1:\n- Write the value 0.\n- Move one slot to the left.\n- Continue with state A.")? == 2
+}
+fn invalid(s: str, day: u64, part: u64) -> bool {
+    let result: Option<str> = try solve(s, day, part)
+    result.is_none()
+}
+test "malformed inputs and invalid dispatch are rejected" {
+    assert invalid("1", 0, 1)
+    assert invalid("1", 25, 2)
+    assert invalid("1", 1, 2)
+    assert invalid("12x", 1, 1)
+    assert invalid("2 3", 2, 2)
+    assert invalid("-1", 6, 1)
+    assert invalid("a (1) -> b\nb (1) -> a", 7, 1)
+    assert invalid("a (1) -> b, c\nb (1)\nc (2)", 7, 2)
+    assert invalid("{<abc", 9, 1)
+    assert invalid("257", 10, 1)
+    assert invalid("x0/16", 16, 1)
+    assert invalid("rcv 1", 18, 2)
+    assert invalid("| |", 19, 1)
+    assert invalid("p=<1,2>", 20, 1)
+    assert invalid("../.. => .../.../...\n../.. => ###/###/###", 21, 1)
+    assert invalid("..\n..", 22, 1)
+    assert invalid("-1/2", 24, 1)
+}

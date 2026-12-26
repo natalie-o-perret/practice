@@ -1,0 +1,87 @@
+namespace aoc2023
+
+test "day01 overlapping words and zero" {
+    assert day01("oneight2", 2) == 12 && day01("zero5one", 2) == 51
+}
+test "day02 repeated colours in a draw" {
+    assert day02("Game 7: 7 red, 7 red; 3 blue, 2 green", 1) == 0
+}
+test "day03 numbers touch a gear only once" {
+    assert day03("12*3", 2) == 36 && day03("12\n*3", 2) == 36
+}
+test "day04 duplicate scratchcard numbers" {
+    assert day04("Card 1: 1 1 | 1 1", 1) == 1
+}
+test "day05 unmapped interval gaps survive" {
+    assert day05("seeds: 10 10\n\nx map:\n100 12 2\n200 16 2", 2) == 10
+}
+test "day06 strict race boundaries" {
+    assert race(7, 12) == 0 && race(7, 11) == 2 && race(71530, 940200) == 71503
+}
+test "day07 all jokers retain their tie breaker" {
+    assert day07("JJJJJ 10\n22222 1", 2) == 12
+}
+test "day08 phase aware congruences" {
+    assert combine(2, 3, 3, 4) == Cong { a: 11i64, m: 12i64 }
+    assert combine(0, 2, 1, 2).a == -1
+    assert day08("L\n\nAAA = (AA1, AA1)\nAA1 = (ZZZ, ZZZ)\nZZZ = (AA2, AA2)\nAA2 = (AA1, AA1)\nBBA = (BB1, BB1)\nBB1 = (BB2, BB2)\nBB2 = (BBZ, BBZ)\nBBZ = (BB3, BB3)\nBB3 = (BB1, BB1)", 2) == 11
+}
+test "day09 singleton and backwards extrapolation" {
+    assert day09("10", 1) == 10 && day09("0 3 6", 2) == -3
+}
+test "day10 boundary start pipe" {
+    assert day10("S-7\n|.|\nL-J", 2) == 1
+}
+test "day11 empty rows and columns" {
+    assert day11("#..\n...\n..#", 1) == 6
+}
+test "day12 spring runs" {
+    let groups = ints(1, 2)
+    assert spring("???", groups) == 2
+}
+test "day13 vertical reflection" {
+    assert day13("##\n..", 1) == 1
+}
+test "day14 cycle skipping" {
+    assert day14("O.\n..", 2) == 1
+}
+test "day15 removal and reinsertion order" {
+    assert day15("rn=1,cm=2,rn-,rn=3", 2) == 8
+}
+test "day16 single cell beam" {
+    assert day16(".", 2) == 1
+}
+test "day17 minimum final straight run" {
+    assert day17("11111\n99991\n99991\n99991\n99991", 2) == 8
+}
+test "day18 unit trench" {
+    assert day18("R 1 x\nD 1 x\nL 1 x\nU 1 x", 1) == 4
+}
+test "day19 nonterminating ranges are not accepted" {
+    assert day19("in{x<3:loop,A}\nloop{m>2:in,R}\n\n{x=3,m=1,a=1,s=1}", 2) == 255872000000000
+}
+test "day20 flip flops and remembered conjunction pulses" {
+    assert day20("broadcaster -> a\n%a -> rx", 2) == 2
+    assert day20("broadcaster -> a, b\n%a -> gate\n%b -> c\n%c -> gate\n&gate -> rx", 2) == 3
+}
+test "day21 distance certificate and exact fallback" {
+    assert day21("S", 1) == 0 && day21("S", 2) == 702322399865956
+    assert day21("###\n#S#\n###", 2) == 0
+    assert garden("S.#\n#..\n.#.", 201, true) == 202
+}
+test "day22 support chain" {
+    assert day22("0,0,1~0,0,1\n0,0,2~0,0,2", 1) == 1
+}
+test "day23 corridor compression" {
+    assert day23("#.##\n#..#\n##.#", 2) == 3
+}
+test "day24 arbitrary precision and exact rock" {
+    let large = bmul(big(9000000000000000000), big(9000000000000000000))
+    assert bstring(large) == "81000000000000000000000000000000000000"
+    assert bstring(bdiv(large, big(9000000000000000000))) == "9000000000000000000"
+    assert bstring(badd(big(-10000), big(1))) == "-9999"
+    assert day24("19,13,30 @ -2,1,-2\n18,19,22 @ -1,-1,-2\n20,25,34 @ -2,-2,-4\n12,31,28 @ -1,-2,-1\n20,19,15 @ 1,-5,-3", 2) == "47"
+}
+test "day25 generic minimum cut" {
+    assert day25("a: b c\nb: c\nc:") == 2
+}

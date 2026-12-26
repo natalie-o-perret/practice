@@ -1,0 +1,50 @@
+namespace aoc2024.d11
+fn canonical(s: str) -> str {
+    aoc2024.need(!s.is_empty())
+    for c in s.chars() { aoc2024.need(c >= 48 && c <= 57) }
+    let i: u64 = 0
+    while i + 1 < s.len() && s.byte(i) == 48 { i = i + 1 }
+    s[i..s.len()].clone()
+}
+fn multiply(s: str) -> str {
+    let digits: Vec<u8> = []
+    let carry: u64 = 0
+    let i = s.len()
+    while i > 0 {
+        i = i - 1
+        carry = carry + (s.byte(i) - 48).to_u64() * 2024
+        digits.push((carry % 10 + 48).to_u8())
+        carry = carry / 10
+    }
+    while carry > 0 { digits.push((carry % 10 + 48).to_u8()); carry = carry / 10 }
+    digits.reverse()
+    std.text.from_utf8(digits) ?? ""
+}
+fn stones(s: str, n: u64, mut memo: Map<(str, u64), i64>) -> i64 {
+    if n == 0 { return 1 }
+    let key = (s.clone(), n)
+    if memo.lookup(key) is .Some(count) { return count }
+    let result = if s == "0" { stones("1", n - 1, mut memo) }
+    else if s.len() % 2 == 0 {
+        let a = canonical(s[0..s.len() / 2])
+        let b = canonical(s[s.len() / 2..s.len()])
+        stones(a, n - 1, mut memo) + stones(b, n - 1, mut memo)
+    } else { stones(multiply(s), n - 1, mut memo) }
+    memo.insert(move key, result)
+    result
+}
+pub fn solve(s: str, part: u64) -> i64 {
+    let fields = aoc2024.words(s)
+    aoc2024.need(!fields.is_empty())
+    let memo = Map.new<(str, u64), i64>()
+    let total: i64 = 0
+    for f in fields { total = total + stones(canonical(f), if part == 1 { 25 } else { 75 }, mut memo) }
+    total
+}
+test "exact decimal stones and split leading zeros" {
+    assert solve("125 17", 1) == 55312
+    assert solve("125 17", 2) == 65601038650482
+    assert multiply("999999999999999999999999") == "2023999999999999999999997976"
+    let memo = Map.new<(str, u64), i64>()
+    assert stones("1000", 1, mut memo) == 2
+}

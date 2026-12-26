@@ -1,0 +1,42 @@
+namespace aoc2023
+
+pub fn pipe(c: u8) -> u64 { match c {
+  124u8 => 10u64,
+  45u8 => 5u64,
+  76u8 => 9u64,
+  74u8 => 12u64,
+  55u8 => 6u64,
+  70u8 => 3u64,
+  _ => 0u64,
+}
+}
+pub fn day10(s: str, part: u64) -> i64 {
+  let rows = grid(s, ".S|-LJ7F"); let h = rows.len(); let w = rows[0].len()
+  let start = w * h; let count = 0u64
+  for y in 0u64..h { for x in 0u64..w { if (byte(rows[y], x) == 83u8) { start = y * w + x; count = count + 1 } } }
+  demand(count == 1); let mask = 0u64
+  for d in 0u64..4u64 {
+    let x = (start % w).to_i64() + dx(d); let y = (start / w).to_i64() + dy(d)
+    if (inside(x, y, w, h) && pipe(byte(rows[y.to_u64()], x.to_u64())) & (1u64 << ((d + 2) % 4)) != 0) { mask = mask | (1u64 << d) }
+  }
+  let degree = 0u64; for d in 0u64..4u64 { if (mask & (1u64 << d) != 0) { degree = degree + 1 } }; demand(degree == 2)
+  let seen = flags(w * h); let current = start; let previous = w * h; let length = 0i64; let area = 0i64
+  while (true) {
+    demand(!seen[current]); seen[current] = true
+    let exits = if (current == start) { mask } else { pipe(byte(rows[current / w], current % w)) }
+    let next = w * h
+    for d in 0u64..4u64 {
+      if (exits & (1u64 << d) != 0 && next == w * h) {
+        let x = (current % w).to_i64() + dx(d); let y = (current / w).to_i64() + dy(d)
+        demand(inside(x, y, w, h)); let n = y.to_u64() * w + x.to_u64()
+        if (n != previous) { next = n; let other = if (n == start) { mask } else { pipe(byte(rows[n / w], n % w)) }; demand(other & (1u64 << ((d + 2) % 4)) != 0) }
+      }
+    }
+    demand(next < w * h)
+    area = area + (current % w).to_i64() * (next / w).to_i64() - (next % w).to_i64() * (current / w).to_i64()
+    length = length + 1
+    if (next == start) { break }
+    previous = current; current = next
+  }
+  if (part == 1) { length / 2 } else { (absn(area) - length + 2) / 2 }
+}

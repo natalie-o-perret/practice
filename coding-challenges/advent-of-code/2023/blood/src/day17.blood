@@ -1,0 +1,45 @@
+namespace aoc2023
+
+pub fn heapPush(mut heap: Vec<i64>, value: i64) {
+  let i = heap.len(); heap.push(value)
+  while (i > 0 && heap[(i - 1) / 2] > value) { heap[i] = heap[(i - 1) / 2]; i = (i - 1) / 2 }
+  heap[i] = value
+}
+pub fn heapPop(mut heap: Vec<i64>) -> i64 {
+  let answer = heap[0]; let value = heap.pop() ?? { assert false; 0i64 }
+  if (heap.len() > 0) {
+    let i = 0u64
+    while (2 * i + 1 < heap.len()) {
+      let child = 2 * i + 1; if (child + 1 < heap.len() && heap[child + 1] < heap[child]) { child = child + 1 }
+      if (heap[child] >= value) { break }; heap[i] = heap[child]; i = child
+    }
+    heap[i] = value
+  }; answer
+}
+pub fn day17(s: str, part: u64) -> i64 {
+  let rows = grid(s, "0123456789"); let w = rows[0].len(); let h = rows.len()
+  if (w * h == 1) { return 0i64 }
+  let minimum = if (part == 1) { 1u64 } else { 4u64 }; let maximum = if (part == 1) { 3u64 } else { 10u64 }
+  let stride = maximum + 1; let states = w * h * 4 * stride; let best = ints(states, 9223372036854775807i64); let heap = Vec.new<i64>()
+  for d in 0u64..2u64 { let x = dx(d); let y = dy(d); if (inside(x, y, w, h)) {
+    let cell = y.to_u64() * w + x.to_u64(); let k = (cell * 4 + d) * stride + 1; let cost = (byte(rows[y.to_u64()], x.to_u64()) - 48u8).to_i64()
+    best[k] = cost; heapPush(mut heap, cost * states.to_i64() + k.to_i64())
+  } }
+  while (heap.len() > 0) {
+    let entry = heapPop(mut heap); let cost = entry / states.to_i64(); let k = (entry % states.to_i64()).to_u64()
+    if (cost == best[k]) {
+      let run = k % stride; let d = k / stride % 4; let cell = k / stride / 4; let x = (cell % w).to_i64(); let y = (cell / w).to_i64()
+      if (cell == w * h - 1 && run >= minimum) { return cost }
+      for nd in 0u64..4u64 {
+        if (nd != (d + 2) % 4 && (nd == d || run >= minimum)) {
+          let nr = if (nd == d) { run + 1 } else { 1u64 }; let xx = x + dx(nd); let yy = y + dy(nd)
+          if (nr <= maximum && inside(xx, yy, w, h)) {
+            let nc = cost + (byte(rows[yy.to_u64()], xx.to_u64()) - 48u8).to_i64(); let nk = ((yy.to_u64() * w + xx.to_u64()) * 4 + nd) * stride + nr
+            if (nc < best[nk]) { best[nk] = nc; heapPush(mut heap, nc * states.to_i64() + nk.to_i64()) }
+          }
+        }
+      }
+    }
+  }
+  demand(false); 0i64
+}

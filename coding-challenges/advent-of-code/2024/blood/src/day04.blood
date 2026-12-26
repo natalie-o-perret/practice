@@ -1,0 +1,29 @@
+namespace aoc2024.d04
+fn pair(a: u8, b: u8) -> bool { (a == 77 && b == 83) || (a == 83 && b == 77) }
+pub fn solve(s: str, part: u64) -> i64 {
+    let g = aoc2024.grid(s)
+    let total: i64 = 0
+    for i in 0..g.cells.len() {
+        let p = aoc2024.position(g, i)
+        if part == 2 {
+            if g.cells[i] == 65 && pair(aoc2024.at(g, aoc2024.Point { x: p.x - 1, y: p.y - 1 }), aoc2024.at(g, aoc2024.Point { x: p.x + 1, y: p.y + 1 })) && pair(aoc2024.at(g, aoc2024.Point { x: p.x + 1, y: p.y - 1 }), aoc2024.at(g, aoc2024.Point { x: p.x - 1, y: p.y + 1 })) { total = total + 1 }
+        } else {
+            for ox in 0..3 {
+                for oy in 0..3 {
+                    if ox == 1 && oy == 1 { continue }
+                    let ok = true
+                    for j in 0..4 {
+                        if aoc2024.at(g, aoc2024.Point { x: p.x + j.to_i64() * (ox.to_i64() - 1), y: p.y + j.to_i64() * (oy.to_i64() - 1) }) != "XMAS".byte(j) { ok = false }
+                    }
+                    if ok { total = total + 1 }
+                }
+            }
+        }
+    }
+    total
+}
+test "word directions and crossed diagonals" {
+    assert solve("XMAS\n....\n....\n....", 1) == 1
+    assert solve("M.S\n.A.\nM.S", 2) == 1
+    assert solve("M.M\n.A.\nM.S", 2) == 0
+}

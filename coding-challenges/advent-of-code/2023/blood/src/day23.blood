@@ -1,0 +1,34 @@
+namespace aoc2023
+
+pub fn hikingNeighbours(rows: Vec<str>, cell: u64, slopes: bool) -> Vec<u64> {
+  let w = rows[0].len(); let h = rows.len(); let out = Vec.new<u64>(); let c = byte(rows[cell / w], cell % w); let directions = ">v<^"; let forced = 4u64
+  if (slopes) { for d in 0u64..4u64 { if (c == byte(directions, d)) { forced = d } } }
+  for d in 0u64..4u64 { if (forced == 4 || forced == d) { let x = (cell % w).to_i64() + dx(d); let y = (cell / w).to_i64() + dy(d); if (inside(x, y, w, h) && byte(rows[y.to_u64()], x.to_u64()) != 35u8) { out.push(y.to_u64() * w + x.to_u64()) } } }; out
+}
+@derive(Copy, Eq)
+pub struct Edge { dest: u64, distance: i64 }
+pub fn longest(graph: Vec<Vec<Edge>>, node: u64, end: u64, mut visited: Vec<bool>) -> i64 {
+  if (node == end) { return 0i64 }; let answer = -1i64; let edges = graph[node].clone()
+  for edge in edges { if (!visited[edge.dest]) { visited[edge.dest] = true; let tail = longest(graph, edge.dest, end, mut visited); visited[edge.dest] = false; if (tail >= 0) { answer = high(answer, edge.distance + tail) } } }; answer
+}
+pub fn day23(s: str, part: u64) -> i64 {
+  let rows = grid(s, "#.>v<^"); let w = rows[0].len(); let h = rows.len(); let start = w * h; let end = w * h
+  for x in 0u64..w { if (byte(rows[0], x) == 46u8) { demand(start == w * h); start = x }; if (byte(rows[h - 1], x) == 46u8) { demand(end == w * h); end = (h - 1) * w + x } }; demand(start < w * h && end < w * h)
+  let nodeAt = ints(w * h, -1); let nodes = Vec.new<u64>()
+  for cell in 0u64..w * h { if (byte(rows[cell / w], cell % w) != 35u8) { let neighbours = hikingNeighbours(rows, cell, false); if (cell == start || cell == end || neighbours.len() != 2) { nodeAt[cell] = nodes.len().to_i64(); nodes.push(cell) } } }
+  let graph = Vec.new<Vec<Edge>>()
+  for node in nodes {
+    let edges = Vec.new<Edge>(); let neighbours = hikingNeighbours(rows, node, part == 1)
+    for next in neighbours {
+      let previous = node; let current = next; let distance = 1i64; let seen = Set.new<u64>(); seen.insert(node)
+      while (nodeAt[current] < 0 && !seen.contains(current)) {
+        seen.insert(current); let exits = hikingNeighbours(rows, current, part == 1); let chosen = w * h; let count = 0u64
+        for exit in exits { if (exit != previous) { count = count + 1; chosen = exit } }
+        if (count != 1) { break }; previous = current; current = chosen; distance = distance + 1
+      }
+      if (nodeAt[current] >= 0 && current != node) { edges.push(Edge { dest: nodeAt[current].to_u64(), distance: distance }) }
+    }
+    graph.push(edges)
+  }
+  let visited = flags(nodes.len()); visited[nodeAt[start].to_u64()] = true; let answer = longest(graph, nodeAt[start].to_u64(), nodeAt[end].to_u64(), mut visited); demand(answer >= 0); answer
+}

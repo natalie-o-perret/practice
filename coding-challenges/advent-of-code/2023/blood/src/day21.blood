@@ -1,0 +1,92 @@
+namespace aoc2023
+
+pub struct Garden { distances: Vec<i64>, side: u64, offset: i64, startX: i64, startY: i64 }
+pub fn gardenDistances(rows: Vec<str>, radius: u64, startX: i64, startY: i64) -> Garden {
+  let n = rows.len(); let side = (2 * radius + 1) * n; let offset = (radius * n).to_i64()
+  let distances = ints(side * side, -1); let queue = Vec.new<u64>(); let start = (startY + offset).to_u64() * side + (startX + offset).to_u64(); distances[start] = 0; queue.push(start); let head = 0u64
+  while (head < queue.len()) {
+    let k = queue[head]; head = head + 1; let x = (k % side).to_i64(); let y = (k / side).to_i64()
+    for d in 0u64..4u64 { let xx = x + dx(d); let yy = y + dy(d); if (inside(xx, yy, side, side)) {
+      let cell = yy.to_u64() * side + xx.to_u64()
+      if (distances[cell] < 0 && byte(rows[modulo(yy - offset, n.to_i64()).to_u64()], modulo(xx - offset, n.to_i64()).to_u64()) != 35u8) { distances[cell] = distances[k] + 1; queue.push(cell) }
+    } }
+  }; Garden { distances: distances, side: side, offset: offset, startX: startX, startY: startY }
+}
+pub fn gardenLabel(g: Garden, n: i64, k: i64, x: i64, y: i64) -> i64 {
+  let xx = modulo(x, n); let yy = modulo(y, n); let tx = (x - xx) / n; let ty = (y - yy) / n
+  let cx = low(k, high(-k, tx)); let cy = low(k, high(-k, ty))
+  let base = g.distances[(cy * n + yy + g.offset).to_u64() * g.side + (cx * n + xx + g.offset).to_u64()]
+  if (base < 0) { -1i64 } else { base + n * (absn(tx - cx) + absn(ty - cy)) }
+}
+pub fn gardenWalk(rows: Vec<str>, sx: i64, sy: i64, steps: i64) -> i64 {
+  let h = rows.len(); let w = rows[0].len(); let dist = ints(w * h, -1); let queue = Vec.new<u64>(); let start = sy.to_u64() * w + sx.to_u64(); dist[start] = 0; queue.push(start); let head = 0u64; let total = 0i64; let hasEdge = false
+  for d in 0u64..4u64 { let x = sx + dx(d); let y = sy + dy(d); if (inside(x, y, w, h) && byte(rows[y.to_u64()], x.to_u64()) != 35u8) { hasEdge = true } }
+  if (!hasEdge && steps > 0) { return 0i64 }
+  while (head < queue.len()) {
+    let p = queue[head]; head = head + 1; let distance = dist[p]
+    if (distance % 2 == steps % 2) { total = total + 1 }
+    if (distance < steps) { for d in 0u64..4u64 { let x = (p % w).to_i64() + dx(d); let y = (p / w).to_i64() + dy(d); if (inside(x, y, w, h)) { let q = y.to_u64() * w + x.to_u64(); if (dist[q] < 0 && byte(rows[y.to_u64()], x.to_u64()) != 35u8) { dist[q] = distance + 1; queue.push(q) } } } }
+  }; total
+}
+@derive(Copy, Eq)
+pub struct Position { x: i64, y: i64 }
+pub fn infiniteGardenWalk(rows: Vec<str>, sx: i64, sy: i64, steps: i64) -> i64 {
+  let h = rows.len().to_i64(); let w = rows[0].len().to_i64()
+  let seen = Map.new<str, i64>(); let queue = Vec.new<Position>(); queue.push(Position { x: sx, y: sy }); seen.insert("$sx:$sy", 0i64); let head = 0u64; let total = 0i64
+  while (head < queue.len()) {
+    let p = queue[head]; head = head + 1; let distance = seen.get("${p.x}:${p.y}") ?? { assert false; 0i64 }
+    if (distance % 2 == steps % 2) { total = total + 1 }
+    if (distance < steps) { for d in 0u64..4u64 {
+      let x = p.x + dx(d); let y = p.y + dy(d); let key = "$x:$y"
+      if (byte(rows[modulo(y, h).to_u64()], modulo(x, w).to_u64()) != 35u8 && !seen.contains(key)) { seen.insert(key, distance + 1); queue.push(Position { x: x, y: y }) }
+    } }
+  }; total
+}
+pub fn garden(s: str, steps: i64, infinite: bool) -> i64 {
+  let rows = grid(s, ".#S"); let h = rows.len(); let w = rows[0].len(); let sx = 0i64; let sy = 0i64; let starts = 0u64
+  for y in 0u64..h { for x in 0u64..w { if (byte(rows[y], x) == 83u8) { sx = x.to_i64(); sy = y.to_i64(); starts = starts + 1 } } }; demand(starts == 1)
+  demand(steps >= 0)
+  if (!infinite) { return gardenWalk(rows, sx, sy, steps) }
+  let n = h.to_i64()
+  let hasEdge = false; for d in 0u64..4u64 { if (byte(rows[modulo(sy + dy(d), n).to_u64()], modulo(sx + dx(d), w.to_i64()).to_u64()) != 35u8) { hasEdge = true } }; if (!hasEdge && steps > 0) { return 0i64 }
+  if (steps <= 200 || w != h) { return infiniteGardenWalk(rows, sx, sy, steps) }
+  let radius = 1u64
+  while (radius <= 4) {
+    let g = gardenDistances(rows, radius + 2, sx, sy); let k = radius.to_i64(); let valid = true
+    for ty0 in 0u64..2 * radius + 3 { for tx0 in 0u64..2 * radius + 3 {
+      let tx = tx0.to_i64() - k - 1; let ty = ty0.to_i64() - k - 1
+      for yy in 0u64..h { for xx in 0u64..w { if (byte(rows[yy], xx) != 35u8) {
+        let x = tx * n + xx.to_i64(); let y = ty * n + yy.to_i64(); let distance = gardenLabel(g, n, k, x, y); let descending = x == sx && y == sy && distance == 0
+        for d in 0u64..4u64 {
+          if (byte(rows[modulo(y + dy(d), n).to_u64()], modulo(x + dx(d), n).to_u64()) != 35u8) {
+            let neighbour = gardenLabel(g, n, k, x + dx(d), y + dy(d))
+            if (distance < 0) { valid = valid && neighbour < 0 } else { valid = valid && neighbour >= 0 && absn(neighbour - distance) <= 1; if (distance > 0 && neighbour == distance - 1) { descending = true } }
+          }
+        }
+        if (distance >= 0) { valid = valid && descending }
+      } } }
+    } }
+    if (valid) {
+      let total = 0i64
+      for ty0 in 0u64..2 * radius + 1 { for tx0 in 0u64..2 * radius + 1 {
+        let tx = tx0.to_i64() - k; let ty = ty0.to_i64() - k; let dimensions = (if (absn(tx) == k) { 1u64 } else { 0u64 }) + (if (absn(ty) == k) { 1u64 } else { 0u64 })
+        for y in 0u64..h { for x in 0u64..w {
+          let distance = gardenLabel(g, n, k, tx * n + x.to_i64(), ty * n + y.to_i64())
+          if (distance >= 0 && distance <= steps) {
+            let remaining = steps - distance
+            if (dimensions == 0) { if (remaining % 2 == 0) { total = total + 1 } }
+            else if (n % 2 == 1 || remaining % 2 == 0) {
+              let limit = remaining / n; let first = if (n % 2 == 1) { remaining % 2 } else { 0i64 }; let stride = if (n % 2 == 1) { 2i64 } else { 1i64 }
+              let count = if (limit < first) { 0i64 } else { (limit - first) / stride + 1 }
+              total = total + if (dimensions == 1) { count } else { count * (first + 1) + stride * count * (count - 1) / 2 }
+            }
+          }
+        } }
+      } }; return total
+    }
+    radius = radius + 1
+  }
+  // shortcut: uncertified large gardens use exact BFS, add more certificates if this is too slow
+  infiniteGardenWalk(rows, sx, sy, steps)
+}
+pub fn day21(s: str, part: u64) -> i64 { garden(s, if (part == 1) { 64i64 } else { 26501365i64 }, part == 2) }

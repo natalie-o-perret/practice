@@ -1,0 +1,154 @@
+namespace aoc2025.d12
+
+struct Placement { shape: u64, cells: Vec<u64> }
+
+fn variants(shape: Vec<(i64, i64)>) -> Vec<Vec<(i64, i64)>> {
+    let seen = Set.new<Vec<(i64, i64)>>()
+    let out: Vec<Vec<(i64, i64)>> = []
+    for flipped in 0u64..2 {
+        let current = shape.clone()
+        if flipped == 1 { for p in mut current { p.1 = -p.1 } }
+        for _ in 0..4 {
+            let left = current[0].0
+            let top = current[0].1
+            for p in current { left = std.num.min(left, p.0); top = std.num.min(top, p.1) }
+            let normal: Vec<(i64, i64)> = []
+            for p in current { normal.push((p.0 - left, p.1 - top)) }
+            normal.sort()
+            if seen.insert(normal.clone()) { out.push(move normal) }
+            for p in mut current { p = (-p.1, p.0) }
+        }
+    }
+    out
+}
+
+fn pack(placements: Vec<Placement>, by_cell: Vec<Vec<u64>>, mut blocked: Vec<bool>, mut counts: Vec<u64>, slack: u64, mut failed: Set<(Vec<bool>, Vec<u64>)>) -> bool {
+    let remaining: u64 = 0
+    for count in counts { remaining += count }
+    if remaining == 0 { return true }
+    let key = (blocked.clone(), counts.clone())
+    if failed.contains(key) { return false }
+    let cell: u64 = 0
+    while cell < blocked.len() && blocked[cell] { cell += 1 }
+    if cell == blocked.len() { return false }
+    for index in by_cell[cell] {
+        let placement = placements[index]
+        if counts[placement.shape] == 0 { continue }
+        let valid = for c in placement.cells { if blocked[c] { break false } } else { true }
+        if !valid { continue }
+        for c in placement.cells { blocked[c] = true }
+        counts[placement.shape] -= 1
+        let fits = pack(placements, by_cell, mut blocked, mut counts, slack, mut failed)
+        counts[placement.shape] += 1
+        for c in placement.cells { blocked[c] = false }
+        if fits { return true }
+    }
+    if slack > 0 {
+        blocked[cell] = true
+        let fits = pack(placements, by_cell, mut blocked, mut counts, slack - 1, mut failed)
+        blocked[cell] = false
+        if fits { return true }
+    }
+    failed.insert(move key)
+    false
+}
+
+fn fits(shapes: Vec<Vec<(i64, i64)>>, width: u64, height: u64, counts: Vec<u64>) -> bool fails { std.Malformed } {
+    aoc2025.demand(width > 0 && height > 0 && counts.len() == shapes.len())?
+    let w = std.num.min(width, height)
+    let h = std.num.max(width, height)
+    let area: u64 = 0
+    let presents: u64 = 0
+    let side: u64 = 1
+    for i in 0..shapes.len() {
+        area += shapes[i].len() * counts[i]
+        presents += counts[i]
+        for p in shapes[i] { side = std.num.max(side, (std.num.max(p.0, p.1) + 1).to_u64()) }
+    }
+    if area > w * h { return false }
+    // Disjoint bounding squares prove a fit without assuming that shapes fill their gaps.
+    if presents <= (w / side) * (h / side) { return true }
+    let placements: Vec<Placement> = []
+    for index in 0..shapes.len() {
+        if counts[index] == 0 { continue }
+        let seen = Set.new<Vec<u64>>()
+        let before = placements.len()
+        for variant in variants(shapes[index]) {
+            let vw: u64 = 0
+            let vh: u64 = 0
+            for p in variant { vw = std.num.max(vw, p.0.to_u64() + 1); vh = std.num.max(vh, p.1.to_u64() + 1) }
+            if vw > w || vh > h { continue }
+            for y in 0..=h - vh {
+                for x in 0..=w - vw {
+                    let cells: Vec<u64> = []
+                    for p in variant { cells.push((y + p.1.to_u64()) * w + x + p.0.to_u64()) }
+                    cells.sort()
+                    if seen.insert(cells.clone()) { placements.push(Placement { shape: index, cells }) }
+                }
+            }
+        }
+        if placements.len() == before { return false }
+    }
+    let by_cell: Vec<Vec<u64>> = []
+    for c in 0..w * h {
+        let indices: Vec<u64> = []
+        for i in 0..placements.len() { if placements[i].cells.contains(c) { indices.push(i) } }
+        by_cell.push(move indices)
+    }
+    let blocked = Vec.filled(w * h, false)
+    let remaining = counts.clone()
+    let failed = Set.new<(Vec<bool>, Vec<u64>)>()
+    pack(placements, by_cell, mut blocked, mut remaining, w * h - area, mut failed)
+}
+
+pub fn solve(source: str) -> u64 fails { std.Malformed, std.Overflow } {
+    let shapes: Vec<Vec<(i64, i64)>> = []
+    let regions: Vec<str> = []
+    for block in source.replace("\r\n", "\n").trim().split("\n\n") {
+        let rows = aoc2025.rows(block)
+        aoc2025.demand(!rows.is_empty())?
+        let head = rows[0]
+        if head.ends_with(":") && !head.contains("x") {
+            aoc2025.demand(aoc2025.natural(head[..head.len() - 1])? == shapes.len() && rows.len() >= 2 && !rows[1].is_empty())?
+            let cells: Vec<(i64, i64)> = []
+            let left: i64 = 9223372036854775807
+            let top: i64 = 9223372036854775807
+            for y in 1..rows.len() {
+                aoc2025.demand(rows[y].len() == rows[1].len())?
+                for x in 0..rows[y].len() {
+                    let c = rows[y].byte(x)
+                    aoc2025.demand(c == 35 || c == 46)?
+                    if c == 35 {
+                        cells.push((x.to_i64(), (y - 1).to_i64()))
+                        left = std.num.min(left, x.to_i64())
+                        top = std.num.min(top, (y - 1).to_i64())
+                    }
+                }
+            }
+            aoc2025.demand(!cells.is_empty())?
+            for p in mut cells { p.0 -= left; p.1 -= top }
+            shapes.push(move cells)
+        } else { for row in rows { regions.push(row.clone()) } }
+    }
+    aoc2025.demand(!shapes.is_empty())?
+    let total: u64 = 0
+    for row in regions {
+        let parts = row.trim().split(":")
+        aoc2025.demand(parts.len() == 2)?
+        let dims = parts[0].split("x")
+        aoc2025.demand(dims.len() == 2)?
+        let w = aoc2025.natural(dims[0])?
+        let h = aoc2025.natural(dims[1])?
+        let counts: Vec<u64> = []
+        for f in aoc2025.words(parts[1]) { counts.push(aoc2025.natural(f)?) }
+        if fits(shapes, w, h, counts)? { total += 1 }
+    }
+    total
+}
+
+test "exact shape packing rotates, reflects and leaves empty cells" {
+    assert solve("0:\n###\n#..\n###\n\n4x4: 2\n3x5: 2\n6x3: 2\n2x2: 1")? == 2
+    assert solve("0:\n###\n\n1x3: 1")? == 1
+    assert solve("0:\n##\n\n2x2: 2\n1x3: 2")? == 1
+    assert variants([(0i64, 0i64), (0, 1), (0, 2), (1, 2)]).len() == 8
+}

@@ -1,0 +1,95 @@
+namespace aoc2018
+
+pub fn demand(ok: bool) { assert ok }
+pub fn low(a: i64, b: i64) -> i64 { if a < b { a } else { b } }
+pub fn high(a: i64, b: i64) -> i64 { if a > b { a } else { b } }
+pub fn abs(a: i64) -> i64 { if a < 0 { -a } else { a } }
+pub fn floor_div(a: i64, b: i64) -> i64 {
+    let q = a / b
+    if a % b != 0 && ((a < 0) != (b < 0)) { q - 1 } else { q }
+}
+pub fn byte(s: str, i: u64) -> u8 { s.byte(i) }
+pub fn slen(s: str) -> u64 { s.len() }
+pub fn text(s: str, a: u64, b: u64) -> str { s[a..b].clone() }
+pub fn append(mut s: str, tail: str) { s.push(tail) }
+pub fn chr(c: i64) -> str {
+    let b: Vec<u8> = [c.to_u8()]
+    try { std.text.from_utf8(b)? } catch { std.Malformed { .. } => { demand(false); "" } }
+}
+pub fn number(s: str) -> i64 {
+    try { std.num.parse_i64(s)? } catch {
+        std.Malformed { .. } | std.Overflow { .. } => { demand(false); 0 },
+    }
+}
+pub fn natural(s: str) -> i64 {
+    demand(slen(s) > 0)
+    for i in 0..slen(s) { demand(byte(s, i) >= 48 && byte(s, i) <= 57) }
+    number(s)
+}
+pub fn words(s: str) -> Vec<str> {
+    s.replace("\n", " ").replace("\r", " ").replace("\t", " ").split(" ").filter { x => !x.is_empty() }
+}
+pub fn lines(s: str) -> Vec<str> { s.lines().map { x => x.trim() }.filter { x => !x.is_empty() } }
+pub fn ints(n: u64, value: i64) -> Vec<i64> {
+    let out: Vec<i64> = []
+    for i in 0..n { out.push(value) }
+    out
+}
+pub fn index(v: Vec<i64>, value: i64) -> u64 {
+    for i in 0..v.len() { if v[i] == value { return i } }
+    demand(false)
+    0
+}
+pub fn unique(mut v: Vec<i64>) {
+    v.sort()
+    let out: Vec<i64> = []
+    for x in v { if out.len() == 0 || out[out.len() - 1] != x { out.push(x) } }
+    v = out
+}
+pub fn state_key(v: Vec<i64>) -> str {
+    let s = ""
+    for n in v { append(mut s, "$n,") }
+    s
+}
+
+@derive(Copy, Eq)
+pub struct Node { score: i64, dist: i64, size: i64, x: i64, y: i64, z: i64 }
+pub fn before(a: Node, b: Node) -> bool {
+    if a.score != b.score { a.score < b.score }
+    else if a.dist != b.dist { a.dist < b.dist }
+    else { a.size < b.size }
+}
+pub fn heap_push(mut heap: Vec<Node>, n: Node) {
+    heap.push(n)
+    let i = heap.len() - 1
+    while i > 0 && before(heap[i], heap[(i - 1) / 2]) {
+        let parent = (i - 1) / 2
+        let t = heap[parent]
+        heap[parent] = heap[i]
+        heap[i] = t
+        i = parent
+    }
+}
+pub fn heap_pop(mut heap: Vec<Node>) -> Node {
+    let result = heap[0]
+    let last = heap.pop()??Node { score: 0, dist: 0, size: 0, x: 0, y: 0, z: 0 }
+    if heap.len() > 0 {
+        heap[0] = last
+        let i = 0u64
+        let running = true
+        while running {
+            let child = i * 2 + 1
+            if child >= heap.len() { running = false }
+            else {
+                if child + 1 < heap.len() && before(heap[child + 1], heap[child]) { child = child + 1 }
+                if before(heap[child], heap[i]) {
+                    let t = heap[i]
+                    heap[i] = heap[child]
+                    heap[child] = t
+                    i = child
+                } else { running = false }
+            }
+        }
+    }
+    result
+}

@@ -1,0 +1,74 @@
+namespace aoc2025.d08
+
+@derive(Copy, Eq, Ord)
+struct Edge { distance: u64, a: u64, b: u64 }
+
+fn root(mut parent: Vec<u64>, start: u64) -> u64 {
+    let i = start
+    while parent[i] != i { parent[i] = parent[parent[i]]; i = parent[i] }
+    i
+}
+
+pub fn connect(source: str, part: u64, count: u64) -> i64 fails { std.Malformed, std.Overflow } {
+    let points: Vec<Vec<i64>> = []
+    for row in aoc2025.rows(source) {
+        let fields = row.split(",")
+        aoc2025.demand(fields.len() == 3)?
+        let p: Vec<i64> = []
+        for field in fields {
+            let magnitude: view str = if field.starts_with("-") { field[1..] } else { field[..] }
+            aoc2025.demand(aoc2025.natural(magnitude)? <= 1000000000)?
+            p.push(std.num.parse_i64(field)?)
+        }
+        points.push(move p)
+    }
+    let n = points.len()
+    // shortcut: all-pairs edge storage, replace the sort above 3000 boxes.
+    aoc2025.demand(n >= 2 && n <= 3000)?
+    let edges: Vec<Edge> = []
+    for a in 0..n {
+        for b in a + 1..n {
+            let distance: u64 = 0
+            for axis in 0u64..3 {
+                let delta = points[a][axis] - points[b][axis]
+                let d = (if delta < 0 { -delta } else { delta }).to_u64()
+                distance += d * d
+            }
+            edges.push(Edge { distance, a, b })
+        }
+    }
+    edges.sort()
+    aoc2025.demand(part != 1 || count <= edges.len())?
+    let parent: Vec<u64> = []
+    for i in 0..n { parent.push(i) }
+    let sizes = Vec.filled(n, 1u64)
+    let remaining = n
+    for i in 0..(if part == 1 { count } else { edges.len() }) {
+        let e = edges[i]
+        let a = root(mut parent, e.a)
+        let b = root(mut parent, e.b)
+        if a != b {
+            if sizes[a] < sizes[b] { let t = a; a = b; b = t }
+            parent[b] = a
+            sizes[a] += sizes[b]
+            remaining -= 1
+            if part == 2 && remaining == 1 { return points[e.a][0] * points[e.b][0] }
+        }
+    }
+    aoc2025.demand(part == 1)?
+    let components: Vec<u64> = []
+    for i in 0..n { if parent[i] == i { components.push(sizes[i]) } }
+    components.sort()
+    let product: u64 = 1
+    for i in 0..std.num.min(3u64, components.len()) { product *= components[components.len() - 1 - i] }
+    product.to_i64()
+}
+
+pub fn solve(source: str, part: u64) -> i64 fails { std.Malformed, std.Overflow } { connect(source, part, 1000)? }
+
+test "junction components, distance ties and signed final product" {
+    assert connect("1,0,0\n2,0,0\n4,0,0\n8,0,0", 1, 3)? == 3
+    assert connect("1,0,0\n3,0,0\n5,0,0\n7,0,0", 1, 2)? == 3
+    assert solve("1,0,0\n2,0,0\n4,0,0\n8,0,0", 2)? == 32
+    assert solve("-1000000000,0,0\n1000000000,0,0", 2)? == -1000000000000000000
+}

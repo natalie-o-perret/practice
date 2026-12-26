@@ -1,0 +1,23 @@
+namespace aoc2023
+
+pub fn race(time: i64, distance: i64) -> i64 {
+  demand(time >= 0 && distance >= 0)
+  let lo = 0i64; let hi = time / 2 + 1
+  while (lo < hi) {
+    let mid = lo + (hi - lo) / 2
+    if (mid > 0 && time - mid > distance / mid) { hi = mid } else { lo = mid + 1 }
+  }
+  high(0, time - 2 * lo + 1)
+}
+pub fn day06(s: str, part: u64) -> i64 {
+  let rows = lines(s); demand(rows.len() == 2)
+  let times = numbers(rows[0]); let distances = numbers(rows[1])
+  if (part == 2) {
+    let a = split(rows[0], ":"); let b = split(rows[1], ":"); demand(a.len() == 2 && b.len() == 2)
+    times = Vec.new<i64>(); distances = Vec.new<i64>()
+    times.push(natural(a[1].replace(" ", "").replace("\t", "")))
+    distances.push(natural(b[1].replace(" ", "").replace("\t", "")))
+  }
+  demand(times.len() > 0 && times.len() == distances.len()); let total = 1i64
+  for i in 0u64..times.len() { total = total * race(times[i], distances[i]) }; total
+}

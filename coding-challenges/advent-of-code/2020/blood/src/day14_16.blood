@@ -1,0 +1,167 @@
+namespace aoc2020
+
+@derive(Copy)
+pub struct Cube { fixed: u64, bits: u64, value: u64 }
+
+fn subtract_cube(a: Cube, b: Cube, mut out: Vec<Cube>) {
+    if (a.bits ^ b.bits) & a.fixed & b.fixed != 0 { out.push(a); return }
+    let current = a
+    for bit in 0..36 {
+        let flag = 1u64 << bit
+        if b.fixed & flag != 0 && current.fixed & flag == 0 {
+            out.push(Cube { fixed: current.fixed | flag, bits: current.bits | ((b.bits ^ flag) & flag), value: a.value })
+            current.fixed = current.fixed | flag
+            current.bits = current.bits | (b.bits & flag)
+        }
+    }
+}
+
+pub fn day14(source: str, part: u64) -> str fails { std.Malformed, std.Overflow } {
+    let memory = Map.new<u64, u64>()
+    let writes: Vec<Cube> = []
+    let ones: u64 = 0
+    let zeros: u64 = 0
+    let fixed: u64 = 0
+    let has_mask = false
+    for row in rows(source)? {
+        if row.starts_with("mask = ") {
+            let mask = row[7..row.len()]
+            require(mask.len() == 36)?
+            ones = 0
+            zeros = 0
+            fixed = 0
+            for i in 0..36 {
+                let c = mask.byte(i)
+                require(c == 48 || c == 49 || c == 88)?
+                let bit = 1u64 << (35-i)
+                if c == 49 { ones = ones | bit }
+                if c == 48 { zeros = zeros | bit }
+                if c != 88 { fixed = fixed | bit }
+            }
+            has_mask = true
+        } else {
+            let f = row.split("] = ")
+            require(has_mask && f.len() == 2 && f[0].starts_with("mem["))?
+            let address = natural(f[0][4..f[0].len()])?.to_u64()
+            let value = natural(f[1])?.to_u64()
+            require(address < (1u64 << 36) && value < (1u64 << 36))?
+            if part == 1 { memory.insert(address, (value & ~zeros) | ones) }
+            else { writes.push(Cube { fixed, bits: (address | ones) & fixed, value }) }
+        }
+    }
+    require(has_mask)?
+    let total = uint.U128.ZERO
+    if part == 1 {
+        for address in memory.keys_view() { total = total.checked_add(uint.U128.from_u64(memory.get(address) ?? 0))? }
+    } else {
+        let covered: Vec<Cube> = []
+        writes.reverse()
+        for write in writes {
+            let fragments: Vec<Cube> = [write]
+            for old in covered {
+                let next: Vec<Cube> = []
+                for fragment in fragments { subtract_cube(fragment, old, mut next) }
+                fragments = move next
+                if fragments.is_empty() { break }
+            }
+            for fragment in fragments {
+                let bits: u64 = 0
+                for bit in 0..36 { if fragment.fixed & (1u64 << bit) != 0 { bits = bits+1 } }
+                let size = uint.U128.from_u64(1u64 << (36-bits))
+                total = total.checked_add(size.checked_mul(uint.U128.from_u64(write.value))?)?
+            }
+            covered.push(write)
+        }
+    }
+    "$total"
+}
+
+pub fn memory_game(source: str, turns: u64) -> u64 fails { std.Malformed, std.Overflow } {
+    let start = csv(source.trim())?
+    require(turns > 0 && turns < (1u64 << 31))?
+    for n in start { require(n < (1i64 << 31))? }
+    if turns <= start.len() { return start[turns-1].to_u64() }
+    let last = Vec.filled(turns, 0u32)
+    let overflow = Map.new<u64, u64>()
+    for i in 0..start.len()-1 {
+        let n = start[i].to_u64()
+        if n < turns { last[n] = (i+1).to_u32() } else { overflow.insert(n, i+1) }
+    }
+    let n = start[start.len()-1].to_u64()
+    for turn in start.len()..turns {
+        let previous: u64 = 0
+        if n < turns { previous = last[n].to_u64(); last[n] = turn.to_u32() }
+        else { previous = overflow.get(n) ?? 0; overflow.insert(n, turn) }
+        n = if previous == 0 { 0 } else { turn-previous }
+    }
+    n
+}
+
+pub struct TicketRule { name: str, a: i64, b: i64, c: i64, d: i64 }
+
+fn accepts(r: TicketRule, n: i64) -> bool { (r.a <= n && n <= r.b) || (r.c <= n && n <= r.d) }
+
+pub fn day16(source: str, part: u64) -> i64 fails { std.Malformed, std.Overflow } {
+    let sections = blocks(source)
+    require(sections.len() == 3)?
+    let rules: Vec<TicketRule> = []
+    let names = Set.new<str>()
+    for row in rows(sections[0])? {
+        let f = row.split(": ")
+        require(f.len() == 2 && !f[0].is_empty())?
+        for c in f[0].chars() { require(c == 32 || (c >= 97 && c <= 122))? }
+        require(names.insert(f[0].clone()))?
+        let bounds = f[1].replace(" or ", "-").split("-")
+        require(bounds.len() == 4)?
+        let a = natural(bounds[0])?
+        let b = natural(bounds[1])?
+        let c = natural(bounds[2])?
+        let d = natural(bounds[3])?
+        require(a <= b && c <= d)?
+        rules.push(TicketRule { name: f[0].clone(), a, b, c, d })
+    }
+    let own = rows(sections[1])?
+    let nearby = rows(sections[2])?
+    require(own.len() == 2 && own[0] == "your ticket:" && nearby[0] == "nearby tickets:")?
+    let mine = csv(own[1])?
+    require(mine.len() == rules.len())?
+    let valid: Vec<Vec<i64>> = [mine.clone()]
+    let error: i64 = 0
+    for i in 1..nearby.len() {
+        let ticket = csv(nearby[i])?
+        require(ticket.len() == rules.len())?
+        let good = true
+        for n in ticket {
+            let ok = false
+            for r in rules { ok = ok || accepts(r, n) }
+            if !ok { error = error+n; good = false }
+        }
+        if good { valid.push(ticket.clone()) }
+    }
+    if part == 1 { return error }
+    let candidates: Vec<Vec<u64>> = []
+    for col in 0..rules.len() {
+        let cs: Vec<u64> = []
+        for i in 0..rules.len() {
+            let good = true
+            for ticket in valid { good = good && accepts(rules[i], ticket[col]) }
+            if good { cs.push(i) }
+        }
+        candidates.push(move cs)
+    }
+    let mapping = assignment(candidates, rules.len())?
+    let result: i64 = 1
+    for col in 0..rules.len() { if rules[mapping[col]].name.starts_with("departure") { result = result*mine[col] } }
+    result
+}
+
+test "floating address subtraction is exact, memory repeats and assignments" {
+    assert day14("mask = XXXXXXXXXXXXXXXXXXXXXXXXXXXXX1XXXX0X\nmem[8] = 11\nmem[7] = 101\nmem[8] = 0", 1)? == "165"
+    assert day14("mask = 000000000000000000000000000000X1001X\nmem[42] = 100\nmask = 00000000000000000000000000000000X0XX\nmem[26] = 1", 2)? == "208"
+    assert day14("mask = XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX\nmem[0] = 68719476735", 2)? == "4722366482800925736960"
+    assert memory_game("0,3,6", 2020)? == 436
+    assert memory_game("1,2,1", 4)? == 2
+    assert memory_game("99999,0", 3)? == 0
+    assert assignment([[0u64], [0u64, 1u64]], 2)? == [0u64, 1u64]
+    assert (try assignment([[0u64, 1u64], [0u64, 1u64]], 2)).is_err()
+}

@@ -1,0 +1,32 @@
+namespace aoc2024.d20
+pub fn count(s: str, radius: i64, saving: i64) -> i64 {
+    let g = aoc2024.maze(s)
+    let start = aoc2024.endpoint(g, 83)
+    let end = aoc2024.endpoint(g, 69)
+    let ds = aoc2024.bfs(g, start)
+    let de = aoc2024.bfs(g, end)
+    aoc2024.need(ds[end] >= 0)
+    let total: i64 = 0
+    for i in 0..g.cells.len() {
+        if ds[i] < 0 { continue }
+        let p = aoc2024.position(g, i)
+        for ox in 0..(2 * radius + 1).to_u64() {
+            let dx = ox.to_i64() - radius
+            let range = radius - aoc2024.abs(dx)
+            for oy in 0..(2 * range + 1).to_u64() {
+                let dy = oy.to_i64() - range
+                if dx == 0 && dy == 0 { continue }
+                let q = aoc2024.Point { x: p.x + dx, y: p.y + dy }
+                if !aoc2024.inside(g, q) { continue }
+                let j = aoc2024.index(g, q)
+                if de[j] >= 0 && ds[end] - ds[i] - aoc2024.abs(dx) - aoc2024.abs(dy) - de[j] >= saving { total = total + 1 }
+            }
+        }
+    }
+    total
+}
+pub fn solve(s: str, part: u64) -> i64 { count(s, if part == 1 { 2 } else { 20 }, 100) }
+test "cheats count directed endpoint pairs" {
+    assert count("S..\n##.\nE..", 2, 4) == 1
+    assert solve("S.E", 2) == 0
+}

@@ -41,6 +41,18 @@ run_solution() (
             cd -- ../../blood
             blood run --release -- "$day" "$part" "$input"
             ;;
+        cleverlang)
+            if [[ ! -f ../../cleverlang/solution.clvr ]]; then
+                echo "Missing CleverLang solution: ../../cleverlang/solution.clvr" >&2
+                exit 2
+            fi
+            build_dir=$(mktemp -d)
+            trap 'rm -rf -- "$build_dir"' EXIT
+            clever c ../../cleverlang/solution.clvr --exe --release -o "$build_dir/solution"
+            day=$(basename -- "$(dirname -- "$PWD")")
+            part=${PWD##*/}
+            "$build_dir/solution" "$day" "$part" < ../input.txt
+            ;;
         *) echo "Unknown language: $1" >&2; exit 2 ;;
     esac
 )

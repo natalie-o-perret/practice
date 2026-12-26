@@ -1,0 +1,5 @@
+Package {
+    name: "aoc2020"
+    entry: "aoc2020.main"
+    deps: [Dep { name: "uint", source: .Blood }]
+}

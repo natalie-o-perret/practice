@@ -1,0 +1,103 @@
+namespace aoc2020
+
+pub struct Production { lhs: i64, rhs: Vec<i64> }
+@derive(Copy, Eq)
+pub struct ParseState { production: u64, dot: u64, origin: u64 }
+
+fn recognize(productions: Vec<Production>, message: str) -> bool {
+    let chart: Vec<Vec<ParseState>> = Vec.filled(message.len()+1, [])
+    chart[0].push(ParseState { production: 0, dot: 0, origin: 0 })
+    for pos in 0..=message.len() {
+        let index: u64 = 0
+        while index < chart[pos].len() {
+            let state = chart[pos][index]
+            let p = productions[state.production]
+            if state.dot == p.rhs.len() {
+                let i: u64 = 0
+                while i < chart[state.origin].len() {
+                    let previous = chart[state.origin][i]
+                    let parent = productions[previous.production]
+                    if previous.dot < parent.rhs.len() && parent.rhs[previous.dot] == p.lhs {
+                        let next = ParseState { dot: previous.dot+1, ..previous }
+                        if !chart[pos].contains(next) { chart[pos].push(next) }
+                    }
+                    i = i+1
+                }
+            } else {
+                let symbol = p.rhs[state.dot]
+                if symbol < 0 {
+                    if pos < message.len() && message.byte(pos).to_i64() == -symbol {
+                        let next = ParseState { dot: state.dot+1, ..state }
+                        if !chart[pos+1].contains(next) { chart[pos+1].push(next) }
+                    }
+                } else {
+                    for pi in 1..productions.len() {
+                        if productions[pi].lhs == symbol {
+                            let next = ParseState { production: pi, dot: 0, origin: pos }
+                            if !chart[pos].contains(next) { chart[pos].push(next) }
+                        }
+                    }
+                }
+            }
+            index = index+1
+        }
+    }
+    chart[message.len()].contains(ParseState { production: 0, dot: 1, origin: 0 })
+}
+
+pub fn day19(source: str, part: u64) -> u64 fails { std.Malformed, std.Overflow } {
+    let sections = blocks(source)
+    require(sections.len() == 2)?
+    let rules = Map.new<i64, Vec<Vec<i64>>>()
+    for row in rows(sections[0])? {
+        let f = row.split(": ")
+        require(f.len() == 2)?
+        let id = natural(f[0])?
+        require(!rules.contains(id))?
+        let branches: Vec<Vec<i64>> = []
+        if f[1].len() == 3 && f[1].starts_with("\"") && f[1].ends_with("\"") {
+            let c = f[1].byte(1)
+            require(c == 97 || c == 98)?
+            branches.push([-c.to_i64()])
+        } else {
+            for branch in f[1].split(" | ") {
+                let seq: Vec<i64> = []
+                for token in words(branch) { seq.push(natural(token)?) }
+                require(!seq.is_empty())?
+                branches.push(move seq)
+            }
+        }
+        rules.insert(id, move branches)
+    }
+    require(rules.contains(0))?
+    for id in rules.keys_view() {
+        for branch in rules.get(id) ?? [] {
+            for symbol in branch { require(symbol < 0 || rules.contains(symbol))? }
+        }
+    }
+    if part == 2 {
+        if rules.contains(8) { require(rules.contains(42))?; rules.insert(8, [[42i64], [42i64, 8i64]]) }
+        if rules.contains(11) { require(rules.contains(42) && rules.contains(31))?; rules.insert(11, [[42i64, 31i64], [42i64, 11i64, 31i64]]) }
+    }
+    let productions: Vec<Production> = [Production { lhs: -1, rhs: [0i64] }]
+    for id in rules.keys_view() {
+        for branch in rules.get(id) ?? [] {
+            productions.push(Production { lhs: id, rhs: branch.clone() })
+        }
+    }
+    let total: u64 = 0
+    for message in rows(sections[1])? {
+        for c in message.chars() { require(c == 97 || c == 98)? }
+        if recognize(productions, message) { total = total+1 }
+    }
+    total
+}
+
+test "Earley recognition handles left recursion and recursive replacements" {
+    assert day19("0: 1\n1: 1 2 | 2\n2: \"a\"\n\na\naa\naaa\nb", 1)? == 3
+    let sample = "0: 8 11\n8: 42\n11: 42 31\n42: \"a\"\n31: \"b\"\n\naab\naaab\naaaabb\nab"
+    assert day19(sample, 1)? == 1
+    assert day19(sample, 2)? == 3
+    let undefined: Option<u64> = try day19("0: 8\n8: 99\n42: \"a\"\n\na", 2)
+    assert undefined.is_none()
+}
