@@ -83,12 +83,7 @@ def copy_solutions(source, sandbox, years):
             or (Path(directory) == source and name.isdecimal() and name not in years)
         }
 
-    shutil.copytree(source, sandbox, ignore=excluded)
-    for config in list(sandbox.rglob("gleam.toml")):
-        relative = config.parent.relative_to(sandbox)
-        packages = source / relative / "build/packages"
-        if packages.is_dir():
-            shutil.copytree(packages, sandbox / relative / "build/packages")
+    shutil.copytree(source, sandbox, symlinks=True, ignore=excluded)
 
 
 def run_command(command, cwd, environment, input_text=None):
@@ -116,24 +111,36 @@ def run_command(command, cwd, environment, input_text=None):
         return subprocess.CompletedProcess(command, process.returncode, stdout, stderr)
 
 
-def build_cleverlang(sandbox, year, environment):
-    source = sandbox / str(year) / "cleverlang/solution.clvr"
+def compile_cleverlang(source, binary, environment):
     if not source.is_file():
-        raise SystemExit(f"FAIL {year} cleverlang: missing native source")
-    binary = source.parent / "build/solution"
+        raise SystemExit(f"FAIL cleverlang: missing native source {source}")
     binary.parent.mkdir(parents=True, exist_ok=True)
-    commands = [
+    result = run_command(
         ["clever", "c", str(source), "--exe", "--release", "-o", str(binary)],
-        [str(binary), "--self-test"],
-    ]
-    for phase, command in zip(("compile", "self-tests"), commands):
-        result = run_command(command, sandbox, environment)
-        if result.returncode:
-            raise SystemExit(
-                f"FAIL {year} cleverlang {phase} (exit {result.returncode})\n"
-                f"{result.stdout}{result.stderr}"
-            )
+        source.parent,
+        environment,
+    )
+    if result.returncode:
+        raise SystemExit(
+            f"FAIL cleverlang compile {source} (exit {result.returncode})\n"
+            f"{result.stdout}{result.stderr}"
+        )
     return binary
+
+
+def build_cleverlang(sandbox, year, environment):
+    year_directory = sandbox / str(year)
+    binary = compile_cleverlang(
+        year_directory / "common.clvr",
+        year_directory / "build/cleverlang-solution",
+        environment,
+    )
+    result = run_command([str(binary), "--self-test"], sandbox, environment)
+    if result.returncode:
+        raise SystemExit(
+            f"FAIL {year} cleverlang self-tests (exit {result.returncode})\n"
+            f"{result.stdout}{result.stderr}"
+        )
 
 
 def main():
@@ -175,6 +182,7 @@ def main():
         sandbox = Path(temporary) / "advent-of-code"
         copy_solutions(ROOT, sandbox, {str(example["year"]) for example in examples})
         clever_binaries = {}
+        clever_years = set()
         for example in examples:
             day = sandbox / str(example["year"]) / f"{example['day']:02d}"
             (day / "input.txt").write_text(example["input"])
@@ -182,13 +190,20 @@ def main():
                 for language in args.language:
                     if language == "cleverlang":
                         year = example["year"]
-                        if year not in clever_binaries:
-                            clever_binaries[year] = build_cleverlang(
-                                sandbox, year, environment
+                        if year not in clever_years:
+                            build_cleverlang(sandbox, year, environment)
+                            clever_years.add(year)
+                        part_directory = day / f"{part:02d}"
+                        if part_directory not in clever_binaries:
+                            clever_binaries[part_directory] = compile_cleverlang(
+                                part_directory / "solution.clvr",
+                                sandbox / str(year) / "build"
+                                / f"cleverlang-{example['day']:02d}-{part:02d}",
+                                environment,
                             )
                         result = run_command(
-                            [str(clever_binaries[year]), str(example["day"]), str(part)],
-                            sandbox,
+                            [str(clever_binaries[part_directory])],
+                            part_directory,
                             environment,
                             example["input"],
                         )

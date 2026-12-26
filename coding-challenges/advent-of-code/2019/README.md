@@ -18,12 +18,12 @@ The general FFT path and exact full-cell tractor-beam search can be slow on larg
 
 All 49 computational parts have `solution.blood` and `solution.clvr` beside the other languages. Shared native code lives at the year root in `blood_*.blood` and `common.clvr`. CleverLang requires version 0.4.2. Its entries destructure `Io` and pass individual capabilities to `runPart`, since only `main` can receive `Io`.
 
-Blood 0.0.19 refuses the existing Zig symlinks while walking the year-root package, even though they are not Blood sources. The Blood commands below require a staging copy containing only `package.blood`, `blood_*.blood` and the per-part `solution.blood` files. Keep the same relative directory layout and supply inputs only in that copy.
+Blood 0.0.19 refuses the existing Zig/Gleam symlinks before checking their file types. The shared runner automatically stages only native sources, compiles there, and runs the binary from the original part directory. It never copies inputs or changes unrelated links.
 
-From a part directory, Blood discovers the ancestor package and reads `../input.txt`. For example, from `01/02`:
+From a part directory, use the shared runner for Blood. For example, from `01/02`:
 
 ```sh
-blood run --release aoc2019.day01.part02.main
+bash run_all.sh blood
 clever check solution.clvr
 clever fmt --check solution.clvr
 mkdir -p ../../build
@@ -34,11 +34,11 @@ clever c solution.clvr --exe --release -o ../../build/cleverlang-part
 From the year root, the shared CLIs and native regression tests remain available. Blood is a multi-entry package, so the shared build names `aoc2019.main` explicitly:
 
 ```sh
-blood check
-blood test
-blood lint
+bash ../stage_blood_package.sh "$PWD" check
+bash ../stage_blood_package.sh "$PWD" test
+bash ../stage_blood_package.sh "$PWD" lint
 mkdir -p build
-blood build --release aoc2019.main -o build/blood-solution
+bash ../stage_blood_package.sh "$PWD" build --release aoc2019.main -o "$PWD/build/blood-solution"
 build/blood-solution DAY PART INPUT_PATH
 clever check common.clvr
 clever fmt --check common.clvr */*/solution.clvr

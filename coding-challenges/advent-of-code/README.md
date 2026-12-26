@@ -3,6 +3,8 @@
 Solutions with example assertions, organised as `year/day/part`, with shared
 year-specific code where useful. Each part's runner reads `../input.txt` and
 prints its language and answer.
+Entry files sit directly in each part folder: `solution.blood`, `solution.clvr`,
+`solution.gleam`, `solution.rs`, `solution.go` and the other language files.
 
 ## Coverage
 
@@ -40,8 +42,9 @@ F# scripts run with `DEBUG` defined so their `assert` checks actually execute.
 
 ### Blood port
 
-Each year has a native package under `YEAR/blood/`, with shared helpers and
-solvers under `src/`. Blood is opt-in, so the existing default stays unchanged.
+Each part has a local `solution.blood`. Its entry reads `../input.txt` and uses
+the year's shared `blood_*.blood` helpers and root `package.blood`.
+Blood is opt-in, so the existing default stays unchanged.
 Missing code or tools fail rather than falling back to another language.
 
 ```sh
@@ -49,20 +52,33 @@ bash advent-of-code/2015/01/01/run_all.sh blood
 python3 advent-of-code/test_solutions.py --year 2025 --language blood --slow
 ```
 
-From a year's `blood/` directory, run `blood check`, `blood test` and `blood lint`.
-The CLI also runs directly with `blood run --release -- DAY PART INPUT_PATH`.
+From a year's root, run `blood check`, `blood test` and `blood lint`.
+The runner selects that part's `aocYEAR.dayDD.partPP.main` entry.
+The shared CLI remains available from the year root with
+`blood run --release aocYEAR.main -- DAY PART INPUT_PATH`.
 Some years pin first-party packages for wide integers or exact fractions.
 Puzzle algorithms remain in Blood.
 
+Blood 0.0.19 rejects unrelated source symlinks, including 2019's Zig/Gleam links.
+For those trees, the runner compiles a native-only temporary package and runs
+the binary from the original part folder. Inputs and unrelated sources aren't copied.
+From a year root, native-only checks are also available:
+
+```sh
+bash ../stage_blood_package.sh "$PWD" check
+bash ../stage_blood_package.sh "$PWD" test
+bash ../stage_blood_package.sh "$PWD" lint
+```
+
 ### CleverLang port
 
-CleverLang 0.4.2 is also opt-in. Each year has a native standalone entry at
-`YEAR/cleverlang/solution.clvr`, using the compiler's bundled standard library.
+CleverLang 0.4.2 is also opt-in. Each part has a local `solution.clvr` and
+`clever.toml`, using the year's shared `common.clvr` and the bundled standard library.
 
 ```sh
 bash advent-of-code/2015/01/01/run_all.sh cleverlang
 python3 advent-of-code/test_solutions.py --year 2025 --language cleverlang --slow
-python3 -m unittest discover -s advent-of-code -p test_runner.py
+python3 -m unittest discover -s advent-of-code -p 'test_*.py'
 ```
 
 The runner compiles a native executable in a separate temporary directory for
@@ -70,19 +86,20 @@ each invocation, reads the day's input through stdin, and removes the executable
 afterwards. Missing sources, tools, inputs and compiler errors fail the run.
 Personal inputs are never copied into the repository or overwritten by tests.
 
-From a year's `cleverlang/` directory, check and run the standalone self-tests:
+From a year's root, check and run the shared native self-tests:
 
 ```sh
-clever check solution.clvr
-clever fmt --check solution.clvr
+clever check common.clvr
+clever fmt --check common.clvr
 mkdir -p build
-clever c solution.clvr --exe --release -o build/solution
-./build/solution --self-test
+clever c common.clvr --exe --release -o build/cleverlang-solution
+./build/cleverlang-solution --self-test
 ```
 
-The executable also accepts `DAY PART < input.txt`. Puzzle algorithms remain in
-CleverLang. The example checker builds each selected year once in its disposable
-sandbox, runs its native self-tests, and reuses that executable for the fixtures.
+That shared executable also accepts `DAY PART < input.txt`. The local part
+executables read stdin without day/part arguments. Puzzle algorithms remain in
+CleverLang. The example checker runs each year's native self-tests, then builds
+and exercises the actual per-part entries, reusing each executable across fixtures.
 
 Both ports use checked arithmetic, with wide integers or exact rational arithmetic
 where needed. Input bounds and expensive exact-search fallbacks are documented
@@ -95,6 +112,9 @@ Rust's MD5 and JSON solutions use Cargo. JSON dependencies for Clojure and Gleam
 are declared beside their solutions.
 Gleam uses a small local package for file IO and Erlang's MD5 implementation.
 Puzzle algorithms stay in Gleam.
+Its `solution.gleam` and native helper files live beside the other solutions.
+The runner creates Gleam's required `src/` layout in a temporary project and
+removes it afterwards, preserving local dependencies and the original input.
 
 Shared year-specific code stays in that year's directory. If `common.zig` exists
 at the year root, Zig parts can access it with `@import("year")`.
@@ -113,15 +133,15 @@ nix shell nixpkgs#go_1_27 --command bash advent-of-code/2015/01/01/run_all.sh go
 
 The shared examples run every native implementation in a temporary copy.
 They never overwrite personal inputs, and a missing implementation is a failure.
-Only selected years are copied. Generated Gleam package caches can be reused,
-but compiled solver outputs are excluded.
+Only selected years are copied. Source symlinks are preserved, while build outputs
+and compiler caches are excluded.
 Examples are loaded from `examples.json` and each year's `examples.json`.
 Multiline display answers are checked without stripping their pixels or spaces.
 The selected scope must include examples for every computational part. The
 default scope is 2015-2025, so missing years cannot silently pass as complete.
 
 ```sh
-python3 -m unittest discover -s advent-of-code -p test_runner.py
+python3 -m unittest discover -s advent-of-code -p 'test_*.py'
 python3 advent-of-code/test_solutions.py
 python3 advent-of-code/test_solutions.py --year 2015 --language go gleam --day 1 2 3
 python3 advent-of-code/test_solutions.py --year 2025

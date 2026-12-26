@@ -35,9 +35,6 @@ cp -- "$part/gleam.toml" "$project/gleam.toml"
 if [[ -f "$part/manifest.toml" ]]; then
     cp -- "$part/manifest.toml" "$project/manifest.toml"
 fi
-if [[ -d "$part/build" ]]; then
-    ln -s -- "$part/build" "$project/build"
-fi
-
+# Cached build metadata can retain absolute paths to an earlier temporary project.
 cd "$project"
 gleam run -m solution

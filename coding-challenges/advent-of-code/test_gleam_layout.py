@@ -83,7 +83,7 @@ class GleamLayoutTest(unittest.TestCase):
             (self.part / "manifest.toml").read_text(), "packages = []\n[requirements]\n"
         )
 
-    def test_stages_flat_sources_ffi_and_cache_without_touching_existing_src(self):
+    def test_stages_flat_sources_and_ffi_without_touching_src_or_cache(self):
         self.fake_gleam()
         (self.part / "src").mkdir()
         (self.part / "src" / "user.gleam").write_text("leave this alone\n")
@@ -91,6 +91,7 @@ class GleamLayoutTest(unittest.TestCase):
         (self.part / "solver.gleam").write_text("pub fn value() { 1 }\n")
         (self.part / "input.txt").write_text("part-local input\n")
         (self.part / "build").mkdir()
+        (self.part / "build" / "existing-cache").write_text("leave this alone\n")
         result = self.run_helper()
         self.assertEqual(result.returncode, 0, result.stderr)
         staged = json.loads(self.log.read_text())
@@ -101,7 +102,10 @@ class GleamLayoutTest(unittest.TestCase):
         self.assertEqual(staged["sources"]["native.erl"], "-module(native).\n")
         self.assertEqual(staged["input"], "original input\n")
         self.assertTrue(staged["input_link"])
-        self.assertEqual(staged["build"], str(self.part / "build"))
+        self.assertEqual(staged["build"], str(Path(staged["cwd"]) / "build"))
+        self.assertEqual(
+            (self.part / "build" / "existing-cache").read_text(), "leave this alone\n"
+        )
         self.assertFalse(Path(staged["cwd"]).exists())
         self.assertEqual((self.part / "src" / "user.gleam").read_text(), "leave this alone\n")
         self.assertEqual((self.part / "input.txt").read_text(), "part-local input\n")
@@ -186,7 +190,7 @@ class GleamLayoutTest(unittest.TestCase):
     )
     def test_representative_parts_against_examples_without_personal_inputs(self):
         selected = [
-            (2015, 1), (2016, 12), (2017, 14), (2018, 9), (2018, 17),
+            (2015, 1), (2016, 12), (2017, 14), (2018, 7), (2018, 9), (2018, 17),
             (2019, 2), (2019, 11), (2020, 1), (2021, 1), (2022, 1),
             (2023, 1), (2024, 1), (2024, 9), (2025, 1), (2025, 9),
         ]
