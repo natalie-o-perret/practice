@@ -1,0 +1,85 @@
+namespace aoc2019
+
+pub fn runPart(day: u64, part: u64) needs { std.sys.Fs, std.sys.Stdio } fails { std.Malformed, std.sys.IoError } {
+    let input = std.sys.Fs.read_text("../input.txt")?
+    let answer = solve(input, day, part)
+    std.sys.Stdio.write_out(std.bytes.of_str("Blood: $answer\n"))?
+}
+
+pub fn main() fails { std.Malformed, std.Overflow, std.sys.IoError } {
+    provide { std.sys.Host } {
+        let args = std.os.args()
+        if args.len() != 3 { fail std.Malformed { at: 0 } }
+        let day = std.num.parse_u64(args[0])?; let part = std.num.parse_u64(args[1])?
+        let source = std.sys.Fs.read_text(args[2])?; let answer = solve(source, day, part)
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $answer\n"))?
+    }
+}
+pub fn solve(s: str, day: u64, part: u64) -> str {
+    demand(day >= 1 && day <= 25 && part >= 1 && part <= 2 && (day != 25 || part == 1))
+    if day == 1 { "${day01(s, part)}" }
+    else if day == 2 { "${day02(s, part)}" }
+    else if day == 3 { "${day03(s, part)}" }
+    else if day == 4 { "${day04(s, part)}" }
+    else if day == 5 || day == 9 { "${diagnostic(s, part, day)}" }
+    else if day == 6 { "${day06(s, part)}" }
+    else if day == 7 { "${day07(s, part)}" }
+    else if day == 8 { day08(s, part) }
+    else if day == 10 { "${day10(s, part)}" }
+    else if day == 11 { day11(s, part) }
+    else if day == 12 { "${day12(s, part)}" }
+    else if day == 13 { "${day13(s, part)}" }
+    else if day == 14 { "${day14(s, part)}" }
+    else if day == 15 { "${day15(s, part)}" }
+    else if day == 16 { day16(s, part) }
+    else if day == 17 { "${day17(s, part)}" }
+    else if day == 18 { "${day18(s, part)}" }
+    else if day == 19 { "${day19(s, part)}" }
+    else if day == 20 { "${day20(s, part)}" }
+    else if day == 21 { "${day21(s, part)}" }
+    else if day == 22 { "${day22(s, part)}" }
+    else if day == 23 { "${day23(s, part)}" }
+    else if day == 24 { "${day24(s, part)}" }
+    else { day25(s) }
+}
+priv fn self_test() -> bool {
+    demand(day01("12\n14\n1969\n100756", 1) == 34241 && day01("12\n14\n1969\n100756", 2) == 51316)
+    let v = machine(program("109,1,204,-1,1001,100,1,100,1008,100,16,101,1006,101,0,99"))
+    let out = run(mut v, ints(0, 0)); demand(out.len() == 16 && out[0] == 109 && out[15] == 99)
+    let blocked = machine(program("3,10000,4,10000,99"))
+    let _a = resume(mut blocked, 0, false, 100); demand(blocked[3] == 1)
+    let b = resume(mut blocked, 42, true, 100); demand(blocked[3] == 2 && b == 42)
+    let large = machine(program("1102,34915192,34915192,7,4,7,99,0")); let product = run(mut large, ints(0, 0)); demand(product[0] == 1219070632396864)
+    let sparse = machine(program("109,1000000000,203,7,204,7,99"))
+    let _unused = resume(mut sparse, 0, false, 100); demand(sparse[3] == 1)
+    let branch = sparse.clone(); let original = resume(mut sparse, 42, true, 100); let copied = resume(mut branch, 9, true, 100)
+    demand(original == 42 && copied == 9 && sparse.len() < 30 && branch.len() < 30)
+    demand(day03("R8,U5,L5,D3\nU7,R6,D4,L4", 1) == 6 && day03("R8,U5,L5,D3\nU7,R6,D4,L4", 2) == 30)
+    demand(password(111111, 1) && !password(111111, 2) && password(112233, 2) && !password(123444, 2) && password(111122, 2))
+    demand(diagnostic("3,0,4,0,99", 2, 5) == 5)
+    demand(day06("COM)B\nB)C", 1) == 3)
+    demand(day07("3,15,3,16,1002,16,10,16,1,16,15,15,4,15,99,0,0", 1) == 43210)
+    demand(day07("3,26,1001,26,-4,26,3,27,1002,27,2,27,1,27,26,27,4,27,1001,28,-1,28,1005,28,6,99,0,0,5", 2) == 139629729)
+    demand(day10(".#..#\n.....\n#####\n....#\n...##", 1) == 8)
+    demand(day11("3,100,104,1,104,1,99", 1) == "1")
+    demand(day11("104,0,104,0,99", 2) == "" && day11("99", 1) == "0")
+    let moons_sample = "<x=-1, y=0, z=2>\n<x=2, y=-10, z=-7>\n<x=4, y=-8, z=8>\n<x=3, y=5, z=-1>"
+    demand(energy(moons_sample, 10) == 179 && day12(moons_sample, 2) == 2772)
+    demand(day13("104,0,104,0,104,2,99", 1) == 1)
+    demand(day14("3 ORE => 2 A\n3 A => 1 FUEL", 1) == 6 && day14("3 ORE => 2 A\n3 A => 1 FUEL", 2) == 222222222222)
+    demand(day16("80871224585914546619083218645595", 1) == "24176176" && day16("03036732577212944063491565474664", 2) == "84462026")
+    planner_test("..#\n..#\n^##"); planner_test("##^##\n#.#.#\n#####"); planner_test("#\n#\n^"); planner_test(".#.\n#^#")
+    demand(day18("#########\n#b.A.@.a#\n#########", 1) == 8)
+    demand(day18("#######\n#a.#Cd#\n##...##\n##.@.##\n##...##\n#cB#Ab#\n#######", 2) == 8)
+    demand(beam(program("3,0,3,1,7,0,1,2,4,2,99"), 2, 3) == 1)
+    demand(day22("deal into new stack", 1) == 7987 && day22("deal into new stack", 2) == 119315717512026)
+    demand(mulmod(119315717514046, 119315717514046, 119315717514047) == 1)
+    let bugs = "....#\n#..#.\n#..##\n..#..\n#...."
+    demand(day24(bugs, 1) == 2129920 && recursive_bugs(layout(bugs), 10) == 99)
+    demand(keypad("typing 98765 on the keypad") == "98765" && keypad("Room 42") == "")
+    demand(room("== Old ==\n\n== Dock ==\n") == "Dock")
+    let spinning = machine(program("1105,1,0")); let _reply = exchange(mut spinning, "", false); demand(spinning[3] == 3)
+    true
+}
+
+test "year algorithms and Intcode regressions" { assert self_test() }
