@@ -12,6 +12,12 @@ pub fn main() fails { std.Malformed, std.Overflow, std.sys.IoError } {
     }
 }
 
+pub fn runPart(day: u64, part: u64) needs { std.sys.Fs, std.sys.Stdio } fails { std.Malformed, std.Overflow, std.sys.IoError } {
+    let input = std.sys.Fs.read_text("../input.txt")?
+    let answer = solve(input, day, part)?
+    std.sys.Stdio.write_out(std.bytes.of_str("Blood: $answer\n"))?
+}
+
 fn require(ok: bool) fails { std.Malformed } { if !ok { fail std.Malformed { at: 0 } } }
 fn low(a: i64, b: i64) -> i64 { if a < b { a } else { b } }
 fn high(a: i64, b: i64) -> i64 { if a > b { a } else { b } }

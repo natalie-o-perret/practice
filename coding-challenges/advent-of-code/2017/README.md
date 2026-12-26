@@ -12,7 +12,9 @@ From this directory:
 blood check
 blood test
 blood lint
-blood run --release -- DAY PART INPUT_PATH
+blood run --release aoc2017.main -- DAY PART INPUT_PATH
+mkdir -p build
+blood build --release aoc2017.main -o build/blood-solution
 ```
 
 From a part directory, for example `01/02/`:
@@ -23,9 +25,6 @@ blood run --release aoc2017.day01.part02.main
 
 Part entries read `../input.txt`. Both entry styles print one `Blood: ` answer
 and reject invalid input. The shared CLI also rejects invalid arguments.
-Part entries declare and wire the concrete filesystem and stdio services because
-Blood 0.0.19 reserves `Host` wiring for the configured package entry.
-Its linter reports these required declarations as `unused_needs` advice.
 Day 20 uses the locked first-party `uint` package for exact quadratic arithmetic.
 Other arithmetic and collision times use checked signed 64-bit integers.
 Day 23 optimises only the complete recognised factor loop and interprets other programs.
