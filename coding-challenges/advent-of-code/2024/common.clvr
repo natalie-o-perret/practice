@@ -1,0 +1,1551 @@
+package aoc2024
+
+import std.strings.*
+import std.collections.*
+
+fun demand(ok: Bool) requires ok {}
+fun low(a: I64, b: I64): I64 = if (a < b) a else b
+fun high(a: I64, b: I64): I64 = if (a > b) a else b
+fun abs(n: I64): I64 = if (n < 0) -n else n
+fun text(s: &String, from: U64, to: U64): String = s.slice(from, to)!!
+fun byte(s: &String, i: U64): U8 { val b = s.utf8; b[i] }
+fun split(s: &String, sep: &String): Buf<String> {
+  val f = s.split(sep)
+  var out = Buf<String>()
+  for (i in 0u64 until f.size()) { out.push(f.at(i)) }
+  out
+}
+fun lines(s: &String): Buf<String> {
+  val f = s.lines()
+  var out = Buf<String>()
+  for (i in 0u64 until f.size()) {
+    val row = f.at(i)
+    if (row.trim().utf8.len > 0) { out.push(row) }
+  }
+  out
+}
+fun words(s: &String): Buf<String> {
+  var out = split(s.replace("\n", " ").replace("\t", " "), " ")
+  out.retain { v -> v.utf8.len > 0 }
+  out
+}
+fun natural(s: &String): I64 {
+  demand(s.utf8.len > 0)
+  val b = s.utf8
+  for (c in b) { demand(c >= 48u8 && c <= 57u8) }
+  parseI64(s, 10u32)!!
+}
+fun nums(s: &String, sep: &String): Buf<I64> {
+  var out = Buf<I64>()
+  val f = split(s, sep)
+  for (v in f) { out.push(parseI64(v.trim(), 10u32)!!) }
+  out
+}
+fun numbers(s: &String): Buf<I64> {
+  var out = Buf<I64>()
+  val f = words(s)
+  for (v in f) { out.push(parseI64(v, 10u32)!!) }
+  out
+}
+fun ints(n: U64, v: I64): Buf<I64> { var out = Buf<I64>(); out.resize(n, v); out }
+fun flags(n: U64): Buf<Bool> { var out = Buf<Bool>(); out.resize(n, false); out }
+partial fun gcd(a: I64, b: I64): I64 {
+  var x = abs(a)
+  var y = abs(b)
+  while (y != 0) { val r = x % y; x = y; y = r }
+  x
+}
+@derive(Eq, Ord, Hash)
+data Point(val x: I64, val y: I64)
+fun add(p: &Point, q: &Point): Point = Point(p.x + q.x, p.y + q.y)
+fun direction(d: U64): Point = when (d) {
+  0u64 -> Point(1, 0)
+  1u64 -> Point(0, 1)
+  2u64 -> Point(-1, 0)
+  else -> Point(0, -1)
+}
+data Grid(val cells: Bytes, val w: I64, val h: I64)
+fun grid(s: &String): Grid {
+  val rows = s.lines()
+  demand(rows.size() > 0 && rows.at(0).utf8.len > 0)
+  val w = rows.at(0).utf8.len
+  var cells = Bytes()
+  for (i in 0u64 until rows.size()) {
+    val b = rows.at(i).utf8
+    demand(b.len == w)
+    for (c in b) { demand(c < 128u8); cells.push(c) }
+  }
+  Grid(cells, w.checkedI64(), rows.size().checkedI64())
+}
+fun inside(g: &Grid, p: &Point): Bool = p.x >= 0 && p.y >= 0 && p.x < g.w && p.y < g.h
+fun index(g: &Grid, p: &Point): U64 = (p.y * g.w + p.x).checkedU64()
+fun at(g: &Grid, p: &Point): U8 = if (inside(g, p)) g.cells[index(g, p)] else 0u8
+fun position(g: &Grid, i: U64): Point = Point(i.checkedI64() % g.w, i.checkedI64() / g.w)
+fun endpoint(g: &Grid, c: U8): U64 {
+  var found = g.cells.len
+  for (i in 0u64 until g.cells.len) { if (g.cells[i] == c) { demand(found == g.cells.len); found = i } }
+  demand(found < g.cells.len)
+  found
+}
+fun maze(s: &String): Grid {
+  val g = grid(s)
+  val cells = g.cells.share()
+  for (c in cells) { demand(c == 35u8 || c == 46u8 || c == 83u8 || c == 69u8) }
+  endpoint(g, 83u8)
+  endpoint(g, 69u8)
+  g
+}
+partial fun bfs(g: &Grid, start: U64): Buf<I64> {
+  var dist = ints(g.cells.len, -1)
+  var q = Buf<U64>()
+  q.push(start)
+  dist[start] = 0
+  var head = 0u64
+  while (head < q.len) {
+    val i = q[head]
+    head = head + 1
+    for (d in 0u64 until 4u64) {
+      val p = add(position(g, i), direction(d))
+      if (inside(g, p) && at(g, p) != 35u8) {
+        val j = index(g, p)
+        if (dist[j] < 0) { dist[j] = dist[i] + 1; q.push(j) }
+      }
+    }
+  }
+  dist
+}
+
+fun day01(s: &String, part: U64): I64 {
+  var a = Buf<I64>()
+  var b = Buf<I64>()
+  val rows = lines(s)
+  for (row in rows) { val v = numbers(row); demand(v.len == 2); a.push(v[0]); b.push(v[1]) }
+  a.sort()
+  b.sort()
+  var counts = Map<I64, I64>()
+  for (n in b) { counts.set(n, (counts.get(n) ?: 0i64) + 1) }
+  var total = 0i64
+  for (i in 0u64 until a.len) { total = total + if (part == 1) abs(a[i] - b[i]) else a[i] * (counts.get(a[i]) ?: 0i64) }
+  total
+}
+fun safe(v: &Buf<I64>, skip: U64): Bool {
+  var up = true
+  var down = true
+  var last: I64? = null
+  for (i in 0u64 until v.len) {
+    if (i != skip) {
+      val n = last
+      if (n != null) { val d = v[i] - n; up = up && d >= 1 && d <= 3; down = down && d >= -3 && d <= -1 }
+      last = v[i]
+    }
+  }
+  up || down
+}
+fun day02(s: &String, part: U64): I64 {
+  var total = 0i64
+  val rows = lines(s)
+  for (row in rows) {
+    val v = numbers(row)
+    var ok = safe(v, v.len)
+    if (part == 2) { for (i in 0u64 until v.len) { ok = ok || safe(v, i) } }
+    if (ok) { total = total + 1 }
+  }
+  total
+}
+partial fun day03(s: &String, part: U64): I64 {
+  var enabled = true
+  var total = 0i64
+  var i = 0u64
+  while (i < s.utf8.len) {
+    val c = byte(s, i)
+    var next = i + 1
+    if (c & 0xc0u8 != 0x80u8) {
+      val tail = text(s, i, s.utf8.len)
+      if (tail.startsWith("do()")) { enabled = true; next = i + 4 }
+      else if (tail.startsWith("don't()")) { enabled = false; next = i + 7 }
+      else if (tail.startsWith("mul(")) {
+        var j = i + 4
+        var values = Buf<I64>()
+        for (k in 0u64 until 2u64) {
+          val start = j
+          var n = 0i64
+          while (j < s.utf8.len && byte(
+            s,
+            j
+          ) >= 48u8 && byte(s, j) <= 57u8 &&
+              j - start < 3) { n = 10 * n + (byte(s, j) - 48u8).toI64(); j = j + 1 }
+          if (j == start || j >= s.utf8.len || byte(s, j) != if (k == 0) 44u8 else 41u8) { break }
+          values.push(n)
+          j = j + 1
+        }
+        if (values.len == 2) { if (enabled || part == 1) { total = total + values[0] * values[1] }; next = j }
+      }
+    }
+    i = next
+  }
+  total
+}
+fun pair(a: U8, b: U8): Bool = (a == 77u8 && b == 83u8) || (a == 83u8 && b == 77u8)
+fun day04(s: &String, part: U64): I64 {
+  val g = grid(s)
+  var total = 0i64
+  for (i in 0u64 until g.cells.len) {
+    val p = position(g, i)
+    if (part == 2) {
+      if (g.cells[i] == 65u8 && pair(
+        at(g, Point(p.x - 1, p.y - 1)),
+        at(g, Point(p.x + 1, p.y + 1))
+      ) && pair(
+        at(g, Point(p.x + 1, p.y - 1)),
+        at(g, Point(p.x - 1, p.y + 1))
+      )) { total = total + 1 }
+    } else {
+      for (ox in 0u64 until 3u64) { for (oy in 0u64 until 3u64) {
+        if (ox != 1 || oy != 1) {
+          var ok = true
+          for (j in 0u64 until 4u64) { if (at(
+            g,
+            Point(
+              p.x + j.checkedI64() * (ox.checkedI64() - 1),
+              p.y + j.checkedI64() * (oy.checkedI64() - 1)
+            )
+          ) != byte("XMAS", j)) { ok = false } }
+          if (ok) { total = total + 1 }
+        }
+      } }
+    }
+  }
+  total
+}
+data Edge(val a: I64, val b: I64)
+partial fun day05(s: &String, part: U64): I64 {
+  val sections = split(s.trim(), "\n\n")
+  demand(sections.len == 2)
+  var edges = Buf<Edge>()
+  val rules = lines(sections[0])
+  for (row in rules) { val v = nums(row, "|"); demand(v.len == 2); edges.push(Edge(v[0], v[1])) }
+  var total = 0i64
+  val updates = lines(sections[1])
+  for (line in updates) {
+    val row = nums(line, ",")
+    demand(row.len % 2 == 1)
+    var positions = Map<I64, U64>()
+    for (i in 0u64 until row.len) { demand(!positions.contains(row[i])); positions.set(row[i], i) }
+    var valid = true
+    for (e in edges) { val a = positions.get(e.a); val b = positions.get(e.b); if (a != null && b != null) { valid = valid && a < b } }
+    if (valid && part == 1) { total = total + row[row.len / 2] }
+    if (!valid && part == 2) {
+      var used = Set<I64>()
+      var ordered = Buf<I64>()
+      while (ordered.len < row.len) {
+        var chosen: I64? = null
+        for (v in row) {
+          if (!used.contains(v)) {
+            var ready = true
+            for (e in edges) { if (e.b == v && positions.contains(e.a) && !used.contains(e.a)) { ready = false } }
+            if (ready) { chosen = v; break }
+          }
+        }
+        val v = chosen!!
+        used.add(v)
+        ordered.push(v)
+      }
+      total = total + ordered[row.len / 2]
+    }
+  }
+  total
+}
+partial fun walk(g: &Grid, start: U64, block: U64, visited: &mut Buf<Bool>): Bool {
+  var seen = flags(4 * g.cells.len)
+  var p = position(g, start)
+  var d = 3u64
+  while (inside(g, p)) {
+    val i = index(g, p)
+    if (seen[i * 4 + d]) { return true }
+    seen[i * 4 + d] = true
+    visited[i] = true
+    val next = add(p, direction(d))
+    if (inside(
+      g,
+      next
+    ) && (at(g, next) == 35u8 || index(g, next) == block)) { d = (d + 1) % 4 } else { p = next }
+  }
+  false
+}
+partial fun day06(s: &String, part: U64): I64 {
+  val g = grid(s)
+  val cells = g.cells.share()
+  for (c in cells) { demand(c == 35u8 || c == 46u8 || c == 94u8) }
+  val start = endpoint(g, 94u8)
+  var visited = flags(g.cells.len)
+  val loops = walk(g, start, g.cells.len, visited)
+  var total = 0i64
+  for (i in 0u64 until g.cells.len) {
+    if (part == 1) { if (visited[i]) { total = total + 1 } }
+    else if (g.cells[i] == 46u8) {
+      var cycle = loops
+      if (visited[i]) { var scratch = flags(g.cells.len); cycle = walk(g, start, i, scratch) }
+      if (cycle) { total = total + 1 }
+    }
+  }
+  total
+}
+partial fun possible(target: I64, v: &Buf<I64>, n: U64, concat: Bool): Bool {
+  if (n == 1) { return target == v[0] }
+  val last = v[n - 1]
+  if (target >= last && possible(target - last, v, n - 1, concat)) { return true }
+  if (last == 0) { if (target == 0) { return true } }
+  else if (target % last == 0 && possible(target / last, v, n - 1, concat)) { return true }
+  if (concat) {
+    val suffix = "$last"
+    val t = "$target"
+    if (t.utf8.len > suffix.utf8.len && t.endsWith(suffix)) {
+      val prefix = natural(text(t, 0, t.utf8.len - suffix.utf8.len))
+      if (possible(prefix, v, n - 1, true)) { return true }
+    }
+    if (target == last && possible(0, v, n - 1, true)) { return true }
+  }
+  false
+}
+partial fun day07(s: &String, part: U64): I64 {
+  var total = 0i64
+  val rows = lines(s)
+  for (row in rows) {
+    val f = split(row, ":")
+    demand(f.len == 2)
+    val target = natural(f[0])
+    val v = numbers(f[1])
+    demand(v.len > 0)
+    for (n in v) { demand(n >= 0) }
+    if (possible(target, v, v.len, part == 2)) { total = total + target }
+  }
+  total
+}
+partial fun day08(s: &String, part: U64): I64 {
+  val g = grid(s)
+  var groups = Map<U8, Buf<U64>>()
+  for (i in 0u64 until g.cells.len) {
+    val c = g.cells[i]
+    if (c != 46u8) { var group = groups.get(c) ?: Buf<U64>(); group.push(i); groups.set(c, group) }
+  }
+  var found = hashSetOf<Point>()
+  for ((_, points) in groups) {
+    for (a in points) { for (b in points) {
+      if (a != b) {
+        val p = position(g, a)
+        val q = position(g, b)
+        var dx = q.x - p.x
+        var dy = q.y - p.y
+        if (part == 2) { val divisor = gcd(dx, dy); dx = dx / divisor; dy = dy / divisor }
+        var r = if (part == 2) p.share() else Point(p.x - dx, p.y - dy)
+        while (inside(g, r)) { found.add(r.share()); if (part == 1) { break }; r = Point(
+          r.x - dx,
+          r.y - dy
+        ) }
+      }
+    } }
+  }
+  found.len().checkedI64()
+}
+
+partial fun day09(s: &String, part: U64): I64 {
+  val t = s.trim()
+  demand(t.utf8.len > 0)
+  var disk = Buf<I64>()
+  var starts = Buf<I64>()
+  var sizes = Buf<I64>()
+  var gaps = Buf<Edge>()
+  var pos = 0i64
+  for (i in 0u64 until t.utf8.len) {
+    val c = byte(t, i)
+    demand(c >= 48u8 && c <= 57u8)
+    val n = (c - 48u8).toI64()
+    if (i % 2 == 0) { starts.push(pos); sizes.push(n) }
+    else if (n > 0) {
+      if (gaps.len > 0 && gaps[gaps.len - 1].a + gaps[gaps.len - 1].b == pos) {
+        val last = gaps.len - 1
+        gaps[last] = gaps[last].copy(b = gaps[last].b + n)
+      } else { gaps.push(Edge(pos, n)) }
+    }
+    if (part == 1) { for (_ in 0u64 until n.checkedU64()) { disk.push(if (i % 2 == 0)(i / 2).checkedI64() else -1i64) } }
+    pos = pos + n
+  }
+  var total = 0i64
+  if (part == 1) {
+    var left = 0u64
+    var right = disk.len
+    while (left < right) {
+      if (disk[left] >= 0) { left = left + 1 }
+      else if (disk[right - 1] < 0) { right = right - 1 }
+      else { disk[left] = disk[right - 1]; disk[right - 1] = -1; left = left + 1; right = right - 1 }
+    }
+    for (i in 0u64 until disk.len) { if (disk[i] >= 0) { total = total + i.checkedI64() * disk[i] } }
+  } else {
+    var first = ints(10, 0)
+    var i = starts.len
+    while (i > 0) {
+      i = i - 1
+      val size = sizes[i]
+      if (size > 0) {
+        var start = starts[i]
+        var p = first[size.checkedU64()].checkedU64()
+        while (p < gaps.len && gaps[p].b < size) { p = p + 1 }
+        first[size.checkedU64()] = p.checkedI64()
+        if (p < gaps.len && gaps[p].a < start) { start = gaps[p].a; gaps[p] = Edge(
+          gaps[p].a + size,
+          gaps[p].b - size
+        ) }
+        total = total + i.checkedI64() * (size * start + size * (size - 1) / 2)
+      }
+    }
+  }
+  total
+}
+partial fun trails(g: &Grid, i: U64, ends: &mut Set<U64>): I64 {
+  if (g.cells[i] == 57u8) { ends.add(i); return 1i64 }
+  var count = 0i64
+  for (d in 0u64 until 4u64) {
+    val p = add(position(g, i), direction(d))
+    if (at(g, p) == g.cells[i] + 1u8) { count = count + trails(g, index(g, p), ends) }
+  }
+  count
+}
+partial fun day10(s: &String, part: U64): I64 {
+  val g = grid(s)
+  val cells = g.cells.share()
+  for (c in cells) { demand(c >= 48u8 && c <= 57u8) }
+  var total = 0i64
+  for (i in 0u64 until g.cells.len) {
+    if (g.cells[i] == 48u8) { var ends = Set<U64>(); val paths = trails(
+      g,
+      i,
+      ends
+    ); total = total + if (part == 1) ends.len.checkedI64() else paths }
+  }
+  total
+}
+partial fun canonical(s: &String): String {
+  demand(s.utf8.len > 0)
+  val b = s.utf8
+  for (c in b) { demand(c >= 48u8 && c <= 57u8) }
+  var i = 0u64
+  while (i + 1 < b.len && b[i] == 48u8) { i = i + 1 }
+  text(s, i, b.len)
+}
+partial fun multiply(s: &String): String {
+  var digits = Bytes()
+  var carry = 0u64
+  var i = s.utf8.len
+  while (i > 0) {
+    i = i - 1
+    carry = carry + (byte(s, i) - 48u8).toU64() * 2024
+    digits.push((carry % 10 + 48).checkedU8())
+    carry = carry / 10
+  }
+  while (carry > 0) { digits.push((carry % 10 + 48).checkedU8()); carry = carry / 10 }
+  digits.reverse()
+  String(digits)
+}
+@derive(Eq, Ord, Hash)
+data Stone(val value: String, val steps: U64)
+partial fun stones(s: &String, n: U64, memo: &mut HashMap<Stone, I64>): I64 {
+  if (n == 0) { return 1i64 }
+  val key = Stone(s.share(), n)
+  val cached = memo.get(key)
+  if (cached != null) { return cached }
+  val result = if (s == "0") stones("1", n - 1, memo)
+  else if (s.utf8.len % 2 == 0) {
+    val a = canonical(text(s, 0, s.utf8.len / 2))
+    val b = canonical(text(s, s.utf8.len / 2, s.utf8.len))
+    stones(a, n - 1, memo) + stones(b, n - 1, memo)
+  } else stones(multiply(s), n - 1, memo)
+  memo.set(key, result)
+  result
+}
+partial fun day11(s: &String, part: U64): I64 {
+  val fields = words(s)
+  demand(fields.len > 0)
+  var memo = hashMapOf<Stone, I64>()
+  var total = 0i64
+  for (f in fields) { total = total + stones(canonical(f), if (part == 1) 25u64 else 75u64, memo) }
+  total
+}
+partial fun day12(s: &String, part: U64): I64 {
+  val g = grid(s)
+  var seen = flags(g.cells.len)
+  var total = 0i64
+  for (seed in 0u64 until g.cells.len) {
+    if (!seen[seed]) {
+      var cells = Buf<U64>()
+      cells.push(seed)
+      seen[seed] = true
+      var head = 0u64
+      var edges = 0i64
+      var corners = 0i64
+      while (head < cells.len) {
+        val i = cells[head]
+        val p = position(g, i)
+        head = head + 1
+        val c = g.cells[i]
+        for (d in 0u64 until 4u64) {
+          val q = add(p, direction(d))
+          if (at(g, q) != c) { edges = edges + 1 }
+          else { val j = index(g, q); if (!seen[j]) { seen[j] = true; cells.push(j) } }
+        }
+        for (ox in 0u64 until 2u64) { for (oy in 0u64 until 2u64) {
+          val dx = 2 * ox.checkedI64() - 1
+          val dy = 2 * oy.checkedI64() - 1
+          val a = at(g, Point(p.x + dx, p.y)) == c
+          val b = at(g, Point(p.x, p.y + dy)) == c
+          if ((!a && !b) || (a && b && at(
+            g,
+            Point(p.x + dx, p.y + dy)
+          ) != c)) { corners = corners + 1 }
+        } }
+      }
+      total = total + cells.len.checkedI64() * if (part == 1) edges else corners
+    }
+  }
+  total
+}
+fun floorDiv(a: I64, b: I64): I64 = a / b - if (a % b < 0) 1i64 else 0i64
+partial fun egcd(a: I64, b: I64): (I64, I64, I64) {
+  if (b == 0) { return (a, 1i64, 0i64) }
+  val (g, x, y) = egcd(b, a % b)
+  (g, y, x - a / b * y)
+}
+partial fun cost(ax: I64, ay: I64, bx: I64, by: I64, px: I64, py: I64, limit: I64): I64 {
+  val det = ax * by - ay * bx
+  if (det != 0) {
+    val na = px * by - py * bx
+    val nb = ax * py - ay * px
+    if (na % det != 0 || nb % det != 0) { return 0i64 }
+    val a = na / det
+    val b = nb / det
+    return if (a >= 0 && b >= 0 && (limit < 0 || (a <= limit && b <= limit))) 3 * a + b else 0i64
+  }
+  if (ax * py != ay * px || bx * py != by * px) { return 0i64 }
+  val (u, v, target) = if (ax != 0 || bx != 0)(ax, bx, px) else (ay, by, py)
+  if (u == 0 && v == 0) { return 0i64 }
+  if (u == 0) { return if (target % v == 0 && (limit < 0 || target / v <= limit)) target / v else 0i64 }
+  if (v == 0) { return if (target % u == 0 && (limit < 0 || target / u <= limit)) 3 * (target / u) else 0i64 }
+  val (g, x, y) = egcd(u, v)
+  if (target % g != 0) { return 0i64 }
+  val a = x * (target / g)
+  val b = y * (target / g)
+  val da = v / g
+  val db = u / g
+  var lo = -floorDiv(a, da)
+  var hi = floorDiv(b, db)
+  if (limit >= 0) { lo = high(lo, -floorDiv(limit - b, db)); hi = low(hi, floorDiv(limit - a, da)) }
+  if (lo > hi) { return 0i64 }
+  val k = if (3 * da >= db) lo else hi
+  3 * (a + k * da) + b - k * db
+}
+partial fun day13(s: &String, part: U64): I64 {
+  var total = 0i64
+  val blocks = split(s.trim(), "\n\n")
+  for (block in blocks) {
+    val rows = lines(block)
+    demand(rows.len == 3 && rows[0].startsWith("Button A: X+") && rows[1].startsWith("Button B: X+") && rows[2].startsWith("Prize: X="))
+    var v = Buf<I64>()
+    for (i in 0u64 until 3u64) {
+      val f = split(rows[i], if (i == 2) ", Y=" else ", Y+")
+      demand(f.len == 2)
+      v.push(natural(text(f[0], if (i == 2) 9u64 else 12u64, f[0].utf8.len)))
+      v.push(natural(f[1]))
+    }
+    val offset = if (part == 1) 0i64 else 10000000000000i64
+    total = total +
+      cost(v[0], v[1], v[2], v[3], v[4] + offset, v[5] + offset, if (part == 1) 100i64 else -1i64)
+  }
+  total
+}
+fun modulo(n: I64, m: I64): I64 = (n % m + m) % m
+data Robot(val x: I64, val y: I64, val vx: I64, val vy: I64)
+partial fun day14(s: &String, part: U64): I64 {
+  var robots = Buf<Robot>()
+  val rows = lines(s)
+  for (row in rows) {
+    val f = words(row)
+    demand(f.len == 2 && f[0].startsWith("p=") && f[1].startsWith("v="))
+    val p = nums(text(f[0], 2, f[0].utf8.len), ",")
+    val v = nums(text(f[1], 2, f[1].utf8.len), ",")
+    demand(p.len == 2 && v.len == 2)
+    robots.push(Robot(p[0], p[1], v[0], v[1]))
+  }
+  demand(robots.len > 0)
+  var quadrants = ints(4, 0)
+  if (part == 1) {
+    for (r in robots) {
+      val x = modulo(r.x + 100 * r.vx, 101)
+      val y = modulo(r.y + 100 * r.vy, 103)
+      if (x != 50 && y != 51) {
+        val q = (if (x > 50) 1u64 else 0u64) + (if (y > 51) 2u64 else 0u64)
+        quadrants[q] = quadrants[q] + 1
+      }
+    }
+    return quadrants[0] * quadrants[1] * quadrants[2] * quadrants[3]
+  }
+  var best = -9223372036854775807i64
+  var bestCount = 0u64
+  var answer = 0i64
+  for (t in 0u64 until 10403u64) {
+    var occupied = hashSetOf<Point>()
+    for (r in robots) { occupied.add(Point(
+      modulo(r.x + t.checkedI64() * r.vx, 101),
+      modulo(r.y + t.checkedI64() * r.vy, 103)
+    )) }
+    var adjacent = 0i64
+    val occupiedPoints = occupied.toBuf()
+    for (p in occupiedPoints) { for (d in 0u64 until 2u64) { if (occupied.contains(add(
+      p,
+      direction(d)
+    ))) { adjacent = adjacent + 1 } } }
+    val score = adjacent - 4 * (robots.len - occupied.len()).checkedI64()
+    if (score > best || (score == best && occupied.len() > bestCount)) { best = score; bestCount = occupied.len(); answer = t.checkedI64() }
+  }
+  answer
+}
+partial fun day15(s: &String, part: U64): I64 {
+  val sections = split(s.trim(), "\n\n")
+  demand(sections.len == 2)
+  val g = grid(sections[0])
+  val scale = if (part == 1) 1i64 else 2i64
+  var walls = hashSetOf<Point>()
+  var boxes = hashSetOf<Point>()
+  val start = endpoint(g, 64u8)
+  val original = position(g, start)
+  var player = Point(original.x * scale, original.y)
+  for (i in 0u64 until g.cells.len) {
+    val p = position(g, i)
+    val c = g.cells[i]
+    demand(c == 35u8 || c == 46u8 || c == 64u8 || c == 79u8)
+    if (p.x == 0 || p.y == 0 || p.x == g.w - 1 || p.y == g.h - 1) { demand(c == 35u8) }
+    val q = Point(p.x * scale, p.y)
+    if (c == 35u8) { walls.add(q.share()); if (scale == 2) { walls.add(Point(q.x + 1, q.y)) } }
+    if (c == 79u8) { boxes.add(q.share()) }
+  }
+  val moves = sections[1].utf8
+  for (c in moves) {
+    if (c != 10u8 && c != 32u8 && c != 9u8) {
+      demand(c == 62u8 || c == 118u8 || c == 60u8 || c == 94u8)
+      val delta =
+        direction(if (c == 62u8) 0u64 else if (c == 118u8) 1u64 else if (c == 60u8) 2u64 else 3u64)
+      val target = add(player, delta)
+      var todo = Buf<Point>()
+      todo.push(target.share())
+      var moving = hashSetOf<Point>()
+      var blocked = false
+      while (todo.len > 0) {
+        val p = todo.pop()!!
+        if (walls.contains(p)) { blocked = true; break }
+        var box: Point? = if (boxes.contains(p)) p.share() else null
+        if (box == null && scale == 2) { val left = Point(
+          p.x - 1,
+          p.y
+        ); if (boxes.contains(left)) { box = left } }
+        if (box != null) {
+          val b = box!!
+          if (!moving.contains(b)) {
+            moving.add(b.share())
+            for (j in 0u64 until scale.checkedU64()) {
+              val dest = Point(b.x + j.checkedI64() + delta.x, b.y + delta.y)
+              if (dest.y != b.y || dest.x < b.x || dest.x >= b.x + scale) { todo.push(dest) }
+            }
+          }
+        }
+      }
+      if (!blocked) {
+        val movingPoints = moving.toBuf()
+        for (p in movingPoints) { boxes.remove(p) }
+        for (p in movingPoints) { boxes.add(add(p, delta)) }
+        player = target
+      }
+    }
+  }
+  var total = 0i64
+  val boxPoints = boxes.toBuf()
+  for (p in boxPoints) { total = total + 100 * p.y + p.x }
+  total
+}
+@derive(Eq, Ord)
+data Node(val cost: I64, val state: U64)
+partial fun distances(g: &Grid, seed: U64, reverse: Bool): Buf<I64> {
+  var dist = ints(g.cells.len * 4, 1000000000000000)
+  var heap = minHeapOf<Node>()
+  for (d in 0u64 until 4u64) { if (reverse || d == 0) { dist[seed * 4 + d] = 0; heap.push(Node(
+    0,
+    seed * 4 + d
+  )) } }
+  while (heap.size() > 0) {
+    val item = heap.pop()!!
+    val cost = item.cost
+    val state = item.state
+    if (cost == dist[state]) {
+      val i = state / 4
+      val d = state % 4
+      for (step in 0u64 until 3u64) {
+        var next = i * 4 + if (step == 0)(d + 1) % 4 else (d + 3) % 4
+        var weight = 1000i64
+        var valid = true
+        if (step == 2) {
+          val delta = direction(d)
+          val p = add(position(g, i), if (reverse) Point(-delta.x, -delta.y) else delta.share())
+          valid = inside(g, p) && at(g, p) != 35u8
+          if (valid) { next = index(g, p) * 4 + d; weight = 1 }
+        }
+        if (valid && cost + weight < dist[next]) { dist[next] = cost + weight; heap.push(Node(
+          cost + weight,
+          next
+        )) }
+      }
+    }
+  }
+  dist
+}
+partial fun day16(s: &String, part: U64): I64 {
+  val g = maze(s)
+  val start = endpoint(g, 83u8)
+  val end = endpoint(g, 69u8)
+  val forward = distances(g, start, false)
+  var best = 1000000000000000i64
+  for (d in 0u64 until 4u64) { best = low(best, forward[end * 4 + d]) }
+  demand(best < 1000000000000000)
+  if (part == 1) { return best }
+  val backward = distances(g, end, true)
+  var count = 0i64
+  for (i in 0u64 until g.cells.len) {
+    var onPath = false
+    for (d in 0u64 until 4u64) { onPath = onPath || forward[i * 4 + d] + backward[i * 4 + d] == best }
+    if (onPath) { count = count + 1 }
+  }
+  count
+}
+
+fun join(f: &Buf<String>, sep: &String): String {
+  var out = ""
+  for (i in 0u64 until f.len) { out = if (i == 0) f[i].share() else "$out$sep${f[i]}" }
+  out
+}
+fun uval(s: &String): U64 {
+  demand(s.utf8.len > 0)
+  val b = s.utf8
+  for (c in b) { demand(c >= 48u8 && c <= 57u8) }
+  parseU64(s, 10u32)!!
+}
+@derive(Eq, Ord, Hash)
+data VmState(val ip: U64, val a: U64, val b: U64, val c: U64)
+partial fun runVm(p: &Buf<U64>, initial: U64, b0: U64, c0: U64, cap: U64): Buf<U64>? {
+  var a = initial
+  var b = b0
+  var c = c0
+  var ip = 0u64
+  var out = Buf<U64>()
+  var seen = hashSetOf<VmState>()
+  while (ip < p.len) {
+    val state = VmState(ip, a, b, c)
+    if (seen.contains(state)) { return null }
+    seen.add(state)
+    demand(ip + 1 < p.len)
+    val op = p[ip]
+    val v = p[ip + 1]
+    demand(!((op == 0 || op == 2 || op >= 5) && v == 7))
+    val combo = if (v < 4) v else if (v == 4) a else if (v == 5) b else if (v == 6) c else 0u64
+    val divided = if (combo >= 64) 0u64 else a >> combo
+    var next = ip + 2
+    when (op) {
+      0u64 -> { a = divided }
+      1u64 -> { b = b ^ v }
+      2u64 -> { b = combo % 8 }
+      3u64 -> { if (a != 0) { next = v } }
+      4u64 -> { b = b ^ c }
+      5u64 -> { out.push(combo % 8); if (out.len > cap) { return null } }
+      6u64 -> { b = divided }
+      else -> { c = divided }
+    }
+    ip = next
+  }
+  out
+}
+fun loopShift(p: &Buf<U64>): U64 {
+  if (p.len < 4 || p[p.len - 2] != 3 || p[p.len - 1] != 0) { return 0u64 }
+  var assigned = Set<U64>()
+  var shift = 0u64
+  var outputs = 0u64
+  for (i in 0u64 until p.len / 2 - 1) {
+    val op = p[i * 2]
+    val v = p[i * 2 + 1]
+    if (op == 3 || ((op == 0 || op == 2 || op >= 5) && (v == 5 || v == 6) && !assigned.contains(v))) { return 0u64 }
+    if ((op == 1 && !assigned.contains(5u64)) || (op == 4 && (!assigned.contains(5u64) || !assigned.contains(6u64)))) { return 0u64 }
+    if (op == 0) { if (shift != 0 || v < 1 || v > 3) { return 0u64 }; shift = v }
+    if (op == 1 || op == 2 || op == 4 || op == 6) { assigned.add(5u64) }
+    if (op == 7) { assigned.add(6u64) }
+    if (op == 5) { outputs = outputs + 1 }
+  }
+  if (outputs == 1) shift else 0u64
+}
+fun equalVm(out: Buf<U64>?, p: &Buf<U64>, start: U64): Bool {
+  val v = out ?: return false
+  if (v.len != p.len - start) { return false }
+  for (i in 0u64 until v.len) { if (v[i] != p[start + i]) { return false } }
+  true
+}
+partial fun day17(s: &String, part: U64): String {
+  val rows = lines(s)
+  demand(rows.len == 4 && rows[0].startsWith("Register A: ") && rows[1].startsWith("Register B: ") && rows[2].startsWith("Register C: ") && rows[3].startsWith("Program: "))
+  var regs = Buf<U64>()
+  for (i in 0u64 until 3u64) { regs.push(uval(text(rows[i], 12, rows[i].utf8.len))) }
+  var p = Buf<U64>()
+  val fields = split(text(rows[3], 9, rows[3].utf8.len), ",")
+  for (f in fields) { demand(f.utf8.len == 1); val v = uval(f); demand(v < 8); p.push(v) }
+  demand(p.len > 0 && p.len % 2 == 0)
+  for (i in 0u64 until p.len / 2) { demand(!((p[i * 2] == 0 || p[i * 2] == 2 || p[i * 2] >= 5) && p[i * 2 + 1] == 7)) }
+  if (part == 1) {
+    val out = runVm(p, regs[0], regs[1], regs[2], 18446744073709551615u64)!!
+    var fields = Buf<String>()
+    for (n in out) { fields.push("$n") }
+    return join(fields, ",")
+  }
+  val shift = loopShift(p)
+  var answer = 1u64
+  if (shift > 0) {
+    var candidates = Buf<U64>()
+    candidates.push(0u64)
+    var start = p.len
+    while (start > 0) {
+      start = start - 1
+      var next = Buf<U64>()
+      for (upper in candidates) {
+        for (lower in 0u64 until (1u64 << shift)) {
+          demand(upper <= (18446744073709551615u64 >> shift))
+          val a = (upper << shift) | lower
+          if (equalVm(runVm(p, a, regs[1], regs[2], p.len - start), p, start)) { next.push(a) }
+        }
+      }
+      demand(next.len > 0)
+      candidates = next
+    }
+    candidates.sort()
+    answer = candidates[0]
+  } else {
+    // shortcut: unusual non-contracting VMs use exhaustive search, add symbolic execution if needed.
+    while (!equalVm(runVm(p, answer, regs[1], regs[2], p.len), p, 0)) { answer = answer + 1 }
+  }
+  demand(equalVm(runVm(p, answer, regs[1], regs[2], p.len), p, 0))
+  "$answer"
+}
+partial fun byteDistance(points: &Buf<U64>, prefix: U64): I64 {
+  var cells = Bytes()
+  cells.resize(5041, 46u8)
+  for (i in 0u64 until prefix) { cells[points[i]] = 35u8 }
+  if (cells[0] == 35u8 || cells[5040] == 35u8) { return -1i64 }
+  val g = Grid(cells, 71, 71)
+  val distances = bfs(g, 0)
+  distances[5040]
+}
+partial fun day18(s: &String, part: U64): String {
+  var points = Buf<U64>()
+  val rows = lines(s)
+  for (row in rows) {
+    val p = nums(row, ",")
+    demand(p.len == 2 && p[0] >= 0 && p[1] >= 0 && p[0] < 71 && p[1] < 71)
+    points.push((p[1] * 71 + p[0]).checkedU64())
+  }
+  if (part == 1) { return "${byteDistance(points, if (points.len < 1024) points.len else 1024u64)}" }
+  demand(byteDistance(points, points.len) < 0)
+  var lo = 0u64
+  var hi = points.len
+  while (hi - lo > 1) { val mid = (lo + hi) / 2; if (byteDistance(
+    points,
+    mid
+  ) < 0) { hi = mid } else { lo = mid } }
+  val p = points[hi - 1]
+  "${p % 71},${p / 71}"
+}
+fun day19(s: &String, part: U64): I64 {
+  val sections = split(s.trim(), "\n\n")
+  demand(sections.len == 2)
+  val towels = split(sections[0], ", ")
+  var seen = Set<String>()
+  for (t in towels) { demand(t.utf8.len > 0 && !seen.contains(t)); seen.add(t.share()) }
+  var total = 0i64
+  val designs = lines(sections[1])
+  for (design in designs) {
+    var dp = ints(design.utf8.len + 1, 0)
+    dp[0] = 1
+    for (i in 1u64 until design.utf8.len + 1) {
+      for (t in towels) {
+        if (i >= t.utf8.len) {
+          val piece = design.slice(i - t.utf8.len, i)
+          if (piece != null && piece == t) { dp[i] = dp[i] + dp[i - t.utf8.len] }
+        }
+      }
+    }
+    total = total +
+      if (part == 1) { if (dp[design.utf8.len] > 0) 1i64 else 0i64 } else dp[design.utf8.len]
+  }
+  total
+}
+partial fun cheatCount(s: &String, radius: I64, saving: I64): I64 {
+  val g = maze(s)
+  val start = endpoint(g, 83u8)
+  val end = endpoint(g, 69u8)
+  val ds = bfs(g, start)
+  val de = bfs(g, end)
+  demand(ds[end] >= 0)
+  var total = 0i64
+  for (i in 0u64 until g.cells.len) {
+    if (ds[i] >= 0) {
+      val p = position(g, i)
+      for (ox in 0u64 until (2 * radius + 1).checkedU64()) {
+        val dx = ox.checkedI64() - radius
+        val range = radius - abs(dx)
+        for (oy in 0u64 until (2 * range + 1).checkedU64()) {
+          val dy = oy.checkedI64() - range
+          val q = Point(p.x + dx, p.y + dy)
+          if ((dx != 0 || dy != 0) && inside(g, q)) {
+            val j = index(g, q)
+            if (de[j] >= 0 && ds[end] - ds[i] - abs(dx) - abs(dy) - de[j] >= saving) { total = total + 1 }
+          }
+        }
+      }
+    }
+  }
+  total
+}
+partial fun day20(s: &String, part: U64): I64 = cheatCount(s, if (part == 1) 2i64 else 20i64, 100)
+fun pad(numeric: Bool): Buf<Point> {
+  var p = Buf<Point>()
+  if (!numeric) { p.push(Point(
+    2,
+    0
+  )); p.push(Point(1, 0)); p.push(Point(1, 1)); p.push(Point(0, 1)); p.push(Point(2, 1)) }
+  else { for (i in 0u64 until 9u64) { p.push(Point(
+    (i % 3).checkedI64(),
+    (i / 3).checkedI64()
+  )) }; p.push(Point(1, 3)); p.push(Point(2, 3)) }
+  p
+}
+fun costs(numeric: Bool, lower: &Buf<I64>): Buf<I64> {
+  val p = pad(numeric)
+  val n = p.len
+  var result = ints(n * n, 0)
+  for (source in 0u64 until n) {
+    var dist = ints(n * 5, 1000000000000000)
+    var used = flags(n * 5)
+    dist[source * 5] = 0
+    for (_ in 0u64 until n * 5) {
+      var state = n * 5
+      for (i in 0u64 until n * 5) { if (!used[i] && (state == n * 5 || dist[i] < dist[state])) { state = i } }
+      used[state] = true
+      for (command in 1u64 until 5u64) {
+        val delta = if (command == 1) Point(
+          0,
+          -1
+        ) else if (command == 2) Point(0, 1) else if (command == 3) Point(-1, 0) else Point(1, 0)
+        val q = add(p[state / 5], delta)
+        for (next in 0u64 until n) {
+          if (p[next] == q) { val j = next * 5 + command; dist[j] = low(
+            dist[j],
+            dist[state] + lower[(state % 5) * 5 + command]
+          ) }
+        }
+      }
+    }
+    for (target in 0u64 until n) {
+      var best = 1000000000000000i64
+      for (k in 0u64 until 5u64) { best = low(best, dist[target * 5 + k] + lower[k * 5]) }
+      result[source * n + target] = best
+    }
+  }
+  result
+}
+fun day21(s: &String, part: U64): I64 {
+  var lower = ints(25, 1)
+  for (_ in 0u64 until (if (part == 1) 2u64 else 25u64)) { lower = costs(false, lower) }
+  val numeric = costs(true, lower)
+  val keys = "7894561230A"
+  var total = 0i64
+  val rows = lines(s)
+  for (code in rows) {
+    demand(code.utf8.len >= 2 && code.endsWith("A"))
+    val value = natural(text(code, 0, code.utf8.len - 1))
+    var last = 10u64
+    var length = 0i64
+    for (i in 0u64 until code.utf8.len) {
+      var next = 11u64
+      for (j in 0u64 until keys.utf8.len) { if (byte(keys, j) == byte(code, i)) { next = j } }
+      demand(next < 11)
+      length = length + numeric[last * 11 + next]
+      last = next
+    }
+    total = total + value * length
+  }
+  total
+}
+fun step(n: U64): U64 {
+  var x = n & 16777215u64
+  x = (x ^ (x << 6)) & 16777215u64
+  x = (x ^ (x >> 5)) & 16777215u64
+  (x ^ (x << 11)) & 16777215u64
+}
+fun day22(s: &String, part: U64): I64 {
+  var prices = ints(130321, 0)
+  var total = 0i64
+  val seeds = words(s)
+  for (seed in seeds) {
+    var n = uval(seed)
+    var previous = (n % 10).checkedI64()
+    var key = 0u64
+    var seen = flags(130321)
+    for (i in 0u64 until 2000u64) {
+      n = step(n)
+      val price = (n % 10).checkedI64()
+      key = (key % 6859) * 19 + (price - previous + 9).checkedU64()
+      previous = price
+      if (i >= 3 && !seen[key]) { seen[key] = true; prices[key] = prices[key] + price }
+    }
+    total = total + n.checkedI64()
+  }
+  if (part == 1) { return total }
+  var best = 0i64
+  for (price in prices) { best = high(best, price) }
+  best
+}
+partial fun cliqueSearch(
+  adj: &Buf<Bool>,
+  n: U64,
+  candidates: &Buf<U64>,
+  clique: &mut Buf<U64>,
+  best: &mut Buf<U64>
+) {
+  if (clique.len > best.len) { best = clique.sub(0, clique.len).toBuf() }
+  for (i in 0u64 until candidates.len) {
+    if (clique.len + candidates.len - i <= best.len) { break }
+    val v = candidates[i]
+    var next = Buf<U64>()
+    for (j in i + 1 until candidates.len) { if (adj[v * n + candidates[j]]) { next.push(candidates[j]) } }
+    clique.push(v)
+    cliqueSearch(adj, n, next, clique, best)
+    clique.pop()
+  }
+}
+data Link(val a: String, val b: String)
+partial fun day23(s: &String, part: U64): String {
+  var edges = Buf<Link>()
+  var names = Set<String>()
+  val rows = lines(s)
+  for (row in rows) {
+    val f = split(row, "-")
+    demand(f.len == 2 && f[0].utf8.len > 0 && f[1].utf8.len > 0 && f[0] != f[1])
+    names.add(f[0].share()); names.add(f[1].share()); edges.push(Link(f[0].share(), f[1].share()))
+  }
+  var nodes = Buf<String>()
+  for (name in names) { nodes.push(name.share()) }
+  nodes.sort()
+  val n = nodes.len
+  var ids = Map<String, U64>()
+  for (i in 0u64 until n) { ids.set(nodes[i].share(), i) }
+  var adj = flags(n * n)
+  for (e in edges) { val a = ids.get(e.a)!!; val b = ids.get(e.b)!!; adj[a * n + b] = true; adj[b * n + a] = true }
+  if (part == 1) {
+    var total = 0i64
+    for (a in 0u64 until n) { for (b in a + 1 until n) { if (adj[a * n + b]) { for (c in b + 1 until n) {
+      if (adj[a * n + c] && adj[b * n + c] && (nodes[a].startsWith("t") || nodes[b].startsWith("t") || nodes[c].startsWith("t"))) { total = total + 1 }
+    } } } }
+    return "$total"
+  }
+  var candidates = Buf<U64>()
+  for (i in 0u64 until n) { candidates.push(i) }
+  var clique = Buf<U64>()
+  var best = Buf<U64>()
+  cliqueSearch(adj, n, candidates, clique, best)
+  var result = Buf<String>()
+  for (i in best) { result.push(nodes[i].share()) }
+  join(result, ",")
+}
+
+@derive(Eq, Ord, Hash)
+data Gate(val a: U64, val b: U64, val op: U64)
+data Circuit(
+  val names: Buf<String>,
+  val values: Buf<I64>,
+  val gates: Buf<Gate>,
+  val outputs: Buf<U64>
+)
+fun symbol(names: &mut Buf<String>, name: &String): U64 {
+  demand(name.utf8.len > 0)
+  val b = name.utf8
+  for (c in b) { demand((c >= 48u8 && c <= 57u8) || (c >= 65u8 && c <= 90u8) || (c >= 97u8 && c <= 122u8) || c == 95u8) }
+  val found = names.indexOf(name)
+  if (found != null) { return found }
+  names.push(name.share())
+  names.len - 1
+}
+fun parseCircuit(s: &String): Circuit {
+  val sections = split(s.trim(), "\n\n")
+  demand(sections.len == 2)
+  var names = Buf<String>()
+  var initial = Map<U64, I64>()
+  var defined = Set<U64>()
+  val inputs = lines(sections[0])
+  for (row in inputs) {
+    val f = split(row, ": ")
+    demand(f.len == 2 && (f[1] == "0" || f[1] == "1"))
+    val id = symbol(names, f[0])
+    demand(!defined.contains(id))
+    defined.add(id)
+    initial.set(id, parseI64(f[1], 10u32)!!)
+  }
+  var gates = Buf<Gate>()
+  var outputs = Buf<U64>()
+  val wiring = lines(sections[1])
+  for (row in wiring) {
+    val f = words(row)
+    demand(f.len == 5 && f[3] == "->" && (f[1] == "AND" || f[1] == "OR" || f[1] == "XOR"))
+    val a = symbol(names, f[0])
+    val b = symbol(names, f[2])
+    val out = symbol(names, f[4])
+    demand(!defined.contains(out))
+    defined.add(out)
+    gates.push(Gate(a, b, if (f[1] == "AND") 0u64 else if (f[1] == "OR") 1u64 else 2u64))
+    outputs.push(out)
+  }
+  for (g in gates) { demand(defined.contains(g.a) && defined.contains(g.b)) }
+  var values = ints(names.len, -1)
+  for ((i, v) in initial) { values[i] = v }
+  Circuit(names, values, gates, outputs)
+}
+partial fun evaluate(c: &Circuit): U64 {
+  var values = c.values.share()
+  var done = flags(c.gates.len)
+  var left = c.gates.len
+  while (left > 0) {
+    val before = left
+    for (i in 0u64 until c.gates.len) {
+      val g = c.gates[i].share()
+      if (!done[i] && values[g.a] >= 0 && values[g.b] >= 0) {
+        val a = values[g.a]
+        val b = values[g.b]
+        values[c.outputs[i]] = if (g.op == 0) a & b else if (g.op == 1) a | b else a ^ b
+        done[i] = true
+        left = left - 1
+      }
+    }
+    demand(left < before)
+  }
+  var indices = Set<U64>()
+  var result = 0u64
+  for (i in 0u64 until c.names.len) {
+    val name = c.names[i].share()
+    if (name.startsWith("z")) {
+      val bit = uval(text(name, 1, name.utf8.len))
+      demand(bit < 64 && !indices.contains(bit))
+      indices.add(bit)
+      result = result | (values[i].checkedU64() << bit)
+    }
+  }
+  for (i in 0u64 until indices.len) { demand(indices.contains(i)) }
+  result
+}
+fun lookup(gates: &Buf<Gate>, op: U64, a: U64, b: U64): U64? {
+  for (i in 0u64 until gates.len) {
+    val g = gates[i].share()
+    if (g.op == op && ((g.a == a && g.b == b) || (g.a == b && g.b == a))) { return i }
+  }
+  null
+}
+fun wire(prefix: &String, i: U64, width: U64): String {
+  val digits = "$i"
+  var out = prefix.share()
+  for (_ in digits.utf8.len until width) { out = "${out}0" }
+  "$out$digits"
+}
+data Basic(val p: U64, val g: U64)
+data Repair(val gates: Buf<Gate>, val basic: Buf<Basic>, val zs: Buf<U64>, val pairs: U64)
+data Alternative(val op: U64, val a: U64, val b: U64, val paired: Bool)
+data Requirement(val producer: U64, val target: U64)
+partial fun applyRepair(
+  r: &Repair,
+  outputs: &Buf<U64>,
+  used: &Buf<Bool>,
+  count: U64,
+  requirements: &Buf<Requirement>,
+  seen: &mut Set<String>
+): Buf<U64>? {
+  var trial = outputs.sub(0, outputs.len).toBuf()
+  var touched = used.sub(0, used.len).toBuf()
+  var pairs = count
+  for (req in requirements) {
+    val current = trial[req.producer]
+    val target = req.target
+    if (current != target) {
+      if (touched[current] || touched[target]) { return null }
+      val other = trial.indexOf(target) ?: return null
+      trial[req.producer] = target
+      trial[other] = current
+      touched[current] = true
+      touched[target] = true
+      pairs = pairs + 1
+      if (pairs > r.pairs) { return null }
+    }
+  }
+  if (pairs == count) { return null }
+  searchRepair(r, trial, touched, pairs, seen)
+}
+partial fun missing(
+  r: &Repair,
+  outputs: &Buf<U64>,
+  used: &Buf<Bool>,
+  count: U64,
+  alt: &Alternative,
+  seen: &mut Set<String>
+): Buf<U64>? {
+  val gates = r.gates.share()
+  for (g in gates) {
+    if (g.op == alt.op && outputs.contains(g.a) && outputs.contains(g.b) && (!alt.paired || lookup(
+      r.gates,
+      0,
+      g.a,
+      g.b
+    ) != null)) {
+      for (swap in 0u64 until 2u64) {
+        var req = Buf<Requirement>()
+        req.push(Requirement(alt.a, if (swap == 0) g.a else g.b))
+        req.push(Requirement(alt.b, if (swap == 0) g.b else g.a))
+        val result = applyRepair(r, outputs, used, count, req, seen)
+        if (result != null) { return result }
+      }
+    }
+  }
+  null
+}
+partial fun searchRepair(
+  r: &Repair,
+  outputs: &Buf<U64>,
+  used: &Buf<Bool>,
+  count: U64,
+  seen: &mut Set<String>
+): Buf<U64>? {
+  var fields = Buf<String>()
+  for (n in outputs) { fields.push("$n") }
+  val key = join(fields, ",")
+  if (seen.contains(key)) { return null }
+  seen.add(key)
+  val first = r.basic[0].share()
+  if (outputs[first.p] != r.zs[0]) {
+    var req = Buf<Requirement>()
+    req.push(Requirement(first.p, r.zs[0]))
+    return applyRepair(r, outputs, used, count, req, seen)
+  }
+  var carry = first.g
+  var alternatives = Buf<Alternative>()
+  var forced = Buf<Requirement>()
+  var complete = true
+  for (bit in 1u64 until r.basic.len) {
+    val basic = r.basic[bit].share()
+    alternatives.push(Alternative(2, basic.p, carry, true))
+    val sum = lookup(r.gates, 2, outputs[basic.p], outputs[carry])
+    val h = lookup(r.gates, 0, outputs[basic.p], outputs[carry])
+    if (sum == null || h == null) { complete = false; break }
+    if (outputs[sum] != r.zs[bit]) { forced.push(Requirement(
+      sum,
+      r.zs[bit]
+    )); complete = false; break }
+    alternatives.push(Alternative(1, basic.g, h, false))
+    val next = lookup(r.gates, 1, outputs[basic.g], outputs[h])
+    if (next == null) { complete = false; break }
+    carry = next
+  }
+  if (complete && outputs[carry] != r.zs[r.basic.len]) { forced.push(Requirement(
+    carry,
+    r.zs[r.basic.len]
+  )); complete = false }
+  if (complete && count == r.pairs) {
+    var result = Buf<U64>()
+    for (i in 0u64 until used.len) { if (used[i]) { result.push(i) } }
+    return result
+  }
+  if (forced.len > 0) { val result = applyRepair(
+    r,
+    outputs,
+    used,
+    count,
+    forced,
+    seen
+  ); if (result != null) { return result } }
+  var i = alternatives.len
+  while (i > 0) {
+    i = i - 1
+    val result = missing(r, outputs, used, count, alternatives[i], seen)
+    if (result != null) { return result }
+  }
+  null
+}
+partial fun repair(c: &Circuit, pairs: U64): String {
+  var xs = Buf<String>()
+  var ys = Buf<String>()
+  for (i in 0u64 until c.names.len) {
+    if (c.values[i] >= 0) {
+      if (c.names[i].startsWith("x")) { xs.push(c.names[i].share()) }
+      if (c.names[i].startsWith("y")) { ys.push(c.names[i].share()) }
+    }
+  }
+  xs.sort()
+  ys.sort()
+  demand(xs.len > 0 && xs.len == ys.len)
+  val width = xs[0].utf8.len - 1
+  var ids = Map<String, U64>()
+  for (i in 0u64 until c.names.len) { ids.set(c.names[i].share(), i) }
+  var basic = Buf<Basic>()
+  var zs = Buf<U64>()
+  var unique = hashSetOf<Gate>()
+  val gates = c.gates.share()
+  for (g in gates) {
+    val normalized = Gate(if (g.a < g.b) g.a else g.b, if (g.a > g.b) g.a else g.b, g.op)
+    demand(!unique.contains(normalized))
+    unique.add(normalized)
+  }
+  for (i in 0u64 until xs.len + 1) {
+    val id = ids.get(wire("z", i, width))!!
+    demand(c.outputs.contains(id))
+    zs.push(id)
+    if (i < xs.len) {
+      demand(xs[i] == wire("x", i, width) && ys[i] == wire("y", i, width))
+      val x = ids.get(xs[i])!!
+      val y = ids.get(ys[i])!!
+      basic.push(Basic(lookup(c.gates, 2, x, y)!!, lookup(c.gates, 0, x, y)!!))
+    }
+  }
+  val outputs = c.outputs.share()
+  for (id in outputs) { if (c.names[id].startsWith("z")) { demand(zs.contains(id)) } }
+  val r = Repair(c.gates.share(), basic, zs, pairs)
+  val used = flags(c.names.len)
+  var seen = Set<String>()
+  val result = searchRepair(r, c.outputs, used, 0, seen)!!
+  var names = Buf<String>()
+  for (id in result) { names.push(c.names[id].share()) }
+  names.sort()
+  join(names, ",")
+}
+partial fun day24(s: &String, part: U64): String {
+  val c = parseCircuit(s)
+  if (part == 1) "${evaluate(c)}" else repair(c, 4)
+}
+fun day25(s: &String): I64 {
+  var locks = Buf<Buf<I64>>()
+  var keys = Buf<Buf<I64>>()
+  val blocks = split(s.trim(), "\n\n")
+  for (block in blocks) {
+    val g = grid(block)
+    demand(g.w == 5 && g.h == 7)
+    val cells = g.cells.share()
+    for (c in cells) { demand(c == 35u8 || c == 46u8) }
+    val lock = g.cells[0] == 35u8
+    var heights = ints(5, -1)
+    for (x in 0u64 until 5u64) {
+      demand(g.cells[x] == if (lock) 35u8 else 46u8)
+      demand(g.cells[30 + x] == if (lock) 46u8 else 35u8)
+      var empty = false
+      for (y in 0u64 until 7u64) {
+        val c = g.cells[(if (lock) y else 6u64 - y) * 5 + x]
+        if (c == 46u8) { empty = true } else { demand(!empty); heights[x] = heights[x] + 1 }
+      }
+    }
+    if (lock) { locks.push(heights) } else { keys.push(heights) }
+  }
+  var count = 0i64
+  for (lock in locks) { for (key in keys) {
+    var fits = true
+    for (i in 0u64 until 5u64) { fits = fits && lock[i] + key[i] <= 5 }
+    if (fits) { count = count + 1 }
+  } }
+  count
+}
+
+partial fun solve(source: &String, day: U64, part: U64): String {
+  demand(day >= 1 && day <= 25 && part >= 1 && part <= 2 && (day != 25 || part == 1))
+  val s = source.replace("\r", "")
+  when (day) {
+    1u64 -> "${day01(s, part)}"
+    2u64 -> "${day02(s, part)}"
+    3u64 -> "${day03(s, part)}"
+    4u64 -> "${day04(s, part)}"
+    5u64 -> "${day05(s, part)}"
+    6u64 -> "${day06(s, part)}"
+    7u64 -> "${day07(s, part)}"
+    8u64 -> "${day08(s, part)}"
+    9u64 -> "${day09(s, part)}"
+    10u64 -> "${day10(s, part)}"
+    11u64 -> "${day11(s, part)}"
+    12u64 -> "${day12(s, part)}"
+    13u64 -> "${day13(s, part)}"
+    14u64 -> "${day14(s, part)}"
+    15u64 -> "${day15(s, part)}"
+    16u64 -> "${day16(s, part)}"
+    17u64 -> day17(s, part)
+    18u64 -> day18(s, part)
+    19u64 -> "${day19(s, part)}"
+    20u64 -> "${day20(s, part)}"
+    21u64 -> "${day21(s, part)}"
+    22u64 -> "${day22(s, part)}"
+    23u64 -> day23(s, part)
+    24u64 -> day24(s, part)
+    else -> "${day25(s)}"
+  }
+}
+
+partial fun testAdder() {
+  var source = ""
+  for (i in 0u64 until 4u64) {
+    val x = wire("x", i, 2)
+    val y = wire("y", i, 2)
+    source = "$source$x: 0\n$y: 0\n"
+  }
+  source = "$source\nx00 XOR y00 -> z00\nx00 AND y00 -> c01\n"
+  for (i in 1u64 until 4u64) {
+    val x = wire("x", i, 2)
+    val y = wire("y", i, 2)
+    val p = wire("p", i, 2)
+    val g = wire("g", i, 2)
+    val h = wire("h", i, 2)
+    val carry = wire("c", i, 2)
+    val sum = wire("z", i, 2)
+    val next = wire(if (i == 3) "z" else "c", i + 1, 2)
+    source =
+      "$source$x XOR $y -> $p\n$x AND $y -> $g\n$p XOR $carry -> $sum\n$p AND $carry -> $h\n$g OR $h -> $next\n"
+  }
+  val c = parseCircuit(source)
+  demand(repair(c, 0) == "")
+  var ids = Map<String, U64>()
+  for (i in 0u64 until c.names.len) { ids.set(c.names[i].share(), i) }
+  for (x in 0u64 until 16u64) { for (y in 0u64 until 16u64) {
+    var values = c.values.share()
+    for (bit in 0u64 until 4u64) {
+      values[ids.get(wire("x", bit, 2))!!] = ((x >> bit) & 1u64).checkedI64()
+      values[ids.get(wire("y", bit, 2))!!] = ((y >> bit) & 1u64).checkedI64()
+    }
+    val trial = c.copy(values = values)
+    demand(evaluate(trial) == x + y)
+  } }
+  val names = words("z00 z01 z02 z03 p01 g01 p02 g02")
+  var outputs = c.outputs.share()
+  for (pair in 0u64 until 4u64) {
+    val a = ids.get(names[pair * 2])!!
+    val b = ids.get(names[pair * 2 + 1])!!
+    for (i in 0u64 until outputs.len) { if (outputs[i] == a) { outputs[i] = b } else if (outputs[i] == b) { outputs[i] = a } }
+  }
+  val broken = c.copy(outputs = outputs)
+  demand(repair(broken, 4) == "g01,g02,p01,p02,z00,z01,z02,z03")
+}
+
+partial fun selfTest() {
+  testAdder()
+  demand(day01("1 3\n2 2\n3 3", 1) == 2 && day01("1 3\n2 2\n3 3", 2) == 8)
+  demand(day02("1 2 3\n3 2 1\n1 5 6\n1 2 7 3\n1 1", 1) == 2)
+  demand(day02("1 2 3\n3 2 1\n1 5 6\n1 2 7 3\n1 1", 2) == 5)
+  val mul = "mul(2,3)don't()mul(5,4)do()mul(3,7)mul(1000,2)"
+  demand(day03(mul, 1) == 47 && day03(mul, 2) == 27 && day03("mul(mul(2,3),4)mul(,2)", 1) == 6)
+  demand(day04(
+    "XMAS\n....\n....\n....",
+    1
+  ) == 1 && day04("M.S\n.A.\nM.S", 2) == 1 && day04("M.M\n.A.\nM.S", 2) == 0)
+  val updates = "1|2\n2|3\n\n1,5,2,4,3\n4,3,5,1,2"
+  demand(day05(updates, 1) == 2 && day05(updates, 2) == 1)
+  val trapped = ".....\n.###.\n.#^#.\n.###.\n....."
+  demand(day06(trapped, 1) == 1 && day06(trapped, 2) == 16)
+  val calibration = "5: 9 0 5\n0: 9 0\n10: 1 0\n3: 0 3\n100: 10 0"
+  demand(day07(calibration, 1) == 8 && day07(calibration, 2) == 118)
+  val antenna = "A....\n.....\n..A..\n.....\n....A"
+  demand(day08(antenna, 1) == 2 && day08(antenna, 2) == 5)
+  demand(day09("2333133121414131402", 1) == 1928 && day09("2333133121414131402", 2) == 2858)
+  demand(day09("12023", 2) == 12 && day09("0", 1) == 0)
+  demand(day10("0123456789", 1) == 1 && day10("0123456789", 2) == 1 && day10("000", 2) == 0)
+  demand(day11("125 17", 1) == 55312 && day11("125 17", 2) == 65601038650482)
+  demand(multiply("999999999999999999999999") == "2023999999999999999999997976")
+  var memo = hashMapOf<Stone, I64>()
+  demand(stones("1000", 1, memo) == 2)
+  demand(day12(
+    "AAAA\nBBCD\nBBCC\nEEEC",
+    1
+  ) == 140 && day12("AAAA\nBBCD\nBBCC\nEEEC", 2) == 80 && day12("AAA\nABA\nAAA", 2) == 68)
+  demand(cost(94, 34, 22, 67, 8400, 5400, 100) == 280 && cost(2, 2, 1, 1, 4, 4, -1) == 4)
+  demand(cost(
+    1,
+    1,
+    4,
+    4,
+    8,
+    8,
+    -1
+  ) == 2 && cost(0, 2, 0, 3, 0, 7, -1) == 7 && cost(2, 2, 4, 4, 3, 3, -1) == 0)
+  demand(day14("p=0,0 v=1,0\np=15,0 v=-1,0", 2) == 7 && day14("p=0,0 v=0,0", 2) == 0)
+  demand(day15(
+    "#####\n#@O.#\n#####\n\n>>",
+    1
+  ) == 103 && day15("#####\n#@O.#\n#####\n\n>>", 2) == 105)
+  demand(day15("#####\n#.#.#\n#.O.#\n#.@.#\n#####\n\n^", 2) == 204)
+  demand(day16(
+    "#####\n#E.S#\n#####",
+    1
+  ) == 2002 && day16("#######\n#.....#\n#S#.#E#\n#.....#\n#######", 2) == 12)
+  val vm = "Register A: 2024\nRegister B: 0\nRegister C: 0\n\nProgram: 0,3,5,4,3,0"
+  demand(day17(vm, 1) == "5,7,3,0" && day17(vm, 2) == "117440")
+  var loop = Buf<U64>()
+  loop.push(3u64); loop.push(0u64)
+  demand(runVm(loop, 1, 0, 0, 10) == null)
+  demand(day18("1,0\n0,1", 1) == "-1" && day18("1,0\n0,1", 2) == "0,1" && day18("0,0", 2) == "0,0")
+  demand(day19("a, aa\n\naaa\nb", 1) == 1 && day19("a, aa\n\naaa\nb", 2) == 3)
+  demand(cheatCount("S..\n##.\nE..", 2, 4) == 1 && day20("S.E", 2) == 0)
+  val codes = "029A\n980A\n179A\n456A\n379A"
+  demand(day21(codes, 1) == 126384 && day21(codes, 2) == 154115708116294)
+  demand(step(123) == 15887950u64 && day22(
+    "1\n2\n3\n2024",
+    1
+  ) == 37990510 && day22("1\n2\n3\n2024", 2) == 23)
+  val lan = "ta-aa\naa-bb\nbb-ta\nbb-cc\ncc-dd\ndd-bb"
+  demand(day23(lan, 1) == "1" && day23(lan, 2) == "aa,bb,ta")
+  val circuit = parseCircuit("x00: 1\ny00: 1\n\nx00 XOR y00 -> z00\nx00 AND y00 -> z01")
+  demand(evaluate(circuit) == 2u64 && repair(circuit, 0) == "")
+  val broken = parseCircuit("x00: 0\ny00: 1\n\nx00 XOR y00 -> z01\nx00 AND y00 -> z00")
+  demand(repair(broken, 1) == "z00,z01")
+  demand(day25("#####\n.....\n.....\n.....\n.....\n.....\n.....\n\n.....\n.....\n.....\n.....\n.....\n.....\n#####") == 1)
+  demand(day25("#####\n#####\n#####\n#####\n#####\n#####\n.....\n\n.....\n.....\n.....\n.....\n.....\n#####\n#####") == 0)
+}
+
+partial fun runPart(
+  inp: &mut In,
+  out: &mut Out,
+  err: &mut Out,
+  args: &Args,
+  day: U64,
+  part: U64
+): U8 {
+  if (args.len() != 0) { err.println(b"usage: solution < ../input.txt"); return 2u8 }
+  var input = Bytes()
+  var chunk = Bytes.zeros(65536)
+  var n = inp.read(chunk)
+  while (n > 0) { input.append(chunk.sub(0, n)); n = inp.read(chunk) }
+  val answer = solve(String(input), day, part)
+  out.println("CleverLang: $answer")
+  0u8
+}
+
+partial fun main(io: Io): U8 {
+  if (io.args.len() == 1 && io.args.bytes(0) == b"--self-test") {
+    selfTest()
+    io.out.println(b"PASS CleverLang self-tests")
+    return 0u8
+  }
+  if (io.args.len() != 2) { io.err.println(b"usage: solution DAY PART < input.txt"); return 2u8 }
+  val day = uval(String(io.args.bytes(0)))
+  val part = uval(String(io.args.bytes(1)))
+  var input = Bytes()
+  var chunk = Bytes.zeros(65536)
+  var n = io.inp.read(chunk)
+  while (n > 0) { input.append(chunk.sub(0, n)); n = io.inp.read(chunk) }
+  val answer = solve(String(input), day, part)
+  io.out.println("CleverLang: $answer")
+  0u8
+}

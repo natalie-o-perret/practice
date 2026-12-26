@@ -1,0 +1,162 @@
+namespace aoc2024
+
+pub fn main() fails { std.Malformed, std.Overflow, std.sys.IoError } {
+    provide { std.sys.Host } {
+        let args = std.os.args()
+        need(args.len() == 3)
+        let day = std.num.parse_u64(args[0])?
+        let part = std.num.parse_u64(args[1])?
+        let source = std.sys.Fs.read_text(args[2])?
+        let answer = solve(source, day, part)?
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $answer\n"))?
+    }
+}
+
+pub fn runPart(day: u64, part: u64) needs { std.sys.Fs, std.sys.Stdio } fails { std.Malformed, std.Overflow, std.sys.IoError } {
+    let input = std.sys.Fs.read_text("../input.txt")?
+    let answer = solve(input, day, part)?
+    std.sys.Stdio.write_out(std.bytes.of_str("Blood: $answer\n"))?
+}
+
+pub fn solve(source: str, day: u64, part: u64) -> str fails { std.Malformed, std.Overflow } {
+    need(day >= 1 && day <= 25 && part >= 1 && part <= 2 && (day != 25 || part == 1))
+    let s = source.replace("\r", "")
+    match day {
+        1 => "${d01.solve(s, part)?}",
+        2 => "${d02.solve(s, part)?}",
+        3 => "${d03.solve(s, part)}",
+        4 => "${d04.solve(s, part)}",
+        5 => "${d05.solve(s, part)?}",
+        6 => "${d06.solve(s, part)}",
+        7 => "${d07.solve(s, part)?}",
+        8 => "${d08.solve(s, part)}",
+        9 => "${d09.solve(s, part)}",
+        10 => "${d10.solve(s, part)}",
+        11 => "${d11.solve(s, part)}",
+        12 => "${d12.solve(s, part)}",
+        13 => "${d13.solve(s, part)?}",
+        14 => "${d14.solve(s, part)?}",
+        15 => "${d15.solve(s, part)}",
+        16 => "${d16.solve(s, part)}",
+        17 => d17.solve(s, part)?,
+        18 => d18.solve(s, part)?,
+        19 => "${d19.solve(s, part)}",
+        20 => "${d20.solve(s, part)}",
+        21 => "${d21.solve(s, part)?}",
+        22 => "${d22.solve(s, part)?}",
+        23 => d23.solve(s, part),
+        24 => d24.solve(s, part)?,
+        _ => "${d25.solve(s)}",
+    }
+}
+
+pub fn need(ok: bool) requires ok {}
+pub fn abs(n: i64) -> i64 { if n < 0 { -n } else { n } }
+pub fn gcd(a: i64, b: i64) -> i64 {
+    let x = abs(a)
+    let y = abs(b)
+    while y != 0 { let r = x % y; x = y; y = r }
+    x
+}
+pub fn lines(s: str) -> Vec<str> { s.lines().filter { l => !l.trim().is_empty() } }
+pub fn words(s: str) -> Vec<str> {
+    s.replace("\n", " ").replace("\t", " ").split(" ").filter { w => !w.is_empty() }
+}
+pub fn nums(s: str, sep: str) -> Vec<i64> fails { std.Malformed, std.Overflow } {
+    s.split(sep).map { x => std.num.parse_i64(x.trim())? }
+}
+pub fn numbers(s: str) -> Vec<i64> fails { std.Malformed, std.Overflow } {
+    words(s).map { x => std.num.parse_i64(x)? }
+}
+pub fn natural(s: str) -> i64 fails { std.Malformed, std.Overflow } {
+    need(!s.is_empty())
+    for c in s.chars() { need(c >= 48 && c <= 57) }
+    std.num.parse_i64(s)?
+}
+pub fn ints(n: u64, v: i64) -> Vec<i64> {
+    let out: Vec<i64> = []
+    for _ in 0..n { out.push(v) }
+    out
+}
+pub fn flags(n: u64) -> Vec<bool> {
+    let out: Vec<bool> = []
+    for _ in 0..n { out.push(false) }
+    out
+}
+@derive(Copy, Eq, Hash)
+pub struct Point { x: i64, y: i64 }
+pub fn add(p: Point, q: Point) -> Point { Point { x: p.x + q.x, y: p.y + q.y } }
+pub fn direction(d: u64) -> Point {
+    match d { 0 => Point { x: 1, y: 0 }, 1 => Point { x: 0, y: 1 }, 2 => Point { x: -1, y: 0 }, _ => Point { x: 0, y: -1 } }
+}
+pub struct Grid { cells: Vec<u8>, w: i64, h: i64 }
+pub fn grid(s: str) -> Grid {
+    let rows = s.lines()
+    need(!rows.is_empty() && !rows[0].is_empty())
+    let w = rows[0].len()
+    let cells: Vec<u8> = []
+    for row in rows {
+        need(row.len() == w)
+        for i in 0..w { need(row.byte(i) < 128); cells.push(row.byte(i)) }
+    }
+    Grid { cells: move cells, w: w.to_i64(), h: rows.len().to_i64() }
+}
+pub fn inside(g: Grid, p: Point) -> bool { p.x >= 0 && p.y >= 0 && p.x < g.w && p.y < g.h }
+pub fn index(g: Grid, p: Point) -> u64 { (p.y * g.w + p.x).to_u64() }
+pub fn at(g: Grid, p: Point) -> u8 { if inside(g, p) { g.cells[index(g, p)] } else { 0 } }
+pub fn position(g: Grid, i: u64) -> Point { Point { x: i.to_i64() % g.w, y: i.to_i64() / g.w } }
+pub fn endpoint(g: Grid, c: u8) -> u64 {
+    let found = g.cells.len()
+    for i in 0..g.cells.len() { if g.cells[i] == c { need(found == g.cells.len()); found = i } }
+    need(found < g.cells.len())
+    found
+}
+pub fn maze(s: str) -> Grid {
+    let g = grid(s)
+    for c in g.cells { need(c == 35 || c == 46 || c == 83 || c == 69) }
+    let _ = endpoint(g, 83)
+    let _ = endpoint(g, 69)
+    g
+}
+pub fn bfs(g: Grid, start: u64) -> Vec<i64> {
+    let dist = ints(g.cells.len(), -1)
+    let q: Vec<u64> = [start]
+    dist[start] = 0
+    let head: u64 = 0
+    while head < q.len() {
+        let i = q[head]
+        head = head + 1
+        for d in 0..4 {
+            let p = add(position(g, i), direction(d))
+            if inside(g, p) && at(g, p) != 35 {
+                let j = index(g, p)
+                if dist[j] < 0 { dist[j] = dist[i] + 1; q.push(j) }
+            }
+        }
+    }
+    dist
+}
+pub fn heap_push(mut q: Vec<(i64, u64)>, cost: i64, state: u64) {
+    q.push((cost, state))
+    let i = q.len() - 1
+    while i > 0 {
+        let parent = (i - 1) / 2
+        if q[parent].0 <= q[i].0 { break }
+        q.swap(i, parent)
+        i = parent
+    }
+}
+pub fn heap_pop(mut q: Vec<(i64, u64)>) -> (i64, u64) {
+    let result = q[0]
+    q.swap(0, q.len() - 1)
+    q.truncate(q.len() - 1)
+    let i: u64 = 0
+    while 2 * i + 1 < q.len() {
+        let child = 2 * i + 1
+        if child + 1 < q.len() && q[child + 1].0 < q[child].0 { child = child + 1 }
+        if q[i].0 <= q[child].0 { break }
+        q.swap(i, child)
+        i = child
+    }
+    result
+}
