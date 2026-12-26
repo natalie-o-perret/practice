@@ -1,0 +1,95 @@
+namespace aoc2022
+
+pub fn main() fails { std.Malformed, std.Overflow, std.sys.IoError } {
+    provide { std.sys.Host } {
+        let args = std.os.args()
+        demand(args.len() == 3)
+        let day = std.num.parse_u64(args[0])?
+        let part = std.num.parse_u64(args[1])?
+        let input = std.sys.Fs.read_text(args[2])?
+        let answer = solve(input, day, part)
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $answer\n"))?
+    }
+}
+
+pub fn runPart(day: u64, part: u64) needs { std.sys.Fs, std.sys.Stdio } fails { std.Malformed, std.sys.IoError } {
+    let input = std.sys.Fs.read_text("../input.txt")?
+    let answer = solve(input, day, part)
+    std.sys.Stdio.write_out(std.bytes.of_str("Blood: $answer\n"))?
+}
+
+pub fn solve(s: str, day: u64, part: u64) -> str {
+    demand(day >= 1 && day <= 25 && part >= 1 && part <= 2 && (day != 25 || part == 1))
+    match day {
+        1 => day01(s, part), 2 => day02(s, part), 3 => day03(s, part),
+        4 => day04(s, part), 5 => day05(s, part), 6 => day06(s, part),
+        7 => day07(s, part), 8 => day08(s, part), 9 => day09(s, part),
+        10 => day10(s, part), 11 => day11(s, part), 12 => day12(s, part),
+        13 => day13(s, part), 14 => day14(s, part), 15 => day15(s, part),
+        16 => day16(s, part), 17 => day17(s, part), 18 => day18(s, part),
+        19 => day19(s, part), 20 => day20(s, part), 21 => day21(s, part),
+        22 => day22(s, part), 23 => day23(s, part), 24 => day24(s, part),
+        _ => day25(s, part),
+    }
+}
+
+fn demand(ok: bool) { assert ok }
+fn low(a: i64, b: i64) -> i64 { if a < b { a } else { b } }
+fn high(a: i64, b: i64) -> i64 { if a > b { a } else { b } }
+fn abs(a: i64) -> i64 { if a < 0 { -a } else { a } }
+fn sign(a: i64) -> i64 { if a < 0 { -1 } else if a > 0 { 1 } else { 0 } }
+fn modulo(a: i64, b: i64) -> i64 { ((a % b) + b) % b }
+fn gcd(a: i64, b: i64) -> i64 {
+    let x = abs(a)
+    let y = abs(b)
+    while y != 0 { let r = x % y; x = y; y = r }
+    x
+}
+fn number(s: str) -> i64 {
+    try { std.num.parse_i64(s)? } catch {
+        std.Malformed { .. } | std.Overflow { .. } => { demand(false); 0 },
+    }
+}
+fn natural(s: str) -> i64 {
+    demand(!s.is_empty())
+    for i in 0..s.len() { demand(s.byte(i) >= 48 && s.byte(i) <= 57) }
+    number(s)
+}
+fn text(s: str, a: u64, b: u64) -> str { s[a..b].clone() }
+fn byte(s: str, i: u64) -> i64 { s.byte(i).to_i64() }
+fn rows(s: str) -> Vec<str> {
+    let out: Vec<str> = []
+    for row in s.lines() { if !row.trim().is_empty() { out.push(row.trim()) } }
+    out
+}
+fn split(s: str, sep: str) -> Vec<str> { s.split(sep) }
+fn words(s: str) -> Vec<str> {
+    let out: Vec<str> = []
+    for word in s.replace("\t", " ").split(" ") { if !word.is_empty() { out.push(word.clone()) } }
+    out
+}
+fn numbers(s: str) -> Vec<i64> {
+    let out: Vec<i64> = []
+    let i: u64 = 0
+    while i < s.len() {
+        if (byte(s, i) >= 48 && byte(s, i) <= 57) || (byte(s, i) == 45 && i + 1 < s.len() && byte(s, i + 1) >= 48 && byte(s, i + 1) <= 57) {
+            let a = i
+            i = i + 1
+            while i < s.len() && byte(s, i) >= 48 && byte(s, i) <= 57 { i = i + 1 }
+            out.push(number(text(s, a, i)))
+        } else { i = i + 1 }
+    }
+    out
+}
+fn ints(n: u64, value: i64) -> Vec<i64> { Vec.filled(n, value) }
+fn get(m: Map<str, i64>, key: str, fallback: i64) -> i64 { m.lookup(key) ?? fallback }
+@derive(Copy, Eq, Hash)
+struct Point { x: i64, y: i64, z: i64 }
+fn point(x: i64, y: i64, z: i64) -> Point { Point { x, y, z } }
+fn plus(a: Point, b: Point) -> Point { point(a.x + b.x, a.y + b.y, a.z + b.z) }
+fn neg(a: Point) -> Point { point(-a.x, -a.y, -a.z) }
+fn delta(d: u64) -> Point {
+    if d == 0 { point(1, 0, 0) } else if d == 1 { point(0, 1, 0) }
+    else if d == 2 { point(-1, 0, 0) } else if d == 3 { point(0, -1, 0) }
+    else if d == 4 { point(0, 0, 1) } else { point(0, 0, -1) }
+}

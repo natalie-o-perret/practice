@@ -1,0 +1,5 @@
+Package {
+    name: "aoc2022"
+    src: "."
+    deps: [Dep { name: "rational", source: .Blood }]
+}
