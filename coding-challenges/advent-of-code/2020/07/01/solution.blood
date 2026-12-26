@@ -1,0 +1,7 @@
+namespace aoc2020.day07.part01
+
+pub fn main() fails { std.Malformed, std.Overflow, std.sys.IoError, aoc2020.Unsupported } {
+    provide { std.sys.SystemFs, std.sys.SystemStdio } {
+        aoc2020.runPart(7, 1)?
+    }
+}

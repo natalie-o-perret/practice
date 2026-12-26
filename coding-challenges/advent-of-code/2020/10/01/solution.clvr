@@ -1,0 +1,5 @@
+import aoc2020.runPart
+
+@limits(heap = 256 MiB)
+
+partial fun main(io: Io): U8 = runPart(io.inp, io.out, io.err, io.args, 10u64, 1u64)
