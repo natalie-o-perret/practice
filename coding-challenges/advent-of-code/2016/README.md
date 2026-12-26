@@ -18,7 +18,7 @@ Zig uses the shared runner's `year` module from `common.zig`.
 Blood shares year-root `blood_*.blood` sources through `package.blood`.
 CleverLang imports the year-root `common.clvr` package through each part's `clever.toml`.
 Both native languages have a `solution` entry beside the other languages in all 49 part directories.
-Blood part entries declare and provide only filesystem and stdio services because whole-host wiring is restricted to the manifest's entry.
+Blood part entries provide only filesystem and stdio services and delegate input reading and answer printing to the shared `runPart` helper.
 CleverLang part entries destructure `Io` and pass individual capabilities to `runPart`, since only `main` can receive `Io`.
 
 Assembunny optimisations recognise the current instructions and validate positive, independent loop counters before skipping any work.
@@ -40,7 +40,6 @@ Go requires the repository's Go 1.27 toolchain.
 Use `ERL_FLAGS="+S 2:2"`, a private Zig cache, and the slot-0 lock when checking alongside other years.
 
 From the year directory, run `blood check`, `blood test` and `blood lint`.
-Blood 0.0.19 reports 98 `unused_needs` advice messages for the required part-entry service declarations.
 Run a Blood part from its directory with `blood run --release aoc2016.day01.part01.main`, adjusting the day and part.
 Blood file mode is standalone and does not load the shared package.
 
@@ -49,4 +48,6 @@ Build its shared CLI with `clever c common.clvr --exe --release -o build/cleverl
 From a part directory, build `clever c solution.clvr --exe --release -o ../../build/cleverlang-part` and run `../../build/cleverlang-part < ../input.txt`.
 Create `build/` before compiling, and serialise heavyweight builds with `flock /tmp/opencode/aoc-native-build.lock` when checking alongside other years.
 
-The shared CLIs remain available for differential checks: Blood takes `DAY PART INPUT_PATH`, and CleverLang takes `DAY PART` with input on stdin.
+The Blood package has multiple entries, so select its shared CLI explicitly with `blood run --release aoc2016.main -- DAY PART INPUT_PATH`.
+To build that CLI, run `blood build --release aoc2016.main -o build/blood-solution`.
+The shared CleverLang CLI takes `DAY PART` with input on stdin.

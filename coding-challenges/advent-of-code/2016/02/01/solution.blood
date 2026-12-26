@@ -1,9 +1,7 @@
 namespace aoc2016.day02.part01
 
-pub fn main() needs { std.sys.Fs, std.sys.Stdio } fails { std.Malformed, std.sys.IoError } {
+pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        let input = std.sys.Fs.read_text("../input.txt")?
-        let answer = aoc2016.solve(input, 2, 1)
-        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $answer\n"))?
+        aoc2016.runPart(2, 1)?
     }
 }

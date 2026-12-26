@@ -12,6 +12,12 @@ pub fn main() fails { std.Malformed, std.Overflow, std.sys.IoError } {
     }
 }
 
+pub fn runPart(day: u64, part: u64) needs { std.sys.Fs, std.sys.Stdio } fails { std.Malformed, std.sys.IoError } {
+    let input = std.sys.Fs.read_text("../input.txt")?
+    let answer = solve(input, day, part)
+    std.sys.Stdio.write_out(std.bytes.of_str("Blood: $answer\n"))?
+}
+
 pub fn demand(ok: bool) requires ok {}
 pub fn number(s: str) -> i64 {
     try { std.num.parse_i64(s)? } catch {
