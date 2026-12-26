@@ -1,0 +1,9 @@
+import aoc2018.runPart
+
+partial fun main(io: Io): U8 {
+  var inp = io.inp
+  var out = io.out
+  var err = io.err
+  val args = io.args
+  runPart(inp, out, err, args, 1u64, 2u64)
+}

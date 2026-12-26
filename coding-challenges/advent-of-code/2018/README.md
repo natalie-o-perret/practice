@@ -8,6 +8,39 @@ Each part reads `../input.txt` from its own directory.
 Its `run_all.sh` uses the shared native runner.
 `examples.json` contains public examples and synthetic regression cases, not personal inputs.
 
+## Blood and CleverLang
+
+All 49 parts have `solution.blood` and `solution.clvr` beside the other languages.
+Shared Blood sources and native tests live in `blood_*.blood`, with `package.blood` at the year root.
+`common.clvr` contains the shared CleverLang solver and native self-tests.
+Each part's `clever.toml` imports the year package through `../..`.
+The CleverLang entries bind individual stream and argument capabilities because only `main` can receive `Io`.
+
+From a part directory, run Blood's package entry, for example:
+
+```sh
+blood run --release aoc2018.day01.part01.main
+```
+
+Compile the CleverLang entry from that same directory, then pass the input on stdin:
+
+```sh
+mkdir -p build
+clever c solution.clvr --exe --release -o build/solution
+build/solution < ../input.txt
+```
+
+From the year root, `blood check`, `blood test` and `blood lint` cover the native package.
+The Blood package has multiple entries, so name the shared CLI explicitly:
+
+```sh
+blood run --release aoc2018.main -- DAY PART INPUT_PATH
+blood build --release aoc2018.main -o build/blood-solution
+```
+
+Compile `common.clvr` to retain the CleverLang `DAY PART` stdin CLI and `--self-test` mode.
+Both languages retain the exactness and unsupported-program limits below.
+
 ## Exactness notes
 
 - Day 10 checks all position-line crossings, chooses the earliest minimum bounding-box area, and renders the occupied cells as `#`.
