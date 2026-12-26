@@ -11,7 +11,7 @@ Entry files sit directly in each part folder: `solution.blood`, `solution.clvr`,
 The original eight languages cover all 513 computational parts from 2015 through
 2025. Blood and CleverLang each cover 512 parts across the same years.
 2020 day 25 is explicitly unsupported in those two ports and exits with an error.
-It is not counted as solved or silently skipped.
+It is not counted as solved or silently skipped, including in the default run.
 
 | Years | Parts per original language | Blood | CleverLang |
 | --- | ---: | ---: | ---: |
@@ -36,7 +36,7 @@ bash advent-of-code/2015/01/01/run_all.sh python gleam
 ```
 
 Available names: `fsharp`, `csharp`, `python`, `clojure`, `rust`, `zig`, `go`, `gleam`,
-`blood`, `cleverlang`. The default remains the original eight languages.
+`blood`, `cleverlang`. Without language arguments, the runner runs all ten.
 Missing tools and failed assertions stop the runner rather than being silently skipped.
 F# scripts run with `DEBUG` defined so their `assert` checks actually execute.
 
@@ -44,7 +44,6 @@ F# scripts run with `DEBUG` defined so their `assert` checks actually execute.
 
 Each part has a local `solution.blood`. Its entry reads `../input.txt` and uses
 the year's shared `blood_*.blood` helpers and root `package.blood`.
-Blood is opt-in, so the existing default stays unchanged.
 Missing code or tools fail rather than falling back to another language.
 
 ```sh
@@ -72,7 +71,7 @@ bash ../stage_blood_package.sh "$PWD" lint
 
 ### CleverLang port
 
-CleverLang 0.4.2 is also opt-in. Each part has a local `solution.clvr` and
+Use CleverLang 0.4.2. Each part has a local `solution.clvr` and
 `clever.toml`, using the year's shared `common.clvr` and the bundled standard library.
 
 ```sh
