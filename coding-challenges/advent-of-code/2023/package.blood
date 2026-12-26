@@ -1,5 +1,4 @@
 Package {
     name: "aoc2023"
     src: "."
-    entry: "aoc2023.main"
 }

@@ -66,8 +66,9 @@ Go uses 64-bit counters for bounded puzzle totals.
 Gleam uses Erlang's standard `json` module for assertion fixtures, requiring otp 27 or later.
 
 From the year root, run `blood check`, `blood test` and `blood lint`.
-Blood 0.0.19 requires explicit `needs` and providers for nested entries. Its linter reports these declarations as unused, but removing them fails `blood check`.
-The shared Blood CLI remains `aoc2023.main DAY PART INPUT_PATH`.
+The Blood package leaves `entry` unset so the shared CLI and part mains are independent program roots.
+Run the shared CLI with `blood run --release aoc2023.main -- DAY PART INPUT_PATH`.
+Build it with `blood build --release aoc2023.main -o build/blood-solution`, then run `build/blood-solution DAY PART INPUT_PATH`.
 CleverLang 0.4.2 provides its bundled stdlib automatically.
 Check `common.clvr` and each part entry with `clever check`, and check formatting with `clever fmt --check`.
 Compile the shared CLI with `clever c common.clvr --exe -o build/cleverlang-solution`.
