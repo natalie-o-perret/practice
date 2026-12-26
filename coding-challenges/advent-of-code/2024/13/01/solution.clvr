@@ -1,0 +1,9 @@
+import aoc2024.runPart
+
+partial fun main(io: Io): U8 {
+  var inp = io.inp
+  var out = io.out
+  var err = io.err
+  val args = io.args
+  runPart(inp, out, err, args, 13u64, 1u64)
+}

@@ -2,6 +2,8 @@
 
 # Source this script, then call run_all_solutions "Title" [languages...].
 
+aoc_runner_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
+
 run_solution() (
     set -euo pipefail
     case "$1" in
@@ -29,29 +31,37 @@ run_solution() (
             fi
             ;;
         go) GOTOOLCHAIN=local go run solution.go ;;
-        gleam) gleam run -m solution ;;
+        gleam) bash "$aoc_runner_dir/run_gleam.sh" ;;
         blood)
-            if [[ ! -f ../../blood/package.blood ]]; then
-                echo "Missing Blood package: ../../blood/package.blood" >&2
+            if [[ ! -f solution.blood ]]; then
+                echo "Missing Blood solution: solution.blood" >&2
                 exit 2
             fi
             day=$(basename -- "$(dirname -- "$PWD")")
             part=${PWD##*/}
-            input="$PWD/../input.txt"
-            cd -- ../../blood
-            blood run --release -- "$day" "$part" "$input"
+            year_dir=$(dirname -- "$(dirname -- "$PWD")")
+            year=${year_dir##*/}
+            entry="aoc${year}.day${day}.part${part}.main"
+            links=$(find "$year_dir" -type d \( -name .blood -o -name build \) -prune -o -type l -print -quit)
+            if [[ -n "$links" ]]; then
+                build_dir=$(mktemp -d)
+                trap 'rm -rf -- "$build_dir"' EXIT
+                bash "$aoc_runner_dir/stage_blood_package.sh" "$year_dir" \
+                    build --release "$entry" -o "$build_dir/solution" >&2
+                "$build_dir/solution"
+            else
+                blood run --release "$entry"
+            fi
             ;;
         cleverlang)
-            if [[ ! -f ../../cleverlang/solution.clvr ]]; then
-                echo "Missing CleverLang solution: ../../cleverlang/solution.clvr" >&2
+            if [[ ! -f solution.clvr ]]; then
+                echo "Missing CleverLang solution: solution.clvr" >&2
                 exit 2
             fi
             build_dir=$(mktemp -d)
             trap 'rm -rf -- "$build_dir"' EXIT
-            clever c ../../cleverlang/solution.clvr --exe --release -o "$build_dir/solution"
-            day=$(basename -- "$(dirname -- "$PWD")")
-            part=${PWD##*/}
-            "$build_dir/solution" "$day" "$part" < ../input.txt
+            clever c solution.clvr --exe --release -o "$build_dir/solution"
+            "$build_dir/solution" < ../input.txt
             ;;
         *) echo "Unknown language: $1" >&2; exit 2 ;;
     esac

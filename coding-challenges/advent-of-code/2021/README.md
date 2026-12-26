@@ -2,13 +2,19 @@
 
 [Official calendar](https://adventofcode.com/2021).
 
-Days 1-24 have both parts in Python, F#, C#, Clojure, Rust, Zig, Go and Gleam. Day 25 has its computational part 1 only: 49 parts and 392 native entrypoints.
+Days 1-24 have both parts in Python, F#, C#, Clojure, Rust, Zig, Go, Gleam, Blood and CleverLang. Day 25 has its computational part 1 only: 49 parts and 490 native entrypoints.
 
 Put your input in `DD/input.txt`, then run `DD/PP/run_all.sh`. Pass language names to select a subset, for example `01/01/run_all.sh python go`. Inputs are not included.
 
-The two parts share native, year-local algorithms. Python helpers are in `python/`, Go in `golang/`, F# in `fsharp/`, C# in `csharp/`, Clojure in `clojure/`, and Gleam in `gleam/`. Rust uses `rust.rs` and Zig uses `common.zig`. No solver calls another language.
+The two parts share native, year-local algorithms. Python helpers are in `python/`, Go in `golang/`, F# in `fsharp/`, C# in `csharp/`, Clojure in `clojure/`, and Gleam in `gleam/`. Rust uses `rust.rs`, Zig uses `common.zig`, Blood uses `blood_*.blood`, and CleverLang uses `common.clvr`. No solver calls another language.
 
-`examples.json` covers every computational part. Every entrypoint also runs small assertions before reading its input. Python and Go have additional oracle tests for scanner rotations, trajectories, image backgrounds and signed cuboids.
+Blood and CleverLang have `solution.blood` and `solution.clvr` in every `DD/PP/` directory. From a part directory, run `blood run --release aoc2021.dayDD.partPP.main` to read `../input.txt`. For CleverLang, create `build/` with `mkdir -p build`, build with `clever c solution.clvr --exe -o build/solution`, then run `build/solution < ../input.txt`. Its local `clever.toml` imports the year package.
+
+Blood's nested mains wire filesystem and stdout providers for the shared `runPart` helper. Its manifest leaves `entry` unset so every named part's `main` can wire those providers. The shared CLI remains `aoc2021.main`. CleverLang passes stdin, stdout and arguments separately to `runPart`, since only `main` may accept `Io`. Imported record maps and sets use the bundled hash collections, with sorted iteration to preserve the original order, because CleverLang 0.4.2 cannot generate built-in collection helpers for imported record types.
+
+For native checks, run `blood check`, `blood test` and `blood lint` from this directory. Create `build/` with `mkdir -p build`, then build the shared CLIs with `blood build --release aoc2021.main -o build/blood-solution` and `clever c common.clvr --exe -o build/cleverlang-solution`. Blood accepts `DAY PART INPUT_PATH`, CleverLang accepts `DAY PART` with stdin or `--self-test`. Run `python verify_native.py` after building both CLIs for shared examples, differential cases and rejection checks, without changing puzzle inputs.
+
+`examples.json` covers every computational part. The older-language entrypoints run small assertions before reading their input. Blood and CleverLang keep their native test suites. Python and Go have additional oracle tests for scanner rotations, trajectories, image backgrounds and signed cuboids.
 
 ## Explicit guards and limits
 

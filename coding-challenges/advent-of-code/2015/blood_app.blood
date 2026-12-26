@@ -1,0 +1,69 @@
+namespace aoc2015
+
+pub fn main() fails { std.Malformed, std.Overflow, std.sys.IoError } {
+    provide { std.sys.Host } {
+        let args = std.os.args()
+        if args.len() != 3 { fail std.Malformed { at: 0 } }
+        let day = std.num.parse_u64(args[0])?
+        let part = std.num.parse_u64(args[1])?
+        let input = std.sys.Fs.read_text(args[2])?
+        let answer = solve(input, day, part)?
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $answer\n"))?
+    }
+}
+
+pub fn runPart(day: u64, part: u64) needs { std.sys.Fs, std.sys.Stdio } fails { std.Malformed, std.Overflow, std.sys.IoError } {
+    let input = std.sys.Fs.read_text("../input.txt")?
+    let answer = solve(input, day, part)?
+    std.sys.Stdio.write_out(std.bytes.of_str("Blood: $answer\n"))?
+}
+
+pub fn solve(source: str, day: u64, part: u64) -> str fails { std.Malformed, std.Overflow } {
+    if part < 1 || part > 2 || (day == 25 && part != 1) {
+        fail std.Malformed { at: 0 }
+    }
+    match day {
+        1 => "${d01.solve(source, part)}",
+        2 => "${d02.solve(source, part)?}",
+        3 => "${d03.solve(source, part)?}",
+        4 => "${d04.solve(source, part)}",
+        5 => "${d05.solve(source, part)}",
+        6 => "${d06.solve(source, part)?}",
+        7 => "${d07.solve(source, part)?}",
+        8 => "${d08.solve(source, part)?}",
+        9 => "${d09.solve(source, part)?}",
+        10 => "${d10.solve(source, part)?}",
+        11 => d11.solve(source, part)?,
+        12 => "${d12.solve(source, part)?}",
+        13 => "${d13.solve(source, part)?}",
+        14 => "${d14.solve(source, part)?}",
+        15 => "${d15.solve(source, part)?}",
+        16 => "${d16.solve(source, part)?}",
+        17 => "${d17.solve(source, part)?}",
+        18 => "${d18.solve(source, part)?}",
+        19 => "${d19.solve(source, part)?}",
+        20 => "${d20.solve(source, part)?}",
+        21 => "${d21.solve(source, part)?}",
+        22 => "${d22.solve(source, part)?}",
+        23 => "${d23.solve(source, part)?}",
+        24 => "${d24.solve(source, part)?}",
+        25 => "${d25.solve(source)?}",
+        _ => fail std.Malformed { at: 0 },
+    }
+}
+
+pub fn words(source: str) -> Vec<str> {
+    source.replace("\t", " ").split(" ").filter { word => !word.is_empty() }
+}
+
+pub fn lines(source: str) -> Vec<str> {
+    source.lines().map { line => line.trim() }.filter { line => !line.is_empty() }
+}
+
+pub fn natural(source: str) -> i64 fails { std.Malformed, std.Overflow } {
+    if source.is_empty() { fail std.Malformed { at: 0 } }
+    for c in source.chars() {
+        if c < 48 || c > 57 { fail std.Malformed { at: 0 } }
+    }
+    std.num.parse_i64(source)?
+}

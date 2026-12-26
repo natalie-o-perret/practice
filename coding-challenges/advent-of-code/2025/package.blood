@@ -1,0 +1,5 @@
+Package {
+    name: "aoc2025"
+    src: "."
+    deps: [Dep { name: "uint", source: .Blood }]
+}

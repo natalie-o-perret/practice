@@ -1,0 +1,3 @@
+import aoc2022.runPart
+
+partial fun main(io: Io): U8 = runPart(io.inp, io.out, io.err, io.args, 16u64, 1u64)

@@ -1,0 +1,4 @@
+Package {
+    name: "aoc2015"
+    src: "."
+}

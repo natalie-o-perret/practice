@@ -1,0 +1,8 @@
+import aoc2023.runPart
+
+partial fun main(io: Io): U8 {
+  if (io.args.len() != 0) { io.err.println(b"usage: solution < ../input.txt"); return 2u8 }
+  var inp = io.inp
+  var out = io.out
+  runPart(inp, out, 14u64, 1u64)
+}

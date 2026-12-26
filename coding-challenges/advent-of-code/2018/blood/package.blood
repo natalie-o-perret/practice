@@ -1,4 +1,0 @@
-Package {
-    name: "aoc2018"
-    entry: "aoc2018.main"
-}

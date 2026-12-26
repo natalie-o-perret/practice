@@ -1,0 +1,402 @@
+namespace aoc2021
+
+pub fn main() fails { std.Malformed, std.Overflow, std.sys.IoError } {
+    provide { std.sys.Host } {
+        let args = std.os.args()
+        if args.len() != 3 { fail std.Malformed { at: 0 } }
+        let day = std.num.parse_u64(args[0])?
+        let part = std.num.parse_u64(args[1])?
+        let source = std.sys.Fs.read_text(args[2])?
+        let answer = solve(source, day, part)
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $answer\n"))?
+    }
+}
+
+pub fn runPart(day: u64, part: u64) needs { std.sys.Fs, std.sys.Stdio } fails { std.Malformed, std.sys.IoError } {
+    let input = std.sys.Fs.read_text("../input.txt")?
+    let answer = solve(input, day, part)
+    std.sys.Stdio.write_out(std.bytes.of_str("Blood: $answer\n"))?
+}
+
+pub fn solve(s: str, day: u64, part: u64) -> str {
+    demand(day >= 1 && day <= 25 && part >= 1 && part <= 2 && (day != 25 || part == 1))
+    demand(!s.trim().is_empty())
+    match day {
+        1 => "${day01(s, part)}", 2 => "${day02(s, part)}", 3 => "${day03(s, part)}",
+        4 => "${day04(s, part)}", 5 => "${day05(s, part)}", 6 => "${day06(s, part)}",
+        7 => "${day07(s, part)}", 8 => "${day08(s, part)}", 9 => "${day09(s, part)}",
+        10 => "${day10(s, part)}", 11 => "${day11(s, part)}", 12 => "${day12(s, part)}",
+        13 => day13(s, part), 14 => "${day14(s, part)}", 15 => "${day15(s, part)}",
+        16 => "${day16(s, part)}", 17 => "${day17(s, part)}", 18 => "${day18(s, part)}",
+        19 => "${day19(s, part)}", 20 => "${day20(s, part)}", 21 => "${day21(s, part)}",
+        22 => "${day22(s, part)}", 23 => "${day23(s, part)}", 24 => day24(s, part),
+        _ => "${day25(s)}",
+    }
+}
+
+fn demand(ok: bool) { assert ok }
+fn low(a: i64, b: i64) -> i64 { if a < b { a } else { b } }
+fn high(a: i64, b: i64) -> i64 { if a > b { a } else { b } }
+fn abs(a: i64) -> i64 { if a < 0 { -a } else { a } }
+fn sign(a: i64) -> i64 { if a < 0 { -1 } else { if a > 0 { 1 } else { 0 } } }
+fn number(s: str) -> i64 {
+    try { std.num.parse_i64(s)? } catch {
+        std.Malformed { .. } | std.Overflow { .. } => { demand(false); 0 },
+    }
+}
+fn lines(s: str) -> Vec<str> { s.lines().map { row => row.trim() }.filter { row => !row.is_empty() } }
+fn words(s: str) -> Vec<str> { s.replace("\t", " ").split(" ").filter { x => !x.is_empty() } }
+fn nums(s: str, sep: str) -> Vec<i64> {
+    let result: Vec<i64> = []
+    for f in s.trim().split(sep) { result.push(number(f.trim())) }
+    result
+}
+fn ints(n: u64, value: i64) -> Vec<i64> {
+    let result: Vec<i64> = []
+    for i in 0..n { result.push(value) }
+    result
+}
+fn state_key(a: Vec<i64>) -> str {
+    let result = ""
+    for n in a { result.push("$n,") }
+    result
+}
+fn naturals(s: str) -> Vec<i64> {
+    let out: Vec<i64> = []
+    for row in lines(s) { let n = number(row); demand(n >= 0); out.push(n) }
+    demand(out.len() > 0)
+    out
+}
+fn grid(s: str) -> Vec<Vec<i64>> {
+    let out: Vec<Vec<i64>> = []
+    let width: u64 = 0
+    for row in lines(s) {
+        if width == 0 { width = row.len() }
+        demand(row.len() == width)
+        let cells: Vec<i64> = []
+        for i in 0..width { let c = row.byte(i); demand(c >= 48 && c <= 57); cells.push((c - 48).to_i64()) }
+        out.push(move cells)
+    }
+    demand(out.len() > 0)
+    out
+}
+@derive(Copy, Eq, Hash)
+struct Point { x: i64, y: i64, z: i64 }
+fn point(x: i64, y: i64) -> Point { Point { x, y, z: 0 } }
+fn add(a: Point, b: Point) -> Point { Point { x: a.x + b.x, y: a.y + b.y, z: a.z + b.z } }
+fn sub(a: Point, b: Point) -> Point { Point { x: a.x - b.x, y: a.y - b.y, z: a.z - b.z } }
+
+@derive(Copy)
+struct Item { cost: i64, key: u64 }
+fn push(mut q: Vec<Item>, cost: i64, key: u64) {
+    q.push(Item { cost, key })
+    let i = q.len() - 1
+    while i > 0 {
+        let p = (i - 1) / 2
+        if q[p].cost <= q[i].cost { break }
+        q.swap(i, p)
+        i = p
+    }
+}
+fn pop(mut q: Vec<Item>) -> Item {
+    let result = q[0]
+    q.swap(0, q.len() - 1)
+    q.truncate(q.len() - 1)
+    let i: u64 = 0
+    while 2 * i + 1 < q.len() {
+        let child = 2 * i + 1
+        if child + 1 < q.len() && q[child + 1].cost < q[child].cost { child = child + 1 }
+        if q[i].cost <= q[child].cost { break }
+        q.swap(i, child)
+        i = child
+    }
+    result
+}
+
+fn day01(s: str, part: u64) -> i64 {
+    let a = naturals(s)
+    let gap: u64 = if part == 1 { 1 } else { 3 }
+    let total: i64 = 0
+    for i in gap..a.len() { if a[i] > a[i - gap] { total = total + 1 } }
+    total
+}
+fn day02(s: str, part: u64) -> i64 {
+    let x: i64 = 0
+    let y: i64 = 0
+    let aim: i64 = 0
+    for row in lines(s) {
+        let f = words(row)
+        demand(f.len() == 2)
+        let n = number(f[1])
+        demand(n >= 0)
+        if f[0] == "forward" { x = x + n; y = y + aim * n }
+        else { demand(f[0] == "down" || f[0] == "up"); aim = aim + if f[0] == "down" { n } else { -n } }
+    }
+    x * if part == 1 { aim } else { y }
+}
+fn rating(rows: Vec<str>, oxygen: bool) -> i64 {
+    let a = rows.clone()
+    let width = a[0].len()
+    for i in 0..width {
+        if a.len() > 1 {
+            let ones: u64 = 0
+            for row in a { if row.byte(i) == 49 { ones = ones + 1 } }
+            let zeros = a.len() - ones
+            let keep: u8 = if zeros == 0 { 49 } else { if ones == 0 { 48 } else { if (ones >= zeros) == oxygen { 49 } else { 48 } } }
+            let next: Vec<str> = []
+            for row in a { if row.byte(i) == keep { next.push(row.clone()) } }
+            a = move next
+        }
+    }
+    let n: i64 = 0
+    for i in 0..width { n = n * 2 + (a[0].byte(i) - 48).to_i64() }
+    n
+}
+fn day03(s: str, part: u64) -> i64 {
+    let rows = lines(s)
+    demand(rows.len() > 0 && rows[0].len() > 0 && rows[0].len() < 63)
+    let width = rows[0].len()
+    for row in rows { demand(row.len() == width); for i in 0..width { demand(row.byte(i) == 48 || row.byte(i) == 49) } }
+    if part == 2 { return rating(rows, true) * rating(rows, false) }
+    let gamma: i64 = 0
+    let mask: i64 = 0
+    for i in 0..width {
+        let ones: u64 = 0
+        for row in rows { if row.byte(i) == 49 { ones = ones + 1 } }
+        gamma = gamma * 2 + if ones * 2 >= rows.len() { 1 } else { 0 }
+        mask = mask * 2 + 1
+    }
+    gamma * (mask - gamma)
+}
+fn day04(s: str, part: u64) -> i64 {
+    let rows = lines(s)
+    demand(rows.len() > 1 && (rows.len() - 1) % 5 == 0)
+    let draws = nums(rows[0], ",")
+    let boards: Vec<i64> = []
+    for i in 1..rows.len() { let f = words(rows[i]); demand(f.len() == 5); for x in f { let n = number(x); demand(n >= 0); boards.push(n) } }
+    let marked = ints(boards.len(), 0)
+    let won = ints(boards.len() / 25, 0)
+    let remaining = won.len()
+    for draw in draws {
+        demand(draw >= 0)
+        for b in 0..won.len() {
+            if won[b] == 0 {
+                for j in 0..25 { if boards[b * 25 + j] == draw { marked[b * 25 + j] = 1 } }
+                let win = false
+                for r in 0..5 {
+                    let row: i64 = 0
+                    let col: i64 = 0
+                    for c in 0..5 { row = row + marked[b * 25 + r * 5 + c]; col = col + marked[b * 25 + c * 5 + r] }
+                    if row == 5 || col == 5 { win = true }
+                }
+                if win {
+                    won[b] = 1
+                    remaining = remaining - 1
+                    if part == 1 || remaining == 0 {
+                        let sum: i64 = 0
+                        for j in 0..25 { if marked[b * 25 + j] == 0 { sum = sum + boards[b * 25 + j] } }
+                        return sum * draw
+                    }
+                }
+            }
+        }
+    }
+    demand(false)
+    0
+}
+fn day05(s: str, part: u64) -> i64 {
+    let counts = Map.new<Point, i64>()
+    for row in lines(s) {
+        let halves = row.split(" -> ")
+        demand(halves.len() == 2)
+        let a = nums(halves[0], ",")
+        let b = nums(halves[1], ",")
+        demand(a.len() == 2 && b.len() == 2)
+        let dx = b[0] - a[0]
+        let dy = b[1] - a[1]
+        if part == 2 || dx == 0 || dy == 0 {
+            demand(dx == 0 || dy == 0 || abs(dx) == abs(dy))
+            for i in 0..(high(abs(dx), abs(dy)) + 1).to_u64() {
+                let p = point(a[0] + sign(dx) * i.to_i64(), a[1] + sign(dy) * i.to_i64())
+                let count = counts.lookup(p) ?? 0
+                counts.insert(p, count + 1)
+            }
+        }
+    }
+    let total: i64 = 0
+    for p in counts.keys_view() { if (counts.lookup(p) ?? 0) > 1 { total = total + 1 } }
+    total
+}
+fn day06(s: str, part: u64) -> i64 {
+    let fish = ints(9, 0)
+    for n in nums(s, ",") { demand(n >= 0 && n <= 8); fish[n.to_u64()] = fish[n.to_u64()] + 1 }
+    for d in 0..(if part == 1 { 80u64 } else { 256u64 }) {
+        let born = fish[0]
+        for i in 0..8 { fish[i] = fish[i + 1] }
+        fish[6] = fish[6] + born
+        fish[8] = born
+    }
+    let total: i64 = 0
+    for n in fish { total = total + n }
+    total
+}
+fn fuel(a: Vec<i64>, at: i64, part: u64) -> i64 {
+    let total: i64 = 0
+    for n in a { let d = abs(n - at); total = total + if part == 1 { d } else { d * (d + 1) / 2 } }
+    total
+}
+fn day07(s: str, part: u64) -> i64 {
+    let a = nums(s, ",")
+    a.sort()
+    let lo = a[0]
+    let hi = a[a.len() - 1]
+    while lo < hi { let mid = lo + (hi - lo) / 2; if fuel(a, mid, part) <= fuel(a, mid + 1, part) { hi = mid } else { lo = mid + 1 } }
+    fuel(a, lo, part)
+}
+fn segment(s: str) -> u64 {
+    let mask: u64 = 0
+    for i in 0..s.len() { let c = s.byte(i); demand(c >= 97 && c <= 103); let bit = 1u64 << (c - 97).to_u64(); demand((mask & bit) == 0); mask = mask | bit }
+    mask
+}
+fn bits(n: u64) -> u64 { let x = n; let count: u64 = 0; while x > 0 { count = count + x % 2; x = x / 2 }; count }
+fn day08(s: str, part: u64) -> i64 {
+    let total: i64 = 0
+    for row in lines(s) {
+        let halves = row.split(" | ")
+        demand(halves.len() == 2)
+        let patterns = words(halves[0])
+        let output = words(halves[1])
+        demand(patterns.len() == 10 && output.len() == 4)
+        let digit: Vec<u64> = []
+        for i in 0..10 { digit.push(0) }
+        let seen = Set.new<u64>()
+        for p in patterns {
+            let m = segment(p)
+            demand(seen.insert(m))
+            let n = bits(m)
+            if n == 2 { digit[1] = m }; if n == 3 { digit[7] = m }; if n == 4 { digit[4] = m }; if n == 7 { digit[8] = m }
+        }
+        demand(digit[1] > 0 && digit[4] > 0 && digit[7] > 0 && digit[8] > 0)
+        for p in patterns { let m = segment(p); if bits(m) == 6 { if (m & digit[4]) == digit[4] { digit[9] = m } else { if (m & digit[1]) == digit[1] { digit[0] = m } else { digit[6] = m } } } }
+        for p in patterns { let m = segment(p); if bits(m) == 5 { if (m & digit[1]) == digit[1] { digit[3] = m } else { if (m & digit[6]) == m { digit[5] = m } else { digit[2] = m } } } }
+        for m in digit { demand(m > 0) }
+        let value: i64 = 0
+        for p in output {
+            let m = segment(p)
+            let found = false
+            for d in 0..10 { if digit[d] == m { found = true; if part == 1 { if d == 1 || d == 4 || d == 7 || d == 8 { total = total + 1 } } else { value = value * 10 + d.to_i64() } } }
+            demand(found)
+        }
+        if part == 2 { total = total + value }
+    }
+    total
+}
+fn neighbours(i: u64, width: u64, height: u64) -> Vec<u64> {
+    let out: Vec<u64> = []
+    if i % width > 0 { out.push(i - 1) }; if i % width + 1 < width { out.push(i + 1) }
+    if i >= width { out.push(i - width) }; if i / width + 1 < height { out.push(i + width) }
+    out
+}
+fn day09(s: str, part: u64) -> i64 {
+    let rows = grid(s)
+    let w = rows[0].len()
+    let h = rows.len()
+    let a: Vec<i64> = []
+    for row in rows { for n in row { a.push(n) } }
+    let risk: i64 = 0
+    for i in 0..a.len() { let lowest = true; for j in neighbours(i, w, h) { if a[j] <= a[i] { lowest = false } }; if lowest { risk = risk + a[i] + 1 } }
+    if part == 1 { return risk }
+    let owners = ints(a.len(), -1)
+    let basins: Vec<i64> = []
+    for level in 0..9 {
+        for i in 0..a.len() {
+            if a[i] == level.to_i64() {
+                let owner: i64 = -1
+                let lowest = true
+                for j in neighbours(i, w, h) {
+                    if a[j] <= a[i] { lowest = false }
+                    if a[j] < a[i] {
+                        demand(owners[j] >= 0 && (owner == -1 || owner == owners[j]))
+                        owner = owners[j]
+                    }
+                }
+                if lowest {
+                    owner = basins.len().to_i64()
+                    basins.push(0)
+                }
+                demand(owner >= 0)
+                owners[i] = owner
+                basins[owner.to_u64()] = basins[owner.to_u64()] + 1
+            }
+        }
+    }
+    basins.sort()
+    demand(basins.len() >= 3)
+    let n = basins.len()
+    basins[n - 1] * basins[n - 2] * basins[n - 3]
+}
+fn day10(s: str, part: u64) -> i64 {
+    let corrupt: i64 = 0
+    let scores: Vec<i64> = []
+    for row in lines(s) {
+        let stack: Vec<u8> = []
+        let bad = false
+        for i in 0..row.len() {
+            let c = row.byte(i)
+            demand(c == 40 || c == 91 || c == 123 || c == 60 || c == 41 || c == 93 || c == 125 || c == 62)
+            if !bad {
+                if c == 40 || c == 91 || c == 123 || c == 60 { stack.push(c) }
+                else {
+                    demand(c == 41 || c == 93 || c == 125 || c == 62)
+                    let expected: u8 = if c == 41 { 40 } else { if c == 93 { 91 } else { if c == 125 { 123 } else { 60 } } }
+                    if stack.len() == 0 || stack[stack.len() - 1] != expected { corrupt = corrupt + if c == 41 { 3 } else { if c == 93 { 57 } else { if c == 125 { 1197 } else { 25137 } } }; bad = true }
+                    else { stack.truncate(stack.len() - 1) }
+                }
+            }
+        }
+        if !bad && stack.len() > 0 {
+            let score: i64 = 0
+            for i in 0..stack.len() { let c = stack[stack.len() - 1 - i]; score = score * 5 + if c == 40 { 1 } else { if c == 91 { 2 } else { if c == 123 { 3 } else { 4 } } } }
+            scores.push(score)
+        }
+    }
+    if part == 1 { return corrupt }
+    demand(scores.len() > 0)
+    scores.sort()
+    scores[scores.len() / 2]
+}
+fn day11(s: str, part: u64) -> i64 {
+    let rows = grid(s)
+    let w = rows[0].len()
+    let h = rows.len()
+    let a: Vec<i64> = []
+    for row in rows { for n in row { a.push(n) } }
+    let step: i64 = 0
+    let total: i64 = 0
+    let seen = Set.new<str>()
+    while true {
+        if part == 2 { demand(seen.insert(state_key(a))) }
+        step = step + 1
+        let queue: Vec<u64> = []
+        for i in 0..a.len() { a[i] = a[i] + 1; if a[i] == 10 { queue.push(i) } }
+        let at: u64 = 0
+        while at < queue.len() {
+            let x = (queue[at] % w).to_i64()
+            let y = (queue[at] / w).to_i64()
+            for dy in 0..3 { for dx in 0..3 {
+                let xx = x + dx.to_i64() - 1
+                let yy = y + dy.to_i64() - 1
+                if xx >= 0 && yy >= 0 && xx < w.to_i64() && yy < h.to_i64() && (dx != 1 || dy != 1) {
+                    let i = yy.to_u64() * w + xx.to_u64()
+                    a[i] = a[i] + 1; if a[i] == 10 { queue.push(i) }
+                }
+            } }
+            at = at + 1
+        }
+        total = total + queue.len().to_i64()
+        for i in 0..a.len() { if a[i] > 9 { a[i] = 0 } }
+        if part == 1 && step == 100 { return total }
+        if part == 2 && queue.len() == a.len() { return step }
+    }
+    0
+}

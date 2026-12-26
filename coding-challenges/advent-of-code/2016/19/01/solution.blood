@@ -1,0 +1,7 @@
+namespace aoc2016.day19.part01
+
+pub fn main() fails { std.Malformed, std.sys.IoError } {
+    provide { std.sys.SystemFs, std.sys.SystemStdio } {
+        aoc2016.runPart(19, 1)?
+    }
+}

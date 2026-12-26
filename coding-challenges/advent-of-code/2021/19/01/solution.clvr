@@ -1,0 +1,8 @@
+import aoc2021.runPart
+
+partial fun main(io: Io): U8 {
+  val inp = io.inp
+  val out = io.out
+  val args = io.args
+  runPart(inp, out, args, 19u64, 1u64)
+}

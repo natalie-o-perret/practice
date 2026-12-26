@@ -1,5 +1,0 @@
-Package {
-    name: "aoc2025"
-    entry: "aoc2025.main"
-    deps: [Dep { name: "uint", source: .Blood }]
-}
