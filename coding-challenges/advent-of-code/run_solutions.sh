@@ -74,7 +74,7 @@ run_all_solutions() (
     cd -- "$(dirname -- "${BASH_SOURCE[1]}")"
     echo "=== $title ==="
     if [[ $# -eq 0 ]]; then
-        set -- fsharp csharp python clojure rust zig go gleam
+        set -- fsharp csharp python clojure rust zig go gleam blood cleverlang
     fi
     for language in "$@"; do
         run_solution "$language"

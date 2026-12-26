@@ -113,17 +113,27 @@ class RunnerTest(unittest.TestCase):
             ],
         )
 
-    def test_default_runs_all_eight_languages(self):
-        for name in ("dotnet", "python3", "clojure", "cargo", "zig", "go", "gleam"):
+    def test_default_runs_all_ten_languages(self):
+        for name in ("dotnet", "python3", "clojure", "cargo", "zig", "go", "gleam", "blood", "clever"):
             self.tool(name)
         (self.part / "Cargo.toml").touch()
         (self.part / "solution.gleam").touch()
         (self.part / "gleam.toml").write_text('name = "solution"\nversion = "1.0.0"\n')
+        (self.part / "solution.blood").touch()
+        (self.part / "solution.clvr").touch()
+        (self.part.parent / "input.txt").write_text("()())\n")
+        (self.tools / "clever").write_text(
+            f"#!{self.bash}\n"
+            'printf "%s\\n" "clever:$PWD:$*" >> "$CALL_LOG"\n'
+            'output=${!#}\n'
+            f"printf '%s\\n' {shlex.quote('#!' + self.bash)} 'exit 0' > \"$output\"\n"
+            'chmod +x "$output"\n'
+        )
         result = self.run_wrapper()
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(
             [line.split(":", 1)[0] for line in self.log.read_text().splitlines()],
-            ["dotnet", "dotnet", "python3", "clojure", "cargo", "zig", "go", "gleam"],
+            ["dotnet", "dotnet", "python3", "clojure", "cargo", "zig", "go", "gleam", "blood", "clever"],
         )
 
     def test_relative_runner_source_still_finds_helpers_after_changing_directory(self):
