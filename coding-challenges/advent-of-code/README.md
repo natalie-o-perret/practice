@@ -43,7 +43,7 @@ F# scripts run with `DEBUG` defined so their `assert` checks actually execute.
 ### Blood port
 
 Each part has a local `solution.blood`. Its entry reads `../input.txt` and uses
-the year's shared `blood_*.blood` helpers and root `package.blood`.
+the year's shared `blood/` helpers and root `package.blood`.
 Missing code or tools fail rather than falling back to another language.
 
 ```sh

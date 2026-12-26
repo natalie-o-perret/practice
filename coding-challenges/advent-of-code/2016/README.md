@@ -15,7 +15,7 @@ Day 08 part 2 renders the full display with `#` and `.`.
 `common/` contains MD5 and the assembunny VM used by days 12, 23 and 25.
 The Gleam VM lives in the year-local `gleam/` package.
 Zig uses the shared runner's `year` module from `common.zig`.
-Blood shares year-root `blood_*.blood` sources through `package.blood`.
+Blood shares the sources in `blood/` through the year-root `package.blood`.
 CleverLang imports the year-root `common.clvr` package through each part's `clever.toml`.
 Both native languages have a `solution` entry beside the other languages in all 49 part directories.
 Blood part entries provide only filesystem and stdio services and delegate input reading and answer printing to the shared `runPart` helper.

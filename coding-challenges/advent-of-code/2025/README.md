@@ -94,7 +94,7 @@ Day 12 has no fixed 64-cell board limit, but difficult fallback searches can be 
 ## Blood and CleverLang
 
 Each part has `solution.blood` and `solution.clvr` beside the other native solutions.
-Blood shares year-root `blood_*.blood` helpers through `package.blood`.
+Blood shares the helpers in `blood/` through the year-root `package.blood`.
 CleverLang imports `runPart` from year-root `common.clvr` through the local `clever.toml`.
 Both entries use the same validated solvers as the shared CLIs and print one labelled answer.
 

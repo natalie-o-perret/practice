@@ -6,7 +6,7 @@ Days 1-24 have both parts in Python, F#, C#, Clojure, Rust, Zig, Go, Gleam, Bloo
 
 Put your input in `DD/input.txt`, then run `DD/PP/run_all.sh`. Pass language names to select a subset, for example `01/01/run_all.sh python go`. Inputs are not included.
 
-The two parts share native, year-local algorithms. Python helpers are in `python/`, Go in `golang/`, F# in `fsharp/`, C# in `csharp/`, Clojure in `clojure/`, and Gleam in `gleam/`. Rust uses `rust.rs`, Zig uses `common.zig`, Blood uses `blood_*.blood`, and CleverLang uses `common.clvr`. No solver calls another language.
+The two parts share native, year-local algorithms. Python helpers are in `python/`, Go in `golang/`, F# in `fsharp/`, C# in `csharp/`, Clojure in `clojure/`, Gleam in `gleam/`, and Blood in `blood/`. Rust uses `rust.rs`, Zig uses `common.zig`, and CleverLang uses `common.clvr`. No solver calls another language.
 
 Blood and CleverLang have `solution.blood` and `solution.clvr` in every `DD/PP/` directory. From a part directory, run `blood run --release aoc2021.dayDD.partPP.main` to read `../input.txt`. For CleverLang, create `build/` with `mkdir -p build`, build with `clever c solution.clvr --exe -o build/solution`, then run `build/solution < ../input.txt`. Its local `clever.toml` imports the year package.
 

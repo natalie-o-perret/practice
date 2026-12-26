@@ -13,11 +13,11 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 
 # Blood 0.0.19 rejects unrelated source symlinks before checking file extensions.
-cp -P -- "$year_dir/package.blood" "$year_dir"/blood_*.blood "$temporary/"
+cp -P -- "$year_dir/package.blood" "$temporary/"
 if [[ -e "$year_dir/package.lock" || -L "$year_dir/package.lock" ]]; then
     cp -P -- "$year_dir/package.lock" "$temporary/"
 fi
-for source in "$year_dir"/[0-9][0-9]/[0-9][0-9]/solution.blood; do
+for source in "$year_dir"/blood/*.blood "$year_dir"/[0-9][0-9]/[0-9][0-9]/solution.blood; do
     relative=${source#"$year_dir"/}
     mkdir -p -- "$temporary/$(dirname -- "$relative")"
     cp -P -- "$source" "$temporary/$relative"

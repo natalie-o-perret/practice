@@ -1,7 +1,7 @@
 # Advent of Code 2024
 
 All 49 computational parts have native Blood and CleverLang entries beside the other languages in `DAY/PART/`.
-Shared Blood sources and the CleverLang `aoc2024` package live here at the year root.
+Shared Blood sources live in `blood/`, with the CleverLang `aoc2024` package in year-root `common.clvr`.
 Blood part entries wire filesystem and stdio services explicitly, then delegate I/O to the shared `runPart` helper.
 Only CleverLang's `main` can receive `Io`, so part entries pass its capabilities separately to `runPart`.
 Record-key collections use the bundled hash collections because CleverLang 0.4.2 cannot import record keys in its built-in ordered collections.

@@ -2,7 +2,8 @@
 
 Blood and CleverLang each cover all 49 computational parts. Day 25 has only
 part 1. Each part's `solution.blood` and `solution.clvr` sits beside the other
-languages. Shared native code and manifests live here at the year root.
+languages. Shared Blood code lives in `blood/`, with CleverLang in `common.clvr`
+and manifests at the year root.
 
 Blood part entries provide concrete filesystem and stdout layers. The shared
 `aoc2022.runPart` helper reads the input, solves the fixed part and prints it.

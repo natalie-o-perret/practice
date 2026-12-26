@@ -2,7 +2,7 @@
 
 Blood and CleverLang cover all 49 computational parts: days 1-24 have two
 parts, day 25 has one. Each `DAY/PART/` has `solution.blood` and `solution.clvr`
-beside the other languages. Shared native solvers and tests live at year level.
+beside the other languages. Shared Blood solvers and tests live in `blood/`, with CleverLang in `common.clvr`.
 
 ## Blood
 

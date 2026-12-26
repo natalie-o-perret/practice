@@ -33,6 +33,8 @@ class LayoutTest(unittest.TestCase):
         for year in range(2015, 2026):
             with self.subTest(year=year):
                 self.assertTrue((root / str(year) / "package.blood").is_file())
+                self.assertTrue((root / str(year) / "blood/app.blood").is_file())
+                self.assertFalse(list((root / str(year)).glob("blood_*.blood")))
                 self.assertFalse((root / str(year) / "blood/package.blood").exists())
                 self.assertFalse((root / str(year) / "cleverlang/solution.clvr").exists())
 
@@ -192,9 +194,10 @@ class RunnerTest(unittest.TestCase):
 
     def test_blood_stages_only_native_sources_and_runs_from_the_part(self):
         year = self.part.parent.parent
+        (year / "blood").mkdir()
         (year / "package.blood").write_text('Package { name: "aoc2015", src: "." }\n')
         (year / "package.lock").write_text("locked dependencies\n")
-        (year / "blood_app.blood").write_text("namespace aoc2015\n")
+        (year / "blood/app.blood").write_text("namespace aoc2015\n")
         (year / "shared.zig").write_text("leave this alone\n")
         (self.part / "puzzle.zig").symlink_to("../../shared.zig")
         (self.part / "solution.blood").touch()
@@ -221,7 +224,7 @@ class RunnerTest(unittest.TestCase):
         calls = self.log.read_text().splitlines()
         self.assertIn("build --release aoc2015.day01.part01.main -o ", calls[0])
         self.assertEqual(set(calls[1:-1]), {
-            "./package.blood", "./package.lock", "./blood_app.blood",
+            "./package.blood", "./package.lock", "./blood/app.blood",
             "./01/01/solution.blood", "./01/02/solution.blood",
         })
         self.assertEqual(calls[-1], f"native:{self.part}:")
@@ -233,10 +236,11 @@ class RunnerTest(unittest.TestCase):
 
     def test_failed_blood_staged_build_stops_the_batch_and_cleans_up(self):
         year = self.part.parent.parent
+        (year / "blood").mkdir()
         (year / "package.blood").touch()
-        (year / "blood_app.blood").touch()
+        (year / "blood/app.blood").touch()
         (self.part / "solution.blood").touch()
-        (self.part / "unrelated.zig").symlink_to("../../blood_app.blood")
+        (self.part / "unrelated.zig").symlink_to("../../blood/app.blood")
         self.environment["TMPDIR"] = str(self.directory)
         self.tool("blood", status=7)
         self.tool("python3")
@@ -249,15 +253,16 @@ class RunnerTest(unittest.TestCase):
 
     def test_blood_package_staging_preserves_native_symlinks_for_validation(self):
         year = self.part.parent.parent
+        (year / "blood").mkdir()
         (year / "package.blood").touch()
         (year / "original.blood").write_text("native source\n")
-        (year / "blood_app.blood").symlink_to("original.blood")
+        (year / "blood/app.blood").symlink_to("../original.blood")
         (self.part / "solution.blood").touch()
         self.environment["TMPDIR"] = str(self.directory)
         self.tool("blood")
         (self.tools / "blood").write_text(
             f"#!{self.bash}\n"
-            'test -L blood_app.blood || exit 9\n'
+            'test -L blood/app.blood || exit 9\n'
             'printf "%s\\n" "$*" > "$CALL_LOG"\n'
         )
         helper = Path(__file__).resolve().parent / "stage_blood_package.sh"

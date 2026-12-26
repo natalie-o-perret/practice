@@ -16,7 +16,7 @@ The general FFT path and exact full-cell tractor-beam search can be slow on larg
 
 ## Blood and CleverLang
 
-All 49 computational parts have `solution.blood` and `solution.clvr` beside the other languages. Shared native code lives at the year root in `blood_*.blood` and `common.clvr`. CleverLang requires version 0.4.2. Its entries destructure `Io` and pass individual capabilities to `runPart`, since only `main` can receive `Io`.
+All 49 computational parts have `solution.blood` and `solution.clvr` beside the other languages. Shared native code lives in `blood/` and year-root `common.clvr`. CleverLang requires version 0.4.2. Its entries destructure `Io` and pass individual capabilities to `runPart`, since only `main` can receive `Io`.
 
 Blood 0.0.19 refuses the existing Zig/Gleam symlinks before checking their file types. The shared runner automatically stages only native sources, compiles there, and runs the binary from the original part directory. It never copies inputs or changes unrelated links.
 

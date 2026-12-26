@@ -1,14 +1,14 @@
 # Advent of Code 2015
 
 Every computational part has `solution.blood` and `solution.clvr` beside the
-other languages. Shared solvers and their native tests live at this year root.
+other languages. Shared Blood solvers and tests live in `blood/`, with CleverLang in `common.clvr`.
 The layout keeps all 49 parts in each language, including day 25 part 1.
 
 ## Blood
 
 `package.blood` includes the year root and nested entries. Shared code lives in
-`blood_*.blood`, with its existing namespaces and tests unchanged.
-`blood_app.blood` adds the shared `runPart` input/output helper. Each part's
+`blood/`, with its existing namespaces and tests unchanged.
+`blood/app.blood` provides the shared `runPart` input/output helper. Each part's
 main provides only the concrete filesystem and output services it needs.
 The manifest omits `entry` because this package has multiple entry points.
 Select the shared CLI explicitly as `aoc2015.main` when running or building.

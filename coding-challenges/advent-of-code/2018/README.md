@@ -11,7 +11,7 @@ Its `run_all.sh` uses the shared native runner.
 ## Blood and CleverLang
 
 All 49 parts have `solution.blood` and `solution.clvr` beside the other languages.
-Shared Blood sources and native tests live in `blood_*.blood`, with `package.blood` at the year root.
+Shared Blood sources and native tests live in `blood/`, with `package.blood` at the year root.
 `common.clvr` contains the shared CleverLang solver and native self-tests.
 Each part's `clever.toml` imports the year package through `../..`.
 The CleverLang entries bind individual stream and argument capabilities because only `main` can receive `Io`.

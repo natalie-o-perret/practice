@@ -19,7 +19,7 @@ The two parts share year-local native helpers:
 | Zig | `common.zig` |
 | Go | `aoc2023/solver.go` |
 | Gleam | `gleam/src/aoc2023.gleam` |
-| Blood | `blood_*.blood`, with `package.blood` at the year root |
+| Blood | `blood/`, with `package.blood` at the year root |
 | CleverLang | `common.clvr`, with `clever.toml` at the year root |
 
 Blood and CleverLang entries live beside the other languages as `DD/PP/solution.blood` and `DD/PP/solution.clvr`.

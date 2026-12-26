@@ -1,7 +1,7 @@
 # Advent of Code 2020 native solutions
 
 Blood and CleverLang solve days 1-24, both parts. Their day 25 entries return an explicit unsupported error without reading input.
-Each part has `solution.blood`, `solution.clvr` and a local `clever.toml`. Shared helpers and native tests live at the year root.
+Each part has `solution.blood`, `solution.clvr` and a local `clever.toml`. Shared Blood helpers and tests live in `blood/`, with CleverLang in `common.clvr`.
 
 ## Blood
 
