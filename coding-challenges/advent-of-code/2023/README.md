@@ -1,9 +1,10 @@
 # Advent of Code 2023
 
-Days 01-25 have native Python, F#, C#, Clojure, Rust, Zig, Go and Gleam solvers.
+Days 01-25 have native Python, F#, C#, Clojure, Rust, Zig, Go, Gleam, Blood and CleverLang solvers.
 Day 25 has one computational part. Its final star is ceremonial.
 
-Each part reads `../input.txt`, runs its example assertion and prints one labelled answer.
+Each part reads `../input.txt` and prints one labelled answer.
+Existing language entries also run their example assertions. Blood and CleverLang keep their native tests in the year-local helpers.
 Inputs aren't included. Run `DD/PP/run_all.sh` with an optional language name.
 
 The two parts share year-local native helpers:
@@ -18,6 +19,15 @@ The two parts share year-local native helpers:
 | Zig | `common.zig` |
 | Go | `aoc2023/solver.go` |
 | Gleam | `gleam/src/aoc2023.gleam` |
+| Blood | `blood_*.blood`, with `package.blood` at the year root |
+| CleverLang | `common.clvr`, with `clever.toml` at the year root |
+
+Blood and CleverLang entries live beside the other languages as `DD/PP/solution.blood` and `DD/PP/solution.clvr`.
+From a part directory, run `blood run --release aoc2023.dayDD.partPP.main`.
+For CleverLang, compile `solution.clvr` with `clever c solution.clvr --exe -o ../../build/cleverlang-part`, then run `../../build/cleverlang-part < ../input.txt`.
+Create the year-root `build/` directory before compiling there.
+Each part's `clever.toml` imports the year-local package without textual imports or local stdlib paths.
+CleverLang only accepts `Io` on `main`, so entries pass its input and output capabilities separately to `runPart`.
 
 ## Correctness details
 
@@ -54,3 +64,12 @@ The validated periodic fast paths avoid those costs for suitable puzzle structur
 Rust and Zig reject arithmetic overflow rather than returning a wrapped answer.
 Go uses 64-bit counters for bounded puzzle totals.
 Gleam uses Erlang's standard `json` module for assertion fixtures, requiring otp 27 or later.
+
+From the year root, run `blood check`, `blood test` and `blood lint`.
+Blood 0.0.19 requires explicit `needs` and providers for nested entries. Its linter reports these declarations as unused, but removing them fails `blood check`.
+The shared Blood CLI remains `aoc2023.main DAY PART INPUT_PATH`.
+CleverLang 0.4.2 provides its bundled stdlib automatically.
+Check `common.clvr` and each part entry with `clever check`, and check formatting with `clever fmt --check`.
+Compile the shared CLI with `clever c common.clvr --exe -o build/cleverlang-solution`.
+Run `build/cleverlang-solution --self-test` for the native regression assertions, or `build/cleverlang-solution DAY PART < INPUT_PATH` for a specific answer.
+Blood and CleverLang preserve the exact fallbacks and search limits above, and use arbitrary-precision arithmetic for day 24.
