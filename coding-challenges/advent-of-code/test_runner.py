@@ -126,6 +126,19 @@ class RunnerTest(unittest.TestCase):
             ["dotnet", "dotnet", "python3", "clojure", "cargo", "zig", "go", "gleam"],
         )
 
+    def test_relative_runner_source_still_finds_helpers_after_changing_directory(self):
+        runner = Path(__file__).resolve().parent / "run_solutions.sh"
+        relative = os.path.relpath(runner, self.directory)
+        self.wrapper.write_text(
+            f'source {shlex.quote(relative)}\nrun_all_solutions Test "$@"\n'
+        )
+        self.tool("gleam")
+        (self.part / "solution.gleam").touch()
+        (self.part / "gleam.toml").write_text('name = "solution"\nversion = "1.0.0"\n')
+        result = self.run_wrapper("gleam")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("run -m solution", self.log.read_text())
+
     def test_missing_gleam_source_fails_without_falling_back(self):
         self.tool("gleam")
         result = self.run_wrapper("gleam")

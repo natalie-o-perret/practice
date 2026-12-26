@@ -2,6 +2,8 @@
 
 # Source this script, then call run_all_solutions "Title" [languages...].
 
+aoc_runner_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
+
 run_solution() (
     set -euo pipefail
     case "$1" in
@@ -29,7 +31,7 @@ run_solution() (
             fi
             ;;
         go) GOTOOLCHAIN=local go run solution.go ;;
-        gleam) bash "$(dirname -- "${BASH_SOURCE[0]}")/run_gleam.sh" ;;
+        gleam) bash "$aoc_runner_dir/run_gleam.sh" ;;
         blood)
             if [[ ! -f solution.blood ]]; then
                 echo "Missing Blood solution: solution.blood" >&2
@@ -44,7 +46,7 @@ run_solution() (
             if [[ -n "$links" ]]; then
                 build_dir=$(mktemp -d)
                 trap 'rm -rf -- "$build_dir"' EXIT
-                bash "$(dirname -- "${BASH_SOURCE[0]}")/stage_blood_package.sh" "$year_dir" \
+                bash "$aoc_runner_dir/stage_blood_package.sh" "$year_dir" \
                     build --release "$entry" -o "$build_dir/solution" >&2
                 "$build_dir/solution"
             else
