@@ -1,3 +1,5 @@
+package aoc2025
+
 import std.strings.*
 import std.collections.*
 
@@ -413,7 +415,7 @@ partial fun axis(values: &Buf<I64>): Buf<I64> {
 
 partial fun day09(source: &String, part: U64): U64 {
   var points = Buf<Point>()
-  var seen = Set<Point>()
+  var seen = Set<String>()
   var xv = Buf<I64>()
   var yv = Buf<I64>()
   val input = rows(source)
@@ -424,8 +426,9 @@ partial fun day09(source: &String, part: U64): U64 {
     val y = natural(f[1])
     demand(x <= 1000000000 && y <= 1000000000)
     val p = Point(x.checkedI64(), y.checkedI64())
-    demand(!seen.contains(p))
-    seen.add(p)
+    val key = "$x,$y"
+    demand(!seen.contains(key))
+    seen.add(key)
     points.push(p)
     xv.push(p.x)
     yv.push(p.y)
@@ -524,7 +527,12 @@ partial fun day09(source: &String, part: U64): U64 {
   best
 }
 
-data State(val values: Buf<U64>, val cost: U64)
+// CleverLang 0.4.2 cannot import maps of records, so the final word holds the cost.
+fun State(values: &Buf<U64>, cost: U64): Buf<U64> {
+  var state = values.sub(0, values.len).toBuf()
+  state.push(cost)
+  state
+}
 
 fun stateKey(values: &Buf<U64>): Bytes {
   var key = Bytes()
@@ -540,7 +548,7 @@ fun parity(values: &Buf<U64>): U64 {
 
 partial fun search(
   goal: &Buf<U64>,
-  groups: &Map<U64, Buf<State>>,
+  groups: &Map<U64, Buf<Buf<U64>>>,
   memo: &mut Map<Bytes, I64>
 ): I64 {
   val key = stateKey(goal)
@@ -557,13 +565,13 @@ partial fun search(
       var next = Buf<U64>()
       var valid = true
       for (i in 0u64 until goal.len) {
-        if (state.values[i] > goal[i]) { valid = false }
-        else { next.push((goal[i] - state.values[i]) / 2) }
+        if (state[i] > goal[i]) { valid = false }
+        else { next.push((goal[i] - state[i]) / 2) }
       }
       if (valid) {
         val rest = search(next, groups, memo)
         if (rest >= 0) {
-          val cost = state.cost.checkedI64() + 2 * rest
+          val cost = state[state.len - 1].checkedI64() + 2 * rest
           if (best < 0 || cost < best) { best = cost }
         }
       }
@@ -601,25 +609,25 @@ partial fun machine(line: &String, part: U64): I64 {
   for (field in fields) { val n = natural(field); demand(n <= 1000000000); target.push(n) }
   demand(target.len == lights.len)
   // shortcut: exact subset sums are exponential in buttons, use a different search above 20.
-  var states = Map<Bytes, State>()
+  var states = Map<Bytes, Buf<U64>>()
   val initial = numbers(lights.len, 0)
   states.set(stateKey(initial), State(initial, 0))
   for (button in buttons) {
-    var added = Map<Bytes, State>()
+    var added = Map<Bytes, Buf<U64>>()
     for ((_, state) in states) {
-      var next = state.values.sub(0, state.values.len).toBuf()
+      var next = state.sub(0, state.len - 1).toBuf()
       for (i in 0u64 until next.len) { next[i] = next[i] + button[i] }
-      added.set(stateKey(next), State(next, state.cost + 1))
+      added.set(stateKey(next), State(next, state[state.len - 1] + 1))
     }
     for ((key, state) in added) {
       val old = states.get(key)
-      if (old == null || state.cost < old.cost) { states.set(key.share(), state) }
+      if (old == null || state[state.len - 1] < old[old.len - 1]) { states.set(key.share(), state) }
     }
   }
-  var groups = Map<U64, Buf<State>>()
+  var groups = Map<U64, Buf<Buf<U64>>>()
   for ((_, state) in states) {
-    val key = parity(state.values)
-    var group = groups.get(key) ?: Buf<State>()
+    val key = parity(state.sub(0, state.len - 1).toBuf())
+    var group = groups.get(key) ?: Buf<Buf<U64>>()
     group.push(state)
     groups.set(key, group)
   }
@@ -628,7 +636,10 @@ partial fun machine(line: &String, part: U64): I64 {
     val found = groups.get(parity(lights))
     if (found != null) {
       val group = found.share()
-      for (state in group) { if (best < 0 || state.cost.checkedI64() < best) { best = state.cost.checkedI64() } }
+      for (state in group) {
+        val cost = state[state.len - 1].checkedI64()
+        if (best < 0 || cost < best) { best = cost }
+      }
     }
     return best
   }
@@ -650,16 +661,15 @@ fun name(s: &String) {
   for (c in b) { demand(c >= 97u8 && c <= 122u8) }
 }
 
-@derive(Eq, Ord)
-data NodeState(val node: String, val seen: U64)
+fun NodeState(node: &String, seen: U64): String = "$node:$seen"
 
 partial fun paths(
   node: &String,
   seen: U64,
   required: Bool,
   graph: &Map<String, Buf<String>>,
-  memo: &mut Map<NodeState, U128>,
-  visiting: &mut Set<NodeState>
+  memo: &mut Map<String, U128>,
+  visiting: &mut Set<String>
 ): U128 {
   val mask = seen | if (node == "dac") 1u64 else if (node == "fft") 2u64 else 0u64
   if (node == "out") { return if (!required || mask == 3) 1u128 else 0u128 }
@@ -692,8 +702,8 @@ partial fun day11(source: &String, part: U64): U128 {
       graph.set(f[0].share(), children)
     }
   }
-  var memo = Map<NodeState, U128>()
-  var visiting = Set<NodeState>()
+  var memo = Map<String, U128>()
+  var visiting = Set<String>()
   paths(if (part == 1) "you" else "svr", 0, part == 2, graph, memo, visiting)
 }
 
@@ -953,6 +963,17 @@ partial fun selfTest() {
     0
   )); asymmetric.push(Point(0, 1)); asymmetric.push(Point(0, 2)); asymmetric.push(Point(1, 2))
   demand(variants(asymmetric).len == 8)
+}
+
+partial fun runPart(inp: &mut In, out: &mut Out, err: &mut Out, args: &Args, day: U64, part: U64): U8 {
+  if (args.len() != 0) { err.println(b"usage: solution < ../input.txt"); return 2u8 }
+  var input = Bytes()
+  var chunk = Bytes.zeros(65536)
+  var n = inp.read(chunk)
+  while (n > 0) { input.append(chunk.sub(0, n)); n = inp.read(chunk) }
+  val answer = solve(String(input), day, part)
+  out.println("CleverLang: $answer")
+  0u8
 }
 
 partial fun main(io: Io): U8 {

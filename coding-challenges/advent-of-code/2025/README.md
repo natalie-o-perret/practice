@@ -2,7 +2,7 @@
 
 Status: complete, including the day 9 exterior-neck containment regression fix.
 
-12 days, 23 computational parts, eight native languages per part.
+12 days, 23 computational parts, ten native languages per part.
 The final star is ceremonial, so day 12 has no part 2 solver.
 Personal inputs and puzzle descriptions are not included.
 
@@ -77,8 +77,9 @@ The fallback is exponential in the worst case, as expected for general polyomino
 - Day 1 distances are nonnegative signed-64-bit values. Fixed-width totals are checked.
 - Day 2 IDs are positive, have no leading zeroes and contain at most 18 digits.
 - Day 3 fixed-width totals use checked signed-64-bit arithmetic.
-- Day 5 Rust and Zig accept u64 IDs and use u128 range lengths.
-- Days 6, 7 and 11 Rust and Zig use checked u128 answers. Other languages use arbitrary-precision integers.
+- Day 5 Rust, Zig, Blood and CleverLang accept u64 IDs and use u128 range lengths.
+- Days 6, 7 and 11 Rust, Zig, Blood and CleverLang use checked u128 answers.
+  Other languages use arbitrary-precision integers.
 - Day 8 accepts 2..3000 boxes with coordinates in `[-10^9, 10^9]` and uses quadratic edge storage.
   Part 1 requires at least 1000 available pairs, rather than silently using sample rules.
 - Day 9 accepts 2..2000 distinct red points with coordinates in `[0, 10^9]`.
@@ -89,3 +90,64 @@ The fallback is exponential in the worst case, as expected for general polyomino
 Native allocation and recursion limits still apply.
 Zig file-size limits are 1 MiB for day 9 and 16 MiB for days 5-8 and 10.
 Day 12 has no fixed 64-cell board limit, but difficult fallback searches can be expensive.
+
+## Blood and CleverLang
+
+Each part has `solution.blood` and `solution.clvr` beside the other native solutions.
+Blood shares year-root `blood_*.blood` helpers through `package.blood`.
+CleverLang imports `runPart` from year-root `common.clvr` through the local `clever.toml`.
+Both entries use the same validated solvers as the shared CLIs and print one labelled answer.
+
+From a part directory:
+
+```sh
+blood run --release aoc2025.day01.part01.main
+mkdir -p build
+clever c solution.clvr --exe --release -o build/cleverlang-solution
+build/cleverlang-solution < ../input.txt
+```
+
+Use the matching day and part in the Blood symbol.
+Blood reads `../input.txt` directly, while CleverLang reads standard input.
+
+From this year directory:
+
+```sh
+blood check
+blood test
+blood lint
+blood run aoc2025.main -- DAY PART INPUT_PATH
+clever check common.clvr
+clever fmt --check common.clvr */*/solution.clvr
+mkdir -p build
+clever c common.clvr --exe --release -o build/cleverlang-solution
+build/cleverlang-solution --self-test
+build/cleverlang-solution DAY PART < INPUT_PATH
+```
+
+Use CleverLang 0.4.2 with its bundled standard library.
+Its self-tests run native assertions, not formal proofs.
+Blood uses its first-party `uint` package for checked 128-bit arithmetic.
+Both languages retain interval unions and Mobius sums for repeated IDs,
+coordinate compression for filled rectangles, exact parity lifting for button presses,
+and rotation/reflection-aware backtracking for present packing.
+Day 8 uses the puzzle's 1000-pair setting for part 1.
+
+Both implementations accept day 2 IDs with at most 18 digits, day 8 inputs with
+2-3000 boxes and coordinates within +/-10^9, and day 9 inputs with 2-2000 distinct
+points within 0..10^9 and at most four million compressed cells.
+Day 10 accepts at most 20 buttons, 60 lights and targets up to 10^9.
+Day 5 IDs are unsigned 64-bit values.
+Wide sums, worksheet arithmetic and path counts use checked unsigned 128-bit values.
+Overflow is rejected.
+Exact day 10 and day 12 searches can be exponential on difficult inputs.
+
+Blood's checker requires the nested mains to declare filesystem and stdio needs
+alongside their concrete providers.
+`blood lint` currently reports `unused_needs` advice for those required declarations.
+The declarations remain in place without suppressions or broader grants.
+
+CleverLang 0.4.2 cannot import maps or sets containing package-local record types.
+Days 9 and 11 use unambiguous string keys, and day 10 stores each state's cost
+after its counter values in an unsigned-word buffer.
+These representations retain the same validation, searches and native tests.
