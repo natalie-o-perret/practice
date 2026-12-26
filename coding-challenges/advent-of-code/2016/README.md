@@ -2,7 +2,7 @@
 
 [Official puzzles](https://adventofcode.com/2016)
 
-Days 01-25 have native Python, F#, C#, Clojure, Rust, Zig, Go and Gleam solvers.
+Days 01-25 have native Python, F#, C#, Clojure, Rust, Zig, Go, Gleam, Blood and CleverLang solvers.
 Day 25 has one computational part. Its final star is ceremonial.
 Each part reads `../input.txt` from its own directory. Personal inputs are not included.
 
@@ -15,6 +15,11 @@ Day 08 part 2 renders the full display with `#` and `.`.
 `common/` contains MD5 and the assembunny VM used by days 12, 23 and 25.
 The Gleam VM lives in the year-local `gleam/` package.
 Zig uses the shared runner's `year` module from `common.zig`.
+Blood shares year-root `blood_*.blood` sources through `package.blood`.
+CleverLang imports the year-root `common.clvr` package through each part's `clever.toml`.
+Both native languages have a `solution` entry beside the other languages in all 49 part directories.
+Blood part entries declare and provide only filesystem and stdio services because whole-host wiring is restricted to the manifest's entry.
+CleverLang part entries destructure `Io` and pass individual capabilities to `runPart`, since only `main` can receive `Io`.
 
 Assembunny optimisations recognise the current instructions and validate positive, independent loop counters before skipping any work.
 Clock detection accepts only a repeated full VM state with at least one intervening output.
@@ -33,3 +38,15 @@ F# requires `dotnet fsi --define:DEBUG solution.fsx` to execute assertions.
 Zig requires ReleaseSafe for both the root and shared year module.
 Go requires the repository's Go 1.27 toolchain.
 Use `ERL_FLAGS="+S 2:2"`, a private Zig cache, and the slot-0 lock when checking alongside other years.
+
+From the year directory, run `blood check`, `blood test` and `blood lint`.
+Blood 0.0.19 reports 98 `unused_needs` advice messages for the required part-entry service declarations.
+Run a Blood part from its directory with `blood run --release aoc2016.day01.part01.main`, adjusting the day and part.
+Blood file mode is standalone and does not load the shared package.
+
+Check CleverLang with `clever check common.clvr` and `clever fmt --check common.clvr */*/solution.clvr`.
+Build its shared CLI with `clever c common.clvr --exe --release -o build/cleverlang-solution`, then run `build/cleverlang-solution --self-test`.
+From a part directory, build `clever c solution.clvr --exe --release -o ../../build/cleverlang-part` and run `../../build/cleverlang-part < ../input.txt`.
+Create `build/` before compiling, and serialise heavyweight builds with `flock /tmp/opencode/aoc-native-build.lock` when checking alongside other years.
+
+The shared CLIs remain available for differential checks: Blood takes `DAY PART INPUT_PATH`, and CleverLang takes `DAY PART` with input on stdin.

@@ -1,0 +1,6 @@
+import aoc2016.runPart
+
+partial fun main(io: Io): U8 {
+  val (out, err, inp, _, _, _, _, args) = io
+  runPart(inp, out, err, args.len(), 13u64, 1u64)
+}
