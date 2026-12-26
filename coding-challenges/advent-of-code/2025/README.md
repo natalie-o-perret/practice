@@ -109,6 +109,7 @@ build/cleverlang-solution < ../input.txt
 
 Use the matching day and part in the Blood symbol.
 Blood reads `../input.txt` directly, while CleverLang reads standard input.
+Blood is a multi-entry package, so its run and build commands need an explicit target.
 
 From this year directory:
 
@@ -120,6 +121,7 @@ blood run aoc2025.main -- DAY PART INPUT_PATH
 clever check common.clvr
 clever fmt --check common.clvr */*/solution.clvr
 mkdir -p build
+blood build --release aoc2025.main -o build/blood-solution
 clever c common.clvr --exe --release -o build/cleverlang-solution
 build/cleverlang-solution --self-test
 build/cleverlang-solution DAY PART < INPUT_PATH
@@ -142,10 +144,8 @@ Wide sums, worksheet arithmetic and path counts use checked unsigned 128-bit val
 Overflow is rejected.
 Exact day 10 and day 12 searches can be exponential on difficult inputs.
 
-Blood's checker requires the nested mains to declare filesystem and stdio needs
-alongside their concrete providers.
-`blood lint` currently reports `unused_needs` advice for those required declarations.
-The declarations remain in place without suppressions or broader grants.
+Blood shares its file reading and answer printing through `aoc2025.runPart`.
+Each nested main provides only the concrete filesystem and stdio layers.
 
 CleverLang 0.4.2 cannot import maps or sets containing package-local record types.
 Days 9 and 11 use unambiguous string keys, and day 10 stores each state's cost

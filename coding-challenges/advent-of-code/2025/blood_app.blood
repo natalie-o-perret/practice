@@ -12,6 +12,12 @@ pub fn main() fails { std.Malformed, std.Overflow, std.sys.IoError } {
     }
 }
 
+pub fn runPart(day: u64, part: u64) needs { std.sys.Fs, std.sys.Stdio } fails { std.Malformed, std.Overflow, std.sys.IoError } {
+    let input = std.sys.Fs.read_text("../input.txt")?
+    let answer = solve(input, day, part)?
+    std.sys.Stdio.write_out(std.bytes.of_str("Blood: $answer\n"))?
+}
+
 pub fn solve(source: str, day: u64, part: u64) -> str fails { std.Malformed, std.Overflow } {
     if part < 1 || part > 2 || (day == 12 && part != 1) { fail std.Malformed { at: 0 } }
     match day {

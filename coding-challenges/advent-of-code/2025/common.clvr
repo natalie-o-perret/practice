@@ -965,7 +965,14 @@ partial fun selfTest() {
   demand(variants(asymmetric).len == 8)
 }
 
-partial fun runPart(inp: &mut In, out: &mut Out, err: &mut Out, args: &Args, day: U64, part: U64): U8 {
+partial fun runPart(
+  inp: &mut In,
+  out: &mut Out,
+  err: &mut Out,
+  args: &Args,
+  day: U64,
+  part: U64
+): U8 {
   if (args.len() != 0) { err.println(b"usage: solution < ../input.txt"); return 2u8 }
   var input = Bytes()
   var chunk = Bytes.zeros(65536)
