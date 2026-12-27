@@ -2,6 +2,75 @@ namespace aoc2025.day07.part02
 
 pub fn main() fails { std.Malformed, std.Overflow, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2025.runPart(7, 2)?
+        let input = std.sys.Fs.read_text("../input.txt")?
+        let answer = answer(input)?
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $answer\n"))?
     }
+}
+
+pub fn answer(source: str) -> str fails { std.Malformed, std.Overflow } {
+    "${d07.solve(source, 2)?}"
+}
+
+pub fn demand(ok: bool) fails { std.Malformed } {
+    if !ok { fail std.Malformed { at: 0 } }
+}
+
+pub fn rows(source: str) -> Vec<str> {
+    let rows = source.replace("\r\n", "\n").split("\n")
+    while !rows.is_empty() && rows[rows.len() - 1].is_empty() { rows.pop() ?? "" }
+    rows
+}
+
+pub fn grid(source: str, alphabet: str) -> Vec<str> fails { std.Malformed } {
+    let rows = rows(source)
+    demand(!rows.is_empty() && !rows[0].is_empty())?
+    for row in rows {
+        demand(row.len() == rows[0].len())?
+        for i in 0..row.len() { demand(alphabet.contains(row[i..i + 1]))? }
+    }
+    rows
+}
+
+namespace aoc2025.day07.part02.d07
+
+pub fn solve(source: str, part: u64) -> uint.U128 fails { std.Malformed, std.Overflow } {
+    let rows = aoc2025.day07.part02.grid(source, ".^S")?
+    let w = rows[0].len()
+    let starts: u64 = 0
+    let sx: u64 = 0
+    let sy: u64 = 0
+    for y in 0..rows.len() { for x in 0..w { if rows[y].byte(x) == 83 { starts += 1; sx = x; sy = y } } }
+    aoc2025.day07.part02.demand(starts == 1)?
+    let beams = Vec.filled(w, uint.U128.ZERO)
+    beams[sx] = uint.U128.ONE
+    let escaped = uint.U128.ZERO
+    let splits: u64 = 0
+    for y in sy + 1..rows.len() {
+        let next = Vec.filled(w, uint.U128.ZERO)
+        for x in 0..w {
+            let count = beams[x]
+            if count == uint.U128.ZERO { continue }
+            if rows[y].byte(x) != 94 { next[x] = next[x].checked_add(count)? }
+            else {
+                splits += 1
+                if x > 0 { next[x - 1] = next[x - 1].checked_add(count)? }
+                else { escaped = escaped.checked_add(count)? }
+                if x + 1 < w { next[x + 1] = next[x + 1].checked_add(count)? }
+                else { escaped = escaped.checked_add(count)? }
+            }
+        }
+        beams = move next
+    }
+    if part == 1 { return uint.U128.from_u64(splits) }
+    for count in beams { escaped = escaped.checked_add(count)? }
+    escaped
+}
+
+test "beam splitting merges paths and counts escapes" {
+    let sample = "..S..\n.....\n..^..\n.^.^.\n..^..\n....."
+    assert solve(sample, 1)? == uint.U128.from_u64(4)
+    assert solve(sample, 2)? == uint.U128.from_u64(6)
+    assert solve("S\n^\n^", 1)? == uint.U128.ONE
+    assert solve("S\n^\n^", 2)? == uint.U128.from_u64(2)
 }

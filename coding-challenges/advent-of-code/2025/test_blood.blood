@@ -1,6 +1,6 @@
 namespace aoc2025
 
-fn rejected(source: str, day: u64, part: u64) -> bool {
+priv fn rejected(source: str, day: u64, part: u64) -> bool {
     try { solve(source, day, part)?; false } catch {
         std.Malformed { .. } | std.Overflow {} => true,
     }

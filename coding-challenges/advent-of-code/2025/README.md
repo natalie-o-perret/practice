@@ -94,9 +94,11 @@ Day 12 has no fixed 64-cell board limit, but difficult fallback searches can be 
 ## Blood and CleverLang
 
 Each part has `solution.blood` and `solution.clvr` beside the other native solutions.
-Blood shares the helpers in `blood/` through the year-root `package.blood`.
+Each Blood file contains its native solver, required helpers and day tests.
+It builds with only that file and the year-root `package.blood`, including its `uint` dependency.
+The year-root `blood_cli.blood` only dispatches to each part's local `answer` function.
 CleverLang imports `runPart` from year-root `common.clvr` through the local `clever.toml`.
-Both entries use the same validated solvers as the shared CLIs and print one labelled answer.
+Both entries use the same validated solvers as their compatibility CLIs and print one labelled answer.
 
 From a part directory:
 
@@ -110,6 +112,8 @@ build/cleverlang-solution < ../input.txt
 Use the matching day and part in the Blood symbol.
 Blood reads `../input.txt` directly, while CleverLang reads standard input.
 Blood is a multi-entry package, so its run and build commands need an explicit target.
+Use a package and namespace target for isolated builds too, not `blood run solution.blood`.
+File mode does not load the first-party `uint` dependency.
 
 From this year directory:
 
@@ -144,8 +148,10 @@ Wide sums, worksheet arithmetic and path counts use checked unsigned 128-bit val
 Overflow is rejected.
 Exact day 10 and day 12 searches can be exponential on difficult inputs.
 
-Blood shares its file reading and answer printing through `aoc2025.runPart`.
-Each nested main provides only the concrete filesystem and stdio layers.
+Each Blood main reads `../input.txt`, calls its local `answer` and prints `Blood: ANSWER`.
+All 23 part files are independent of other user-language sources.
+Native day tests live beside the local algorithms, duplicated for both parts where present.
+The cross-day validation test lives in `test_blood.blood`.
 
 CleverLang 0.4.2 cannot import maps or sets containing package-local record types.
 Days 9 and 11 use unambiguous string keys, and day 10 stores each state's cost
