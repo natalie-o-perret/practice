@@ -2,6 +2,75 @@ namespace aoc2018.day12.part01
 
 pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2018.runPart(12, 1)?
+        let source = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(source)
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+pub fn answer(source: str) -> str { day12(source, 1) }
+
+pub fn demand(ok: bool) { assert ok }
+
+pub fn byte(s: str, i: u64) -> u8 { s.byte(i) }
+
+pub fn slen(s: str) -> u64 { s.len() }
+
+pub fn text(s: str, a: u64, b: u64) -> str { s[a..b].clone() }
+
+pub fn append(mut s: str, tail: str) { s.push(tail) }
+
+pub fn lines(s: str) -> Vec<str> { s.lines().map { x => x.trim() }.filter { x => !x.is_empty() } }
+
+pub fn ints(n: u64, value: i64) -> Vec<i64> {
+    let out: Vec<i64> = []
+    for i in 0..n { out.push(value) }
+    out
+}
+
+pub fn state_key(v: Vec<i64>) -> str {
+    let s = ""
+    for n in v { append(mut s, "$n,") }
+    s
+}
+
+pub fn day12(s: str, part: u64) -> str {
+    let rows = lines(s); demand(rows.len() > 0 && rows[0].starts_with("initial state: "))
+    let initial = text(rows[0], 15, slen(rows[0])); demand(slen(initial) > 0)
+    let state: Vec<i64> = []
+    for i in 0..slen(initial) { let c = byte(initial, i); demand(c == 35 || c == 46); if c == 35 { state.push(i.to_i64()) } }
+    let rules = ints(32, 0); let declared = ints(32, 0)
+    for i in 1u64..rows.len() {
+        let row = rows[i]; demand(slen(row) == 10 && text(row, 5, 9) == " => ")
+        let mask = 0u64
+        for j in 0..5u64 { let c = byte(row, j); demand(c == 35 || c == 46); mask = mask * 2 + if c == 35 { 1u64 } else { 0u64 } }
+        demand(declared[mask] == 0 && (byte(row, 9) == 35 || byte(row, 9) == 46))
+        declared[mask] = 1; rules[mask] = if byte(row, 9) == 35 { 1i64 } else { 0i64 }
+    }
+    demand(rules[0] == 0)
+    let target = if part == 1 { 20i64 } else { 50000000000i64 }
+    let generation = 0i64; let seen: Map<str, Vec<i64>> = Map.new()
+    while generation < target && state.len() > 0 {
+        let origin = state[0]; let shape: Vec<i64> = []
+        for p in state { shape.push(p - origin) }
+        let key = state_key(shape)
+        if seen.lookup(key) is .Some(old) {
+            let count = (target - generation) / (generation - old[0])
+            if count > 0 { for p in mut state { p = p + count * (origin - old[1]) }; generation = generation + count * (generation - old[0]) }
+        }
+        if generation < target {
+            seen.insert(key.clone(), [generation, state[0]])
+            let next: Vec<i64> = []; let x = state[0] - 2; let end = state[state.len() - 1] + 2
+            while x <= end {
+                let mask = 0u64
+                for d in 0..5u64 { mask = mask * 2 + if state.contains(x + d.to_i64() - 2) { 1u64 } else { 0u64 } }
+                if rules[mask] == 1 { next.push(x) }
+                x = x + 1
+            }
+            state = next; generation = generation + 1
+        }
+    }
+    let total = 0i64
+    for p in state { total = total + p }
+    "$total"
 }

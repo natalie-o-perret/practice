@@ -2,6 +2,53 @@ namespace aoc2018.day14.part01
 
 pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2018.runPart(14, 1)?
+        let source = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(source)
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
+    }
+}
+
+pub fn answer(source: str) -> str { day14(source, 1) }
+
+pub fn demand(ok: bool) { assert ok }
+
+pub fn byte(s: str, i: u64) -> u8 { s.byte(i) }
+
+pub fn slen(s: str) -> u64 { s.len() }
+
+pub fn append(mut s: str, tail: str) { s.push(tail) }
+
+pub fn number(s: str) -> i64 {
+    try { std.num.parse_i64(s)? } catch {
+        std.Malformed { .. } | std.Overflow { .. } => { demand(false); 0 },
+    }
+}
+
+pub fn natural(s: str) -> i64 {
+    demand(slen(s) > 0)
+    for i in 0..slen(s) { demand(byte(s, i) >= 48 && byte(s, i) <= 57) }
+    number(s)
+}
+
+pub fn recipe_match(scores: Vec<i64>, target: Vec<i64>, start: u64) -> bool {
+    if start + target.len() > scores.len() { return false }
+    for i in 0..target.len() { if scores[start + i] != target[i] { return false } }
+    true
+}
+
+pub fn day14(source: str, part: u64) -> str {
+    let s = source.trim(); let n = natural(s).to_u64(); let target: Vec<i64> = []
+    for i in 0..slen(s) { target.push(byte(s, i).to_i64() - 48) }
+    let scores: Vec<i64> = [3, 7]; let a = 0u64; let b = 1u64
+    if part == 2 { for i in 0..2u64 { if recipe_match(scores, target, i) { return "$i" } } }
+    loop {
+        if part == 1 && scores.len() >= n + 10 { let out = ""; for i in n..n + 10 { append(mut out, "${scores[i]}") }; return out }
+        let sum = scores[a] + scores[b]; let digits: Vec<i64> = []
+        if sum >= 10 { digits.push(1) }; digits.push(sum % 10)
+        for d in digits {
+            scores.push(d)
+            if part == 2 && scores.len() >= target.len() && recipe_match(scores, target, scores.len() - target.len()) { return "${scores.len() - target.len()}" }
+        }
+        a = (a + scores[a].to_u64() + 1) % scores.len(); b = (b + scores[b].to_u64() + 1) % scores.len()
     }
 }

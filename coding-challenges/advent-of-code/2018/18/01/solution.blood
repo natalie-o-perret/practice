@@ -2,6 +2,57 @@ namespace aoc2018.day18.part01
 
 pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2018.runPart(18, 1)?
+        let source = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(source)
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+pub fn answer(source: str) -> str { day18(source, 1) }
+
+pub fn demand(ok: bool) { assert ok }
+
+pub fn byte(s: str, i: u64) -> u8 { s.byte(i) }
+
+pub fn slen(s: str) -> u64 { s.len() }
+
+pub fn append(mut s: str, tail: str) { s.push(tail) }
+
+pub fn chr(c: i64) -> str {
+    let b: Vec<u8> = [c.to_u8()]
+    try { std.text.from_utf8(b)? } catch { std.Malformed { .. } => { demand(false); "" } }
+}
+
+pub fn lines(s: str) -> Vec<str> { s.lines().map { x => x.trim() }.filter { x => !x.is_empty() } }
+
+pub fn day18(s: str, part: u64) -> str {
+    let rows = lines(s); demand(rows.len() > 0 && slen(rows[0]) > 0)
+    let w = slen(rows[0]); let h = rows.len(); let state = ""
+    for row in rows { demand(slen(row) == w); for i in 0..w { let c = byte(row, i); demand(c == 46 || c == 124 || c == 35) }; append(mut state, row) }
+    let target = if part == 1 { 10i64 } else { 1000000000i64 }; let minute = 0i64; let seen: Map<str, i64> = Map.new()
+    while minute < target {
+        if seen.lookup(state) is .Some(old) { let period = minute - old; minute = minute + (target - minute) / period * period }
+        if minute < target {
+            seen.insert(state.clone(), minute); let next = ""
+            for y in 0..h {
+                for x in 0..w {
+                    let trees = 0i64; let lumber = 0i64
+                    for oy in 0..3u64 {
+                        for ox in 0..3u64 {
+                            let nx = x.to_i64() + ox.to_i64() - 1; let ny = y.to_i64() + oy.to_i64() - 1
+                            if (ox != 1 || oy != 1) && nx >= 0 && ny >= 0 && nx < w.to_i64() && ny < h.to_i64() {
+                                let c = byte(state, ny.to_u64() * w + nx.to_u64()); if c == 124 { trees = trees + 1 }; if c == 35 { lumber = lumber + 1 }
+                            }
+                        }
+                    }
+                    let c = byte(state, y * w + x)
+                    append(mut next, if c == 46 && trees >= 3 { "|" } else if c == 124 && lumber >= 3 { "#" } else if c == 35 && (trees == 0 || lumber == 0) { "." } else { chr(c.to_i64()) })
+                }
+            }
+            state = next; minute = minute + 1
+        }
+    }
+    let trees = 0i64; let lumber = 0i64
+    for i in 0..slen(state) { if byte(state, i) == 124 { trees = trees + 1 }; if byte(state, i) == 35 { lumber = lumber + 1 } }
+    "${trees * lumber}"
 }

@@ -2,6 +2,67 @@ namespace aoc2018.day08.part01
 
 pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2018.runPart(8, 1)?
+        let source = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(source)
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+pub fn answer(source: str) -> str { day08(source, 1) }
+
+pub fn demand(ok: bool) { assert ok }
+
+pub fn byte(s: str, i: u64) -> u8 { s.byte(i) }
+
+pub fn slen(s: str) -> u64 { s.len() }
+
+pub fn number(s: str) -> i64 {
+    try { std.num.parse_i64(s)? } catch {
+        std.Malformed { .. } | std.Overflow { .. } => { demand(false); 0 },
+    }
+}
+
+pub fn natural(s: str) -> i64 {
+    demand(slen(s) > 0)
+    for i in 0..slen(s) { demand(byte(s, i) >= 48 && byte(s, i) <= 57) }
+    number(s)
+}
+
+pub fn words(s: str) -> Vec<str> {
+    s.replace("\n", " ").replace("\r", " ").replace("\t", " ").split(" ").filter { x => !x.is_empty() }
+}
+
+pub fn tree(data: Vec<i64>, mut at: u64, mut total: i64) -> i64 {
+    demand(at + 2 <= data.len())
+    let frames: Vec<Vec<i64>> = [[data[at], data[at + 1], data[at]]]; at = at + 2
+    let result = 0i64
+    while frames.len() > 0 {
+        let top = frames.len() - 1
+        if frames[top][0] > 0 {
+            frames[top][0] = frames[top][0] - 1
+            demand(at + 2 <= data.len())
+            frames.push([data[at], data[at + 1], data[at]]); at = at + 2
+        } else {
+            let children = frames[top][2]; let metadata = frames[top][1]
+            demand(metadata.to_u64() <= data.len() - at)
+            let value = 0i64
+            for i in 0..metadata.to_u64() {
+                let n = data[at]; at = at + 1; total = total + n
+                if children == 0 { value = value + n }
+                else if n > 0 && n <= children { value = value + frames[top][(n + 2).to_u64()] }
+            }
+            let _ignored = frames.pop()??[]
+            if frames.len() > 0 { frames[frames.len() - 1].push(value) } else { result = value }
+        }
+    }
+    result
+}
+
+pub fn day08(s: str, part: u64) -> str {
+    let data: Vec<i64> = []
+    for t in words(s) { data.push(natural(t)) }
+    let at = 0u64; let total = 0i64
+    let value = tree(data, mut at, mut total)
+    demand(at == data.len())
+    if part == 1 { "$total" } else { "$value" }
 }

@@ -2,6 +2,165 @@ namespace aoc2018.day19.part01
 
 pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2018.runPart(19, 1)?
+        let source = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(source)
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+pub fn answer(source: str) -> str { device(source, 19, 1) }
+
+pub fn demand(ok: bool) { assert ok }
+
+pub fn byte(s: str, i: u64) -> u8 { s.byte(i) }
+
+pub fn slen(s: str) -> u64 { s.len() }
+
+pub fn append(mut s: str, tail: str) { s.push(tail) }
+
+pub fn number(s: str) -> i64 {
+    try { std.num.parse_i64(s)? } catch {
+        std.Malformed { .. } | std.Overflow { .. } => { demand(false); 0 },
+    }
+}
+
+pub fn natural(s: str) -> i64 {
+    demand(slen(s) > 0)
+    for i in 0..slen(s) { demand(byte(s, i) >= 48 && byte(s, i) <= 57) }
+    number(s)
+}
+
+pub fn words(s: str) -> Vec<str> {
+    s.replace("\n", " ").replace("\r", " ").replace("\t", " ").split(" ").filter { x => !x.is_empty() }
+}
+
+pub fn lines(s: str) -> Vec<str> { s.lines().map { x => x.trim() }.filter { x => !x.is_empty() } }
+
+pub fn ints(n: u64, value: i64) -> Vec<i64> {
+    let out: Vec<i64> = []
+    for i in 0..n { out.push(value) }
+    out
+}
+
+pub fn unique(mut v: Vec<i64>) {
+    v.sort()
+    let out: Vec<i64> = []
+    for x in v { if out.len() == 0 || out[out.len() - 1] != x { out.push(x) } }
+    v = out
+}
+
+pub fn state_key(v: Vec<i64>) -> str {
+    let s = ""
+    for n in v { append(mut s, "$n,") }
+    s
+}
+
+pub fn same(a: Vec<i64>, b: Vec<i64>) -> bool {
+    if a.len() != b.len() { return false }
+    for i in 0..a.len() { if a[i] != b[i] { return false } }
+    true
+}
+
+pub fn reads_a(op: i64) -> bool { op < 9 || op == 11 || op == 12 || op == 14 || op == 15 }
+
+pub fn reads_b(op: i64) -> bool { op == 0 || op == 2 || op == 4 || op == 6 || op == 10 || op == 12 || op == 13 || op == 15 }
+
+pub fn valid_instruction(ins: Vec<i64>, n: u64) -> bool {
+    if ins.len() != 4 { return false }
+    let op = ins[0]; let a = ins[1]; let b = ins[2]; let c = ins[3]
+    op >= 0 && op < 16 && c >= 0 && c < n.to_i64() && (!reads_a(op) || (a >= 0 && a < n.to_i64())) && (!reads_b(op) || (b >= 0 && b < n.to_i64()))
+}
+
+pub fn apply(ins: Vec<i64>, mut r: Vec<i64>) {
+    demand(valid_instruction(ins, r.len()))
+    let op = ins[0]; let a = ins[1]; let b = ins[2]
+    let x = if reads_a(op) { r[a.to_u64()] } else { a }; let y = if reads_b(op) { r[b.to_u64()] } else { b }
+    r[ins[3].to_u64()] = if op < 2 { x + y } else if op < 4 { x * y } else if op < 6 { x & y } else if op < 8 { x | y } else if op < 10 { x } else if op < 13 { if x > y { 1i64 } else { 0i64 } } else { if x == y { 1i64 } else { 0i64 } }
+}
+
+pub fn parse_device(s: str) -> Vec<Vec<i64>> {
+    let rows = lines(s); demand(rows.len() > 0)
+    let header = words(rows[0]); demand(header.len() == 2 && header[0] == "#ip")
+    let ip = natural(header[1]); demand(ip < 6)
+    let out: Vec<Vec<i64>> = [[ip]]
+    let names = words("addr addi mulr muli banr bani borr bori setr seti gtir gtri gtrr eqir eqri eqrr")
+    for i in 1u64..rows.len() {
+        let f = words(rows[i]); demand(f.len() == 4)
+        let op = -1i64
+        for j in 0..16u64 { if names[j] == f[0] { op = j.to_i64() } }
+        let ins: Vec<i64> = [op, number(f[1]), number(f[2]), number(f[3])]; demand(valid_instruction(ins, 6)); out.push(move ins)
+    }
+    out
+}
+
+pub fn block_matches(p: Vec<Vec<i64>>, pc: u64, expected: Vec<Vec<i64>>) -> bool {
+    if pc + expected.len() > p.len() { return false }
+    for i in 0..expected.len() {
+        let actual = p[pc + i].clone()
+        if actual[0] == 8 || actual[0] == 9 { actual[2] = 0 }
+        if !same(actual, expected[i]) { return false }
+    }
+    true
+}
+
+pub fn accelerate(p: Vec<Vec<i64>>, pc: u64, ip: u64, mut r: Vec<i64>) -> i64 {
+    let binding = ip.to_i64(); let pos = pc.to_i64()
+    if pc + 15 <= p.len() {
+        let x = p[pc][3]; let y = p[pc + 1][3]; let t = p[pc + 2][3]; let n = p[pc + 3][2]; let acc = p[pc + 6][3]
+        let registers: Vec<i64> = [binding, x, y, t, n, acc]; unique(mut registers)
+        let expected: Vec<Vec<i64>> = [
+            [9, 1, 0, x], [9, 1, 0, y], [2, x, y, t], [15, t, n, t], [0, t, binding, binding], [1, binding, 1, binding], [0, x, acc, acc], [1, y, 1, y], [12, y, n, t], [0, binding, t, binding], [9, pos + 1, 0, binding], [1, x, 1, x], [12, x, n, t], [0, t, binding, binding], [9, pos, 0, binding]
+        ]
+        if registers.len() == 6 && registers[0] == 0 && registers[5] == 5 && block_matches(p, pc, expected) && r[n.to_u64()] > 0 {
+            let target = r[n.to_u64()]; let d = 1i64
+            while d <= target / d { if target % d == 0 { r[acc.to_u64()] = r[acc.to_u64()] + d; if d != target / d { r[acc.to_u64()] = r[acc.to_u64()] + target / d } }; d = d + 1 }
+            r[x.to_u64()] = target + 1; r[y.to_u64()] = target + 1; r[t.to_u64()] = 1; r[ip] = pos + 14
+            return pos + 15
+        }
+    }
+    if pc + 11 <= p.len() {
+        let q = p[pc][3]; let t = p[pc + 1][3]; let n = p[pc + 3][2]
+        let registers: Vec<i64> = [binding, q, t, n]; unique(mut registers)
+        let expected: Vec<Vec<i64>> = [[9, 0, 0, q], [1, q, 1, t], [3, t, 256, t], [12, t, n, t], [0, t, binding, binding], [1, binding, 1, binding], [9, pos + 8, 0, binding], [1, q, 1, q], [9, pos, 0, binding], [8, q, 0, n], [9, p[pc + 10][1], 0, binding]]
+        if registers.len() == 4 && registers[0] >= 0 && registers[3] < 6 && block_matches(p, pc, expected) && r[n.to_u64()] >= 0 {
+            r[q.to_u64()] = r[n.to_u64()] / 256; r[t.to_u64()] = 1; r[n.to_u64()] = r[q.to_u64()]; r[ip] = p[pc + 10][1]
+            return r[ip] + 1
+        }
+    }
+    -1
+}
+
+pub fn device(s: str, day: u64, part: u64) -> str {
+    let parsed = parse_device(s); let ip = parsed[0][0].to_u64(); let p: Vec<Vec<i64>> = []
+    for i in 1u64..parsed.len() { p.push(parsed[i].clone()) }
+    let watch = -1i64; let other = 0u64; let flag = 0u64
+    if day == 21 {
+        demand(ip != 0)
+        for i in 0..p.len() {
+            let ins = p[i]
+            if ins[0] == 15 && ((ins[1] == 0) != (ins[2] == 0)) { demand(watch < 0); watch = i.to_i64(); other = if ins[1] == 0 { ins[2].to_u64() } else { ins[1].to_u64() }; flag = ins[3].to_u64() }
+        }
+        demand(watch >= 0 && watch.to_u64() + 1 < p.len() && flag != 0 && flag != ip)
+        let next = p[watch.to_u64() + 1]
+        demand(next[0] == 0 && next[3] == ip.to_i64() && ((next[1] == flag.to_i64() && next[2] == ip.to_i64()) || (next[2] == flag.to_i64() && next[1] == ip.to_i64())))
+        let exit = watch + 3; let exits: Set<i64> = Set.new()
+        while exit >= 0 && exit < p.len().to_i64() { let ins = p[exit.to_u64()]; demand(exits.insert(exit) && ins[0] == 9 && ins[3] == ip.to_i64()); exit = ins[1] + 1 }
+        for i in 0..p.len() { let ins = p[i]; demand(ins[3] != 0 && (i.to_i64() == watch || ((!reads_a(ins[0]) || ins[1] != 0) && (!reads_b(ins[0]) || ins[2] != 0)))) }
+    }
+    let r = ints(6, 0); if day == 19 { r[0] = part.to_i64() - 1 }
+    let pc = 0i64; let states: Set<str> = Set.new(); let values: Set<i64> = Set.new(); let last = -1i64
+    while pc >= 0 && pc < p.len().to_i64() {
+        r[ip] = pc
+        if day == 21 && pc == watch {
+            if !states.insert(state_key(r)) { demand(last >= 0); return "$last" }
+            let value = r[other]
+            if value >= 0 && values.insert(value) { if last < 0 || part == 2 { last = value } }
+            r[flag] = 0; pc = pc + 1
+        } else {
+            let jump = accelerate(p, pc.to_u64(), ip, mut r)
+            if jump >= 0 { pc = jump } else { apply(p[pc.to_u64()], mut r); pc = r[ip] + 1 }
+        }
+    }
+    demand(day == 19)
+    "${r[0]}"
 }

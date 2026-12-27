@@ -2,6 +2,41 @@ namespace aoc2018.day25.part01
 
 pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2018.runPart(25, 1)?
+        let source = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(source)
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+pub fn answer(source: str) -> str { day25(source) }
+
+pub fn demand(ok: bool) { assert ok }
+
+pub fn abs(a: i64) -> i64 { if a < 0 { -a } else { a } }
+
+pub fn number(s: str) -> i64 {
+    try { std.num.parse_i64(s)? } catch {
+        std.Malformed { .. } | std.Overflow { .. } => { demand(false); 0 },
+    }
+}
+
+pub fn lines(s: str) -> Vec<str> { s.lines().map { x => x.trim() }.filter { x => !x.is_empty() } }
+
+pub fn root(mut parent: Vec<i64>, start: u64) -> u64 {
+    let i = start
+    while parent[i] != i.to_i64() { parent[i] = parent[parent[i].to_u64()]; i = parent[i].to_u64() }
+    i
+}
+
+pub fn day25(s: str) -> str {
+    let points: Vec<Vec<i64>> = []; let parent: Vec<i64> = []
+    for row in lines(s) { let f = row.split(","); demand(f.len() == 4); let p: Vec<i64> = []; for word in f { p.push(number(word.trim())) }; parent.push(points.len().to_i64()); points.push(move p) }
+    for i in 0..points.len() {
+        for j in 0..i {
+            let d = 0i64; for k in 0..4u64 { d = d + abs(points[i][k] - points[j][k]) }
+            if d <= 3 { let a = root(mut parent, i); let b = root(mut parent, j); parent[a] = b.to_i64() }
+        }
+    }
+    let roots: Set<u64> = Set.new(); for i in 0..points.len() { roots.insert(root(mut parent, i)) }
+    "${roots.len()}"
 }

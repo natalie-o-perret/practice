@@ -2,6 +2,36 @@ namespace aoc2018.day05.part01
 
 pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2018.runPart(5, 1)?
+        let source = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(source)
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+pub fn answer(source: str) -> str { day05(source, 1) }
+
+pub fn demand(ok: bool) { assert ok }
+
+pub fn byte(s: str, i: u64) -> u8 { s.byte(i) }
+
+pub fn slen(s: str) -> u64 { s.len() }
+
+pub fn react(s: str, skip: u8) -> u64 {
+    let stack: Vec<u8> = []
+    for i in 0..slen(s) {
+        let c = byte(s, i)
+        demand((c >= 65 && c <= 90) || (c >= 97 && c <= 122))
+        if (c | 32) != skip {
+            if stack.len() > 0 && (stack[stack.len() - 1] ^ c) == 32 { let _ignored = stack.pop()??0u8 }
+            else { stack.push(c) }
+        }
+    }
+    stack.len()
+}
+
+pub fn day05(source: str, part: u64) -> str {
+    let s = source.trim()
+    let best = react(s, 0)
+    if part == 2 { for c in 97u64..123u64 { best = std.num.min(best, react(s, c.to_u8())) } }
+    "$best"
 }

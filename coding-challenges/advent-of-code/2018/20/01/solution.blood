@@ -2,6 +2,61 @@ namespace aoc2018.day20.part01
 
 pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2018.runPart(20, 1)?
+        let source = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(source)
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+pub fn answer(source: str) -> str { day20(source, 1) }
+
+pub fn demand(ok: bool) { assert ok }
+
+pub fn high(a: i64, b: i64) -> i64 { if a > b { a } else { b } }
+
+pub fn byte(s: str, i: u64) -> u8 { s.byte(i) }
+
+pub fn slen(s: str) -> u64 { s.len() }
+
+pub fn number(s: str) -> i64 {
+    try { std.num.parse_i64(s)? } catch {
+        std.Malformed { .. } | std.Overflow { .. } => { demand(false); 0 },
+    }
+}
+
+pub fn day20(source: str, part: u64) -> str {
+    let s = source.trim(); demand(s.starts_with("^") && s.ends_with("$"))
+    let graph: Map<str, Vec<str>> = Map.new(); let current: Vec<str> = ["0,0"]; let starts: Vec<Vec<str>> = []; let ends: Vec<Vec<str>> = []
+    for i in 1u64..slen(s) - 1 {
+        let c = byte(s, i)
+        if c == 78 || c == 69 || c == 83 || c == 87 {
+            let dx = if c == 69 { 1i64 } else if c == 87 { -1i64 } else { 0i64 }; let dy = if c == 83 { 1i64 } else if c == 78 { -1i64 } else { 0i64 }
+            let following: Vec<str> = []
+            for p in current {
+                let f = p.split(","); let x = number(f[0]) + dx; let y = number(f[1]) + dy; let q = "$x,$y"
+                let a = graph.lookup(p).unwrap_or([]); if !a.contains(q) { a.push(q.clone()) }; graph.insert(p.clone(), move a)
+                let b = graph.lookup(q).unwrap_or([]); if !b.contains(p) { b.push(p.clone()) }; graph.insert(q.clone(), move b)
+                if !following.contains(q) { following.push(move q) }
+            }
+            current = following
+        } else if c == 40 { starts.push(current.clone()); ends.push([]) }
+        else if c == 124 {
+            demand(starts.len() > 0); let top = ends.len() - 1
+            for p in current { if !ends[top].contains(p) { ends[top].push(p.clone()) } }
+            current = starts[top].clone()
+        } else if c == 41 {
+            demand(starts.len() > 0); let top = ends.len() - 1
+            for p in current { if !ends[top].contains(p) { ends[top].push(p.clone()) } }
+            current = ends.pop()??[]; let _ignored = starts.pop()??[]
+        } else { demand(false) }
+    }
+    demand(starts.len() == 0)
+    let distance: Map<str, i64> = Map.new(); distance.insert("0,0", 0); let queue: Vec<str> = ["0,0"]; let head = 0u64; let best = 0i64; let distant = 0i64
+    while head < queue.len() {
+        let p = queue[head].clone(); head = head + 1; let d = distance.lookup(p).unwrap_or(0)
+        best = high(best, d); if d >= 1000 { distant = distant + 1 }
+        let adjacent = graph.lookup(p).unwrap_or([])
+        for q in adjacent { if !distance.contains(q) { distance.insert(q.clone(), d + 1); queue.push(q.clone()) } }
+    }
+    if part == 1 { "$best" } else { "$distant" }
 }

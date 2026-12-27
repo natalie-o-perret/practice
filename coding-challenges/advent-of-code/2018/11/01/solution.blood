@@ -2,6 +2,56 @@ namespace aoc2018.day11.part01
 
 pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2018.runPart(11, 1)?
+        let source = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(source)
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+pub fn answer(source: str) -> str { day11(source, 1) }
+
+pub fn demand(ok: bool) { assert ok }
+
+pub fn byte(s: str, i: u64) -> u8 { s.byte(i) }
+
+pub fn slen(s: str) -> u64 { s.len() }
+
+pub fn number(s: str) -> i64 {
+    try { std.num.parse_i64(s)? } catch {
+        std.Malformed { .. } | std.Overflow { .. } => { demand(false); 0 },
+    }
+}
+
+pub fn natural(s: str) -> i64 {
+    demand(slen(s) > 0)
+    for i in 0..slen(s) { demand(byte(s, i) >= 48 && byte(s, i) <= 57) }
+    number(s)
+}
+
+pub fn ints(n: u64, value: i64) -> Vec<i64> {
+    let out: Vec<i64> = []
+    for i in 0..n { out.push(value) }
+    out
+}
+
+pub fn day11(s: str, part: u64) -> str {
+    let serial = natural(s.trim()); let sat = ints(301 * 301, 0)
+    for y in 1u64..301u64 {
+        for x in 1u64..301u64 {
+            let rack = x.to_i64() + 10
+            let power = ((rack * y.to_i64() + serial) * rack / 100) % 10 - 5
+            sat[y * 301 + x] = power + sat[(y - 1) * 301 + x] + sat[y * 301 + x - 1] - sat[(y - 1) * 301 + x - 1]
+        }
+    }
+    let best = -9223372036854775807i64; let answer = ""
+    let start = if part == 1 { 3u64 } else { 1u64 }; let end = if part == 1 { 4u64 } else { 301u64 }
+    for size in start..end {
+        for y in size..301u64 {
+            for x in size..301u64 {
+                let power = sat[y * 301 + x] - sat[(y - size) * 301 + x] - sat[y * 301 + x - size] + sat[(y - size) * 301 + x - size]
+                if power > best { best = power; answer = if part == 1 { "${x - size + 1},${y - size + 1}" } else { "${x - size + 1},${y - size + 1},$size" } }
+            }
+        }
+    }
+    answer
 }

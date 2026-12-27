@@ -2,6 +2,115 @@ namespace aoc2018.day15.part01
 
 pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2018.runPart(15, 1)?
+        let source = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(source)
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+pub fn answer(source: str) -> str { day15(source, 1) }
+
+pub fn demand(ok: bool) { assert ok }
+
+pub fn high(a: i64, b: i64) -> i64 { if a > b { a } else { b } }
+
+pub fn abs(a: i64) -> i64 { if a < 0 { -a } else { a } }
+
+pub fn byte(s: str, i: u64) -> u8 { s.byte(i) }
+
+pub fn slen(s: str) -> u64 { s.len() }
+
+pub fn append(mut s: str, tail: str) { s.push(tail) }
+
+pub fn lines(s: str) -> Vec<str> { s.lines().map { x => x.trim() }.filter { x => !x.is_empty() } }
+
+pub fn ints(n: u64, value: i64) -> Vec<i64> {
+    let out: Vec<i64> = []
+    for i in 0..n { out.push(value) }
+    out
+}
+
+pub fn state_key(v: Vec<i64>) -> str {
+    let s = ""
+    for n in v { append(mut s, "$n,") }
+    s
+}
+
+pub fn neighbours(p: i64, w: i64) -> Vec<i64> { [p - w, p - 1, p + 1, p + w] }
+
+pub fn adjacent(p: i64, q: i64, w: i64) -> bool { p - q == w || q - p == w || abs(p - q) == 1 }
+
+pub fn combat(grid: Vec<i64>, initial: Vec<Vec<i64>>, w: i64, power: i64, protect: bool) -> i64 {
+    let units = initial.clone(); let rounds = 0i64; let seen: Set<str> = Set.new()
+    loop {
+        let key = ""; let order: Vec<i64> = []
+        for u in units { append(mut key, state_key(u)); if u[2] > 0 { order.push(u[0]) } }
+        if !seen.insert(key) { return -1 }
+        order.sort(); let turns: Vec<i64> = []
+        for p in order { for i in 0..units.len() { if units[i][2] > 0 && units[i][0] == p { turns.push(i.to_i64()) } } }
+        for actor in turns {
+            let i = actor.to_u64()
+            if units[i][2] > 0 {
+                let enemies = 0i64; let victim = -1i64
+                let occupied = ints(grid.len(), 0)
+                for j in 0..units.len() {
+                    if units[j][2] > 0 {
+                        if j != i { occupied[units[j][0].to_u64()] = 1 }
+                        if units[j][1] != units[i][1] {
+                            enemies = enemies + 1
+                            if adjacent(units[i][0], units[j][0], w) { victim = j.to_i64() }
+                        }
+                    }
+                }
+                if enemies == 0 { let hp = 0i64; for u in units { hp = hp + high(0, u[2]) }; return rounds * hp }
+                if victim < 0 {
+                    let target = ints(grid.len(), 0)
+                    for u in units { if u[2] > 0 && u[1] != units[i][1] { for p in neighbours(u[0], w) { if grid[p.to_u64()] != 35 && occupied[p.to_u64()] == 0 { target[p.to_u64()] = 1 } } } }
+                    let distance = ints(grid.len(), -1); let first = ints(grid.len(), -1); let queue: Vec<i64> = [units[i][0]]; let head = 0u64
+                    distance[units[i][0].to_u64()] = 0
+                    let best = -1i64; let bestdist = -1i64
+                    while head < queue.len() {
+                        let p = queue[head]; head = head + 1; let d = distance[p.to_u64()]
+                        if target[p.to_u64()] == 1 && (best < 0 || d < bestdist || (d == bestdist && p < best)) { best = p; bestdist = d }
+                        for q in neighbours(p, w) {
+                            let at = q.to_u64()
+                            if grid[at] != 35 && occupied[at] == 0 && distance[at] < 0 { distance[at] = d + 1; first[at] = if d == 0 { q } else { first[p.to_u64()] }; queue.push(q) }
+                        }
+                    }
+                    if best >= 0 { units[i][0] = first[best.to_u64()] }
+                }
+                victim = -1
+                for j in 0..units.len() {
+                    if units[j][2] > 0 && units[j][1] != units[i][1] && adjacent(units[i][0], units[j][0], w) {
+                        if victim < 0 || units[j][2] < units[victim.to_u64()][2] || (units[j][2] == units[victim.to_u64()][2] && units[j][0] < units[victim.to_u64()][0]) { victim = j.to_i64() }
+                    }
+                }
+                if victim >= 0 {
+                    let j = victim.to_u64(); units[j][2] = units[j][2] - if units[i][1] == 69 { power } else { 3i64 }
+                    if protect && units[j][1] == 69 && units[j][2] <= 0 { return -1 }
+                }
+            }
+        }
+        rounds = rounds + 1
+    }
+}
+
+pub fn day15(s: str, part: u64) -> str {
+    let rows = lines(s); demand(rows.len() >= 3 && slen(rows[0]) >= 3)
+    let w = slen(rows[0]); let grid: Vec<i64> = []; let units: Vec<Vec<i64>> = []; let elves = 0i64
+    for y in 0..rows.len() {
+        demand(slen(rows[y]) == w)
+        for x in 0..w {
+            let c = byte(rows[y], x).to_i64(); demand(c == 35 || c == 46 || c == 69 || c == 71)
+            if x == 0 || y == 0 || x + 1 == w || y + 1 == rows.len() { demand(c == 35) }
+            if c == 69 || c == 71 { units.push([(y * w + x).to_i64(), c, 200]); if c == 69 { elves = elves + 1 } }
+            grid.push(c)
+        }
+    }
+    demand(units.len() > 0)
+    if part == 1 { let result = combat(grid, units, w.to_i64(), 3, false); demand(result >= 0); return "$result" }
+    demand(elves > 0)
+    for power in 3u64..201u64 { let result = combat(grid, units, w.to_i64(), power.to_i64(), true); if result >= 0 { return "$result" } }
+    demand(false)
+    ""
 }

@@ -2,6 +2,121 @@ namespace aoc2018.day16.part01
 
 pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2018.runPart(16, 1)?
+        let source = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(source)
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+pub fn answer(source: str) -> str { day16(source, 1) }
+
+pub fn demand(ok: bool) { assert ok }
+
+pub fn slen(s: str) -> u64 { s.len() }
+
+pub fn text(s: str, a: u64, b: u64) -> str { s[a..b].clone() }
+
+pub fn number(s: str) -> i64 {
+    try { std.num.parse_i64(s)? } catch {
+        std.Malformed { .. } | std.Overflow { .. } => { demand(false); 0 },
+    }
+}
+
+pub fn words(s: str) -> Vec<str> {
+    s.replace("\n", " ").replace("\r", " ").replace("\t", " ").split(" ").filter { x => !x.is_empty() }
+}
+
+pub fn lines(s: str) -> Vec<str> { s.lines().map { x => x.trim() }.filter { x => !x.is_empty() } }
+
+pub fn ints(n: u64, value: i64) -> Vec<i64> {
+    let out: Vec<i64> = []
+    for i in 0..n { out.push(value) }
+    out
+}
+
+pub fn same(a: Vec<i64>, b: Vec<i64>) -> bool {
+    if a.len() != b.len() { return false }
+    for i in 0..a.len() { if a[i] != b[i] { return false } }
+    true
+}
+
+pub fn reads_a(op: i64) -> bool { op < 9 || op == 11 || op == 12 || op == 14 || op == 15 }
+
+pub fn reads_b(op: i64) -> bool { op == 0 || op == 2 || op == 4 || op == 6 || op == 10 || op == 12 || op == 13 || op == 15 }
+
+pub fn valid_instruction(ins: Vec<i64>, n: u64) -> bool {
+    if ins.len() != 4 { return false }
+    let op = ins[0]; let a = ins[1]; let b = ins[2]; let c = ins[3]
+    op >= 0 && op < 16 && c >= 0 && c < n.to_i64() && (!reads_a(op) || (a >= 0 && a < n.to_i64())) && (!reads_b(op) || (b >= 0 && b < n.to_i64()))
+}
+
+pub fn apply(ins: Vec<i64>, mut r: Vec<i64>) {
+    demand(valid_instruction(ins, r.len()))
+    let op = ins[0]; let a = ins[1]; let b = ins[2]
+    let x = if reads_a(op) { r[a.to_u64()] } else { a }; let y = if reads_b(op) { r[b.to_u64()] } else { b }
+    r[ins[3].to_u64()] = if op < 2 { x + y } else if op < 4 { x * y } else if op < 6 { x & y } else if op < 8 { x | y } else if op < 10 { x } else if op < 13 { if x > y { 1i64 } else { 0i64 } } else { if x == y { 1i64 } else { 0i64 } }
+}
+
+pub fn bits(mask: i64) -> i64 {
+    let count = 0i64
+    for op in 0..16u64 { if mask & (1i64 << op.to_i64()) != 0 { count = count + 1 } }
+    count
+}
+
+pub fn find_mapping(masks: Vec<i64>, mut assigned: Vec<i64>, used: i64, mut solutions: Vec<Vec<i64>>) {
+    if solutions.len() > 1 { return }
+    let choice = -1i64; let fewest = 17i64
+    for i in 0..16u64 {
+        if assigned[i] < 0 { let count = bits(masks[i] & (65535 ^ used)); if count < fewest { fewest = count; choice = i.to_i64() } }
+    }
+    if choice < 0 { solutions.push(assigned.clone()); return }
+    let i = choice.to_u64()
+    for op in 0..16u64 {
+        let flag = 1i64 << op.to_i64()
+        if masks[i] & flag != 0 && used & flag == 0 { assigned[i] = op.to_i64(); find_mapping(masks, mut assigned, used | flag, mut solutions); assigned[i] = -1 }
+    }
+}
+
+pub fn sample_registers(s: str, label: str) -> Vec<i64> {
+    demand(s.starts_with(label))
+    let body = text(s, slen(label), slen(s)).trim()
+    demand(body.starts_with("[") && body.ends_with("]"))
+    let fields = text(body, 1, slen(body) - 1).split(","); demand(fields.len() == 4)
+    let out: Vec<i64> = []
+    for field in fields { out.push(number(field.trim())) }
+    out
+}
+
+pub fn numeric_instruction(s: str) -> Vec<i64> {
+    let fields = words(s); demand(fields.len() == 4)
+    let ins: Vec<i64> = []; for field in fields { ins.push(number(field)) }
+    demand(ins[0] >= 0 && ins[0] < 16 && ins[3] >= 0 && ins[3] < 4)
+    ins
+}
+
+pub fn day16(s: str, part: u64) -> str {
+    let rows = lines(s); let masks = ints(16, 65535); let program: Vec<Vec<i64>> = []; let count = 0i64; let i = 0u64
+    while i < rows.len() {
+        if rows[i].starts_with("Before:") {
+            demand(i + 2 < rows.len() && rows[i + 2].starts_with("After:"))
+            let before = sample_registers(rows[i], "Before:"); let ins = numeric_instruction(rows[i + 1]); let after = sample_registers(rows[i + 2], "After:")
+            let matches = 0i64
+            for op in 0..16u64 {
+                let candidate: Vec<i64> = [op.to_i64(), ins[1], ins[2], ins[3]]
+                if valid_instruction(candidate, 4) { let r = before.clone(); apply(candidate, mut r); if same(r, after) { matches = matches | (1i64 << op.to_i64()) } }
+            }
+            if bits(matches) >= 3 { count = count + 1 }
+            masks[ins[0].to_u64()] = masks[ins[0].to_u64()] & matches
+            i = i + 3
+        } else {
+            demand(!rows[i].contains(":"))
+            program.push(numeric_instruction(rows[i])); i = i + 1
+        }
+    }
+    if part == 1 { return "$count" }
+    let assigned = ints(16, -1); let solutions: Vec<Vec<i64>> = []
+    find_mapping(masks, mut assigned, 0, mut solutions); demand(solutions.len() == 1)
+    let r = ints(4, 0)
+    for ins in program { apply([solutions[0][ins[0].to_u64()], ins[1], ins[2], ins[3]], mut r) }
+    "${r[0]}"
 }

@@ -11,7 +11,10 @@ Its `run_all.sh` uses the shared native runner.
 ## Blood and CleverLang
 
 All 49 parts have `solution.blood` and `solution.clvr` beside the other languages.
-Shared Blood sources and native tests live in `blood/`, with `package.blood` at the year root.
+Each Blood part contains its native algorithm, required helpers and fixed-part `answer(source)` function.
+It builds on its own with only the year-root `package.blood`, without other parts or shared solver sources.
+`blood_cli.blood` contains only the compatibility CLI and dispatch.
+`test_blood.blood` retains all four cross-day native test blocks.
 `common.clvr` contains the shared CleverLang solver and native self-tests.
 Each part's `clever.toml` imports the year package through `../..`.
 The CleverLang entries bind individual stream and argument capabilities because only `main` can receive `Io`.
@@ -49,7 +52,7 @@ Both languages retain the exactness and unsupported-program limits below.
   Day 18 uses the complete grid state.
 - Day 15 breaks movement, attack and turn ties in reading order.
   Its no-casualty search includes the original attack power of 3.
-- Days 16, 19 and 21 share the native device helpers.
+- Days 16, 19 and 21 include their required native device helpers locally in each Blood part.
   Day 16 requires a unique opcode bijection.
   VM accelerators match complete instruction blocks, register roles and jumps before replacing a loop.
   Other blocks are interpreted normally.

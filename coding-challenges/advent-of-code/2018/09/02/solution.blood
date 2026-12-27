@@ -2,6 +2,61 @@ namespace aoc2018.day09.part02
 
 pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2018.runPart(9, 2)?
+        let source = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(source)
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+pub fn answer(source: str) -> str { day09(source, 2) }
+
+pub fn demand(ok: bool) { assert ok }
+
+pub fn high(a: i64, b: i64) -> i64 { if a > b { a } else { b } }
+
+pub fn byte(s: str, i: u64) -> u8 { s.byte(i) }
+
+pub fn slen(s: str) -> u64 { s.len() }
+
+pub fn number(s: str) -> i64 {
+    try { std.num.parse_i64(s)? } catch {
+        std.Malformed { .. } | std.Overflow { .. } => { demand(false); 0 },
+    }
+}
+
+pub fn natural(s: str) -> i64 {
+    demand(slen(s) > 0)
+    for i in 0..slen(s) { demand(byte(s, i) >= 48 && byte(s, i) <= 57) }
+    number(s)
+}
+
+pub fn words(s: str) -> Vec<str> {
+    s.replace("\n", " ").replace("\r", " ").replace("\t", " ").split(" ").filter { x => !x.is_empty() }
+}
+
+pub fn ints(n: u64, value: i64) -> Vec<i64> {
+    let out: Vec<i64> = []
+    for i in 0..n { out.push(value) }
+    out
+}
+
+pub fn day09(s: str, part: u64) -> str {
+    let f = words(s)
+    demand(f.len() == 8 && f[1] == "players;" && f[2] == "last" && f[3] == "marble" && f[4] == "is" && f[5] == "worth" && f[7] == "points")
+    let players = natural(f[0]).to_u64(); let last = natural(f[6]).to_u64() * if part == 1 { 1u64 } else { 100u64 }
+    demand(players > 0)
+    let before = ints(last + 1, 0); let after = ints(last + 1, 0); let scores = ints(players, 0); let current = 0u64
+    for marble in 1u64..last + 1 {
+        if marble % 23 != 0 {
+            let left = after[current].to_u64(); let right = after[left].to_u64()
+            before[marble] = left.to_i64(); after[marble] = right.to_i64(); after[left] = marble.to_i64(); before[right] = marble.to_i64(); current = marble
+        } else {
+            for i in 0..7u64 { current = before[current].to_u64() }
+            scores[(marble - 1) % players] = scores[(marble - 1) % players] + marble.to_i64() + current.to_i64()
+            after[before[current].to_u64()] = after[current]; before[after[current].to_u64()] = before[current]; current = after[current].to_u64()
+        }
+    }
+    let best = 0i64
+    for score in scores { best = high(best, score) }
+    "$best"
 }
