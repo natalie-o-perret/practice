@@ -1,7 +1,105 @@
 namespace aoc2022.day19.part01
 
+pub fn answer(source: str) -> str { day19(source, 1) }
+
 pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2022.runPart(19, 1)?
+        let source = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(source)
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
 }
+
+fn demand(ok: bool) { assert ok }
+fn low(a: i64, b: i64) -> i64 { if a < b { a } else { b } }
+fn high(a: i64, b: i64) -> i64 { if a > b { a } else { b } }
+fn number(s: str) -> i64 {
+    try { std.num.parse_i64(s)? } catch {
+        std.Malformed { .. } | std.Overflow { .. } => { demand(false); 0 },
+    }
+}
+fn text(s: str, a: u64, b: u64) -> str { s[a..b].clone() }
+fn byte(s: str, i: u64) -> i64 { s.byte(i).to_i64() }
+fn rows(s: str) -> Vec<str> {
+    let out: Vec<str> = []
+    for row in s.lines() { if !row.trim().is_empty() { out.push(row.trim()) } }
+    out
+}
+fn numbers(s: str) -> Vec<i64> {
+    let out: Vec<i64> = []
+    let i: u64 = 0
+    while i < s.len() {
+        if (byte(s, i) >= 48 && byte(s, i) <= 57) || (byte(s, i) == 45 && i + 1 < s.len() && byte(s, i + 1) >= 48 && byte(s, i + 1) <= 57) {
+            let a = i
+            i = i + 1
+            while i < s.len() && byte(s, i) >= 48 && byte(s, i) <= 57 { i = i + 1 }
+            out.push(number(text(s, a, i)))
+        } else { i = i + 1 }
+    }
+    out
+}
+fn ints(n: u64, value: i64) -> Vec<i64> { Vec.filled(n, value) }
+@derive(Copy, Eq, Hash)
+struct Point { x: i64, y: i64, z: i64 }
+fn point(x: i64, y: i64, z: i64) -> Point { Point { x, y, z } }
+fn axis(p: Point, i: u64) -> i64 { if i == 0 { p.x } else if i == 1 { p.y } else { p.z } }
+@derive(Copy, Eq, Hash)
+struct RobotKey { time: i64, stock: Point, bots: Point, geobots: i64 }
+fn robotkey(time: i64, stock: Point, bots: Point, geobots: i64) -> RobotKey { RobotKey { time, stock, bots, geobots } }
+fn robotsearch(time: i64, stock: Point, bots: Point, geobots: i64, costs: Vec<Point>, caps: Point, earned: i64, mut best: i64, mut cache: Map<RobotKey, i64>) {
+    best = high(best, earned + geobots * time)
+    if earned + geobots * time + time * (time - 1) / 2 <= best { return }
+    let key = robotkey(time, stock, bots, geobots)
+    if cache.lookup(key) is .Some(value) { if value >= earned { return } }
+    cache.insert(key, earned)
+    for reverse in 0..4u64 {
+        let kind = 3 - reverse
+        if kind == 3 || axis(bots, kind) < axis(caps, kind) {
+            let wait: i64 = 0; let possible = true
+            for i in 0..3u64 {
+                let missing = axis(costs[kind], i) - axis(stock, i)
+                let rate = axis(bots, i)
+                if missing > 0 {
+                    if rate == 0 { possible = false }
+                    else { wait = high(wait, (missing + rate - 1) / rate) }
+                }
+            }
+            let left = time - wait - 1
+            if possible && left > 0 {
+                let nextbots = point(bots.x + if kind == 0 { 1 } else { 0 }, bots.y + if kind == 1 { 1 } else { 0 }, bots.z + if kind == 2 { 1 } else { 0 })
+                let nextgeo = geobots + if kind == 3 { 1 } else { 0 }
+                if earned + geobots * (wait + 1) + nextgeo * left + left * (left - 1) / 2 > best {
+                    let resources = ints(3, 0)
+                    for i in 0..3u64 { resources[i] = low(axis(stock,i) + axis(bots,i) * (wait + 1) - axis(costs[kind],i), high(0, axis(caps,i) * left - axis(nextbots,i) * (left - 1))) }
+                    let nextstock = point(resources[0],resources[1],resources[2])
+                    robotsearch(left, nextstock, nextbots, nextgeo, costs, caps, earned + geobots * (wait + 1), mut best, mut cache)
+                }
+            }
+        }
+    }
+}
+fn geodes(ns: Vec<i64>, minutes: i64) -> i64 {
+    let costs: Vec<Point> = [point(ns[1],0,0),point(ns[2],0,0),point(ns[3],ns[4],0),point(ns[5],0,ns[6])]
+    let cap: i64 = 0
+    for cost in costs { cap = high(cap,cost.x) }
+    let caps = point(cap,ns[4],ns[6])
+    let cache = Map.new<RobotKey,i64>()
+    let best: i64 = 0
+    robotsearch(minutes,point(0,0,0),point(1,0,0),0,costs,caps,0,mut best,mut cache)
+    best
+}
+fn day19(s: str, part: u64) -> str {
+    let total: i64 = if part == 1 { 0 } else { 1 }
+    let lines = rows(s); demand(lines.len() > 0)
+    for i in 0..lines.len() {
+        let ns = numbers(lines[i]); demand(ns.len() == 7 && lines[i].starts_with("Blueprint "))
+        for n in ns { demand(n >= 0) }
+        demand(lines[i] == "Blueprint ${ns[0]}: Each ore robot costs ${ns[1]} ore. Each clay robot costs ${ns[2]} ore. Each obsidian robot costs ${ns[3]} ore and ${ns[4]} clay. Each geode robot costs ${ns[5]} ore and ${ns[6]} obsidian.")
+        if part == 1 { total = total + ns[0] * geodes(ns,24) }
+        else if i < 3 { total = total * geodes(ns,32) }
+    }
+    "$total"
+}
+
+test "example 19 day 19 part 1" { assert answer("Blueprint 1: Each ore robot costs 100 ore. Each clay robot costs 100 ore. Each obsidian robot costs 100 ore and 100 clay. Each geode robot costs 0 ore and 0 obsidian.\n") == "276" }
+test "example 26 day 19 part 1" { assert answer("Blueprint 1: Each ore robot costs 4 ore. Each clay robot costs 2 ore. Each obsidian robot costs 3 ore and 14 clay. Each geode robot costs 2 ore and 7 obsidian.\nBlueprint 2: Each ore robot costs 2 ore. Each clay robot costs 3 ore. Each obsidian robot costs 3 ore and 8 clay. Each geode robot costs 3 ore and 12 obsidian.\n") == "33" }

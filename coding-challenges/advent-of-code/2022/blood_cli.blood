@@ -1,0 +1,44 @@
+namespace aoc2022
+
+pub fn main() fails { std.Malformed, std.Overflow, std.sys.IoError } {
+    provide { std.sys.Host } {
+        let args = std.os.args()
+        assert args.len() == 3
+        let day = std.num.parse_u64(args[0])?
+        let part = std.num.parse_u64(args[1])?
+        let input = std.sys.Fs.read_text(args[2])?
+        let answer = solve(input, day, part)
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $answer\n"))?
+    }
+}
+
+pub fn solve(s: str, day: u64, part: u64) -> str {
+    assert day >= 1 && day <= 25 && part >= 1 && part <= 2 && (day != 25 || part == 1)
+    match day {
+        1 => if part == 1 { day01.part01.answer(s) } else { day01.part02.answer(s) },
+        2 => if part == 1 { day02.part01.answer(s) } else { day02.part02.answer(s) },
+        3 => if part == 1 { day03.part01.answer(s) } else { day03.part02.answer(s) },
+        4 => if part == 1 { day04.part01.answer(s) } else { day04.part02.answer(s) },
+        5 => if part == 1 { day05.part01.answer(s) } else { day05.part02.answer(s) },
+        6 => if part == 1 { day06.part01.answer(s) } else { day06.part02.answer(s) },
+        7 => if part == 1 { day07.part01.answer(s) } else { day07.part02.answer(s) },
+        8 => if part == 1 { day08.part01.answer(s) } else { day08.part02.answer(s) },
+        9 => if part == 1 { day09.part01.answer(s) } else { day09.part02.answer(s) },
+        10 => if part == 1 { day10.part01.answer(s) } else { day10.part02.answer(s) },
+        11 => if part == 1 { day11.part01.answer(s) } else { day11.part02.answer(s) },
+        12 => if part == 1 { day12.part01.answer(s) } else { day12.part02.answer(s) },
+        13 => if part == 1 { day13.part01.answer(s) } else { day13.part02.answer(s) },
+        14 => if part == 1 { day14.part01.answer(s) } else { day14.part02.answer(s) },
+        15 => if part == 1 { day15.part01.answer(s) } else { day15.part02.answer(s) },
+        16 => if part == 1 { day16.part01.answer(s) } else { day16.part02.answer(s) },
+        17 => if part == 1 { day17.part01.answer(s) } else { day17.part02.answer(s) },
+        18 => if part == 1 { day18.part01.answer(s) } else { day18.part02.answer(s) },
+        19 => if part == 1 { day19.part01.answer(s) } else { day19.part02.answer(s) },
+        20 => if part == 1 { day20.part01.answer(s) } else { day20.part02.answer(s) },
+        21 => if part == 1 { day21.part01.answer(s) } else { day21.part02.answer(s) },
+        22 => if part == 1 { day22.part01.answer(s) } else { day22.part02.answer(s) },
+        23 => if part == 1 { day23.part01.answer(s) } else { day23.part02.answer(s) },
+        24 => if part == 1 { day24.part01.answer(s) } else { day24.part02.answer(s) },
+        _ => day25.part01.answer(s),
+    }
+}

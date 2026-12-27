@@ -1,7 +1,50 @@
 namespace aoc2022.day04.part02
 
+pub fn answer(source: str) -> str { day04(source, 2) }
+
 pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2022.runPart(4, 2)?
+        let source = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(source)
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
 }
+
+fn demand(ok: bool) { assert ok }
+fn low(a: i64, b: i64) -> i64 { if a < b { a } else { b } }
+fn high(a: i64, b: i64) -> i64 { if a > b { a } else { b } }
+fn number(s: str) -> i64 {
+    try { std.num.parse_i64(s)? } catch {
+        std.Malformed { .. } | std.Overflow { .. } => { demand(false); 0 },
+    }
+}
+fn natural(s: str) -> i64 {
+    demand(!s.is_empty())
+    for i in 0..s.len() { demand(s.byte(i) >= 48 && s.byte(i) <= 57) }
+    number(s)
+}
+fn rows(s: str) -> Vec<str> {
+    let out: Vec<str> = []
+    for row in s.lines() { if !row.trim().is_empty() { out.push(row.trim()) } }
+    out
+}
+fn words(s: str) -> Vec<str> {
+    let out: Vec<str> = []
+    for word in s.replace("\t", " ").split(" ") { if !word.is_empty() { out.push(word.clone()) } }
+    out
+}
+fn day04(s: str, part: u64) -> str {
+    let total: i64 = 0
+    let lines = rows(s)
+    for line in lines {
+        let f = words(line.replace("-", " ").replace(",", " "))
+        demand(f.len() == 4)
+        let a = natural(f[0]); let b = natural(f[1]); let c = natural(f[2]); let d = natural(f[3])
+        demand(a <= b && c <= d)
+        let overlap = if part == 1 { (a <= c && d <= b) || (c <= a && b <= d) } else { high(a, c) <= low(b, d) }
+        if overlap { total = total + 1 }
+    }
+    "$total"
+}
+
+test "example 4 day 4 part 2" { assert answer("2-4,6-8\n2-3,4-5\n5-7,7-9\n2-8,3-7\n6-6,4-6\n2-6,4-8\n") == "4" }

@@ -1,7 +1,53 @@
 namespace aoc2022.day20.part02
 
+pub fn answer(source: str) -> str { day20(source, 2) }
+
 pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2022.runPart(20, 2)?
+        let source = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(source)
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
 }
+
+fn demand(ok: bool) { assert ok }
+fn modulo(a: i64, b: i64) -> i64 { ((a % b) + b) % b }
+fn number(s: str) -> i64 {
+    try { std.num.parse_i64(s)? } catch {
+        std.Malformed { .. } | std.Overflow { .. } => { demand(false); 0 },
+    }
+}
+fn rows(s: str) -> Vec<str> {
+    let out: Vec<str> = []
+    for row in s.lines() { if !row.trim().is_empty() { out.push(row.trim()) } }
+    out
+}
+fn day20(s: str, part: u64) -> str {
+    let values: Vec<i64> = []; let order: Vec<u64> = []
+    let zero: u64 = 0; let zeros: u64 = 0
+    let lines = rows(s)
+    for line in lines {
+        let n = number(line) * if part == 1 { 1 } else { 811589153 }
+        if n == 0 { zero = values.len(); zeros = zeros + 1 }
+        order.push(values.len()); values.push(n)
+    }
+    let n = values.len(); demand(n > 1 && zeros == 1)
+    let rounds: u64 = if part == 1 { 1 } else { 10 }
+    for round in 0..rounds { for id in 0..n {
+        let old: u64 = 0
+        for i in 0..n { if order[i] == id { old = i } }
+        let dest = modulo(old.to_i64() + values[id] % (n - 1).to_i64(), (n - 1).to_i64()).to_u64()
+        if dest > old { for i in old..dest { order[i] = order[i + 1] } }
+        else { let i = old; while i > dest { order[i] = order[i - 1]; i = i - 1 } }
+        order[dest] = id
+    } }
+    let at: u64 = 0
+    for i in 0..n { if order[i] == zero { at = i } }
+    let total: i64 = 0
+    for i in 1..4u64 { total = total + values[order[(at + i * 1000) % n]] }
+    "$total"
+}
+
+test "example 20 day 20 part 2" { assert answer("1\n2\n-3\n3\n-2\n0\n4\n") == "1623178306" }
+test "example 31 day 20 part 2" { assert answer("2\n2\n-1\n0\n3\n2\n") == "811589153" }
+test "edge 17 day 20" { assert answer("0\n1") == "0" }

@@ -1,7 +1,47 @@
 namespace aoc2022.day01.part02
 
+pub fn answer(source: str) -> str { day01(source, 2) }
+
 pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2022.runPart(1, 2)?
+        let source = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(source)
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
 }
+
+fn demand(ok: bool) { assert ok }
+fn number(s: str) -> i64 {
+    try { std.num.parse_i64(s)? } catch {
+        std.Malformed { .. } | std.Overflow { .. } => { demand(false); 0 },
+    }
+}
+fn natural(s: str) -> i64 {
+    demand(!s.is_empty())
+    for i in 0..s.len() { demand(s.byte(i) >= 48 && s.byte(i) <= 57) }
+    number(s)
+}
+fn rows(s: str) -> Vec<str> {
+    let out: Vec<str> = []
+    for row in s.lines() { if !row.trim().is_empty() { out.push(row.trim()) } }
+    out
+}
+fn split(s: str, sep: str) -> Vec<str> { s.split(sep) }
+fn day01(s: str, part: u64) -> str {
+    let totals: Vec<i64> = []
+    let blocks = split(s.trim().replace("\r\n", "\n"), "\n\n")
+    for block in blocks {
+        let total: i64 = 0
+        let lines = rows(block)
+        for line in lines { total = total + natural(line) }
+        totals.push(total)
+    }
+    totals.sort()
+    let count: u64 = if part == 1 { 1 } else { 3 }
+    let total: i64 = 0
+    for i in 0..totals.len() { if i + count >= totals.len() { total = total + totals[i] } }
+    "$total"
+}
+
+test "example 1 day 1 part 2" { assert answer("1000\n2000\n\n4000\n\n5000\n6000\n\n7000\n8000\n9000\n\n10000\n") == "45000" }
+test "edge 2 day 1" { assert answer("0\n\n1\n") == "1" }

@@ -1,7 +1,53 @@
 namespace aoc2022.day03.part01
 
+pub fn answer(source: str) -> str { day03(source, 1) }
+
 pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2022.runPart(3, 1)?
+        let source = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(source)
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
 }
+
+fn demand(ok: bool) { assert ok }
+fn text(s: str, a: u64, b: u64) -> str { s[a..b].clone() }
+fn byte(s: str, i: u64) -> i64 { s.byte(i).to_i64() }
+fn rows(s: str) -> Vec<str> {
+    let out: Vec<str> = []
+    for row in s.lines() { if !row.trim().is_empty() { out.push(row.trim()) } }
+    out
+}
+fn itemmask(s: str) -> u64 {
+    let mask: u64 = 0
+    for i in 0..s.len() {
+        let c = byte(s, i)
+        demand((c >= 97 && c <= 122) || (c >= 65 && c <= 90))
+        let bit = if c >= 97 { c - 97 } else { c - 65 + 26 }
+        mask = mask | (1u64 << bit.to_u64())
+    }
+    mask
+}
+fn day03(s: str, part: u64) -> str {
+    let lines = rows(s)
+    let total: i64 = 0
+    let i: u64 = 0
+    while i < lines.len() {
+        let mask: u64 = 0
+        if part == 1 {
+            let line = lines[i].clone()
+            demand(line.len() % 2 == 0)
+            mask = itemmask(text(line, 0, line.len() / 2)) & itemmask(text(line, line.len() / 2, line.len()))
+            i = i + 1
+        } else {
+            demand(i + 2 < lines.len())
+            mask = itemmask(lines[i]) & itemmask(lines[i + 1]) & itemmask(lines[i + 2])
+            i = i + 3
+        }
+        demand(mask != 0 && (mask & (mask - 1)) == 0)
+        for bit in 0..52u64 { if mask == (1u64 << bit) { total = total + bit.to_i64() + 1 } }
+    }
+    "$total"
+}
+
+test "example 3 day 3 part 1" { assert answer("vJrwpWtwJgWrhcsFMMfFFhFp\njqHRNqRjqzjGDLGLrsFMfFZSrLrFZsSL\nPmmdzqPrVvPwwTWBwg\nwMqvLMZHhHMvwLHjbvcjnnSBnvTQFn\nttgJtRGJQctTZtZT\nCrZsJsPPZsGzwwsLwLmpwMDw\n") == "157" }

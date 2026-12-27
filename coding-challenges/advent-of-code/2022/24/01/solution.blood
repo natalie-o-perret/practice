@@ -1,7 +1,84 @@
 namespace aoc2022.day24.part01
 
+pub fn answer(source: str) -> str { day24(source, 1) }
+
 pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2022.runPart(24, 1)?
+        let source = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(source)
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
 }
+
+fn demand(ok: bool) { assert ok }
+fn abs(a: i64) -> i64 { if a < 0 { -a } else { a } }
+fn modulo(a: i64, b: i64) -> i64 { ((a % b) + b) % b }
+fn gcd(a: i64, b: i64) -> i64 {
+    let x = abs(a)
+    let y = abs(b)
+    while y != 0 { let r = x % y; x = y; y = r }
+    x
+}
+fn byte(s: str, i: u64) -> i64 { s.byte(i).to_i64() }
+fn rows(s: str) -> Vec<str> {
+    let out: Vec<str> = []
+    for row in s.lines() { if !row.trim().is_empty() { out.push(row.trim()) } }
+    out
+}
+@derive(Copy, Eq, Hash)
+struct Point { x: i64, y: i64, z: i64 }
+fn point(x: i64, y: i64, z: i64) -> Point { Point { x, y, z } }
+fn plus(a: Point, b: Point) -> Point { point(a.x + b.x, a.y + b.y, a.z + b.z) }
+fn delta(d: u64) -> Point {
+    if d == 0 { point(1, 0, 0) } else if d == 1 { point(0, 1, 0) }
+    else if d == 2 { point(-1, 0, 0) } else if d == 3 { point(0, -1, 0) }
+    else if d == 4 { point(0, 0, 1) } else { point(0, 0, -1) }
+}
+@derive(Copy,Eq,Hash)
+struct Travel { p: Point, phase: i64 }
+fn travelkey(p: Point,phase: i64) -> Travel { Travel { p,phase } }
+fn travel(grid: Vec<str>, start: Point, end: Point, time: i64) -> i64 {
+    let w = grid[0].len().to_i64()-2; let h = grid.len().to_i64()-2
+    let period = w/gcd(w,h)*h
+    let queue: Vec<Travel> = [travelkey(start,time)]
+    let seen = Set.new<Travel>(); seen.insert(travelkey(start,time%period))
+    let head: u64 = 0
+    while head < queue.len() {
+        let state = queue[head]; head = head + 1
+        if state.p == end { return state.phase }
+        let t = state.phase+1
+        for d in 0..5u64 {
+            let p = if d == 4 { state.p } else { plus(state.p,delta(d)) }
+            let inside = p.x >= 0 && p.x < w && p.y >= 0 && p.y < h
+            let blocked = false
+            if inside {
+                blocked = byte(grid[(p.y+1).to_u64()],(modulo(p.x-t,w)+1).to_u64()) == 62 || byte(grid[(p.y+1).to_u64()],(modulo(p.x+t,w)+1).to_u64()) == 60 || byte(grid[(modulo(p.y-t,h)+1).to_u64()],(p.x+1).to_u64()) == 118 || byte(grid[(modulo(p.y+t,h)+1).to_u64()],(p.x+1).to_u64()) == 94
+            }
+            let key = travelkey(p,t%period)
+            if (inside || p == start || p == end) && !blocked && !seen.contains(key) { seen.insert(key); queue.push(travelkey(p,t)) }
+        }
+    }
+    demand(false)
+    0
+}
+fn day24(s: str, part: u64) -> str {
+    let grid = rows(s); demand(grid.len() >= 3 && grid[0].len() >= 3)
+    let w = grid[0].len(); let startx: i64 = -1; let endx: i64 = -1
+    for y in 0..grid.len() {
+        demand(grid[y].len() == w)
+        for x in 0..w {
+            let c = byte(grid[y],x)
+            if y == 0 || y+1 == grid.len() {
+                demand(c == 35 || c == 46)
+                if c == 46 { if y == 0 { demand(startx == -1); startx = x.to_i64()-1 } else { demand(endx == -1); endx=x.to_i64()-1 } }
+            } else if x == 0 || x+1 == w { demand(c == 35) }
+            else { demand(c == 46 || c == 62 || c == 60 || c == 118 || c == 94) }
+        }
+    }
+    demand(startx >= 0 && endx >= 0 && startx < w.to_i64()-2 && endx < w.to_i64()-2)
+    let start = point(startx,-1,0); let end = point(endx,grid.len().to_i64()-2,0)
+    let first = travel(grid,start,end,0)
+    if part == 1 { "$first" } else { "${travel(grid,start,end,travel(grid,end,start,first))}" }
+}
+
+test "example 24 day 24 part 1" { assert answer("#.######\n#>>.<^<#\n#.<..<<#\n#>v.><>#\n#<^v^^>#\n######.#\n") == "18" }

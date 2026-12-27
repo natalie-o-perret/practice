@@ -1,7 +1,108 @@
 namespace aoc2022.day15.part02
 
+pub fn answer(source: str) -> str { day15(source, 2) }
+
 pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2022.runPart(15, 2)?
+        let source = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(source)
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
 }
+
+fn demand(ok: bool) { assert ok }
+fn high(a: i64, b: i64) -> i64 { if a > b { a } else { b } }
+fn abs(a: i64) -> i64 { if a < 0 { -a } else { a } }
+fn number(s: str) -> i64 {
+    try { std.num.parse_i64(s)? } catch {
+        std.Malformed { .. } | std.Overflow { .. } => { demand(false); 0 },
+    }
+}
+fn text(s: str, a: u64, b: u64) -> str { s[a..b].clone() }
+fn byte(s: str, i: u64) -> i64 { s.byte(i).to_i64() }
+fn rows(s: str) -> Vec<str> {
+    let out: Vec<str> = []
+    for row in s.lines() { if !row.trim().is_empty() { out.push(row.trim()) } }
+    out
+}
+fn numbers(s: str) -> Vec<i64> {
+    let out: Vec<i64> = []
+    let i: u64 = 0
+    while i < s.len() {
+        if (byte(s, i) >= 48 && byte(s, i) <= 57) || (byte(s, i) == 45 && i + 1 < s.len() && byte(s, i + 1) >= 48 && byte(s, i + 1) <= 57) {
+            let a = i
+            i = i + 1
+            while i < s.len() && byte(s, i) >= 48 && byte(s, i) <= 57 { i = i + 1 }
+            out.push(number(text(s, a, i)))
+        } else { i = i + 1 }
+    }
+    out
+}
+@derive(Copy)
+struct Sensor { x: i64, y: i64, r: i64, bx: i64, by: i64 }
+fn sensor(x: i64, y: i64, bx: i64, by: i64) -> Sensor { Sensor { x, y, r: abs(x - bx) + abs(y - by), bx, by } }
+@derive(Copy, Eq, Ord)
+struct Interval { a: i64, b: i64 }
+fn interval(a: i64, b: i64) -> Interval { Interval { a, b } }
+@derive(Copy)
+struct Rect { a: i64, b: i64, c: i64, d: i64 }
+fn rect(a: i64, b: i64, c: i64, d: i64) -> Rect { Rect { a, b, c, d } }
+fn day15(s: str, part: u64) -> str {
+    let sensors: Vec<Sensor> = []
+    let lines = rows(s)
+    for line in lines {
+        let ns = numbers(line); demand(ns.len() == 4)
+        demand(line == "Sensor at x=${ns[0]}, y=${ns[1]}: closest beacon is at x=${ns[2]}, y=${ns[3]}")
+        sensors.push(sensor(ns[0], ns[1], ns[2], ns[3]))
+    }
+    demand(sensors.len() > 0)
+    if part == 1 {
+        let intervals: Vec<Interval> = []
+        let beacons = Set.new<i64>()
+        for p in sensors {
+            let reach = p.r - abs(p.y - 2000000)
+            if reach >= 0 { intervals.push(interval(p.x - reach, p.x + reach)) }
+            if p.by == 2000000 { beacons.insert(p.bx) }
+        }
+        intervals.sort()
+        let merged: Vec<Interval> = []
+        for span in intervals {
+            if merged.len() > 0 && span.a <= merged[merged.len() - 1].b + 1 {
+                let last = merged.len() - 1
+                merged[last] = interval(merged[last].a, high(merged[last].b, span.b))
+            } else { merged.push(span) }
+        }
+        let count: i64 = 0
+        for span in merged { count = count + span.b - span.a + 1 }
+        for x in beacons.items_view() { for span in merged { if x >= span.a && x <= span.b { count = count - 1 } } }
+        return "$count"
+    }
+    let stack: Vec<Rect> = [rect(0, 4000000, 0, 4000000)]
+    let found = false; let answer: i64 = 0
+    while stack.len() > 0 {
+        let box = stack[stack.len() - 1]
+        stack.truncate(stack.len() - 1)
+        let covered = false; let intersects = false
+        for p in sensors {
+            if high(abs(p.x - box.a), abs(p.x - box.b)) + high(abs(p.y - box.c), abs(p.y - box.d)) <= p.r { covered = true }
+            if high(high(box.a - p.x, 0), p.x - box.b) + high(high(box.c - p.y, 0), p.y - box.d) <= p.r { intersects = true }
+        }
+        if !covered {
+            if !intersects || (box.a == box.b && box.c == box.d) {
+                demand(box.a == box.b && box.c == box.d && !found)
+                found = true; answer = box.a * 4000000 + box.c
+            } else if box.b - box.a >= box.d - box.c {
+                let mid = (box.a + box.b) / 2
+                stack.push(rect(box.a, mid, box.c, box.d)); stack.push(rect(mid + 1, box.b, box.c, box.d))
+            } else {
+                let mid = (box.c + box.d) / 2
+                stack.push(rect(box.a, box.b, box.c, mid)); stack.push(rect(box.a, box.b, mid + 1, box.d))
+            }
+        }
+    }
+    demand(found)
+    "$answer"
+}
+
+test "example 15 day 15 part 2" { assert answer("Sensor at x=0, y=0: closest beacon is at x=7999999, y=0\n") == "16000004000000" }
+test "example 28 day 15 part 2" { assert answer("Sensor at x=0, y=0: closest beacon is at x=3999999, y=0\nSensor at x=4000000, y=0: closest beacon is at x=7999999, y=0\nSensor at x=0, y=4000000: closest beacon is at x=3999999, y=4000000\nSensor at x=4000000, y=4000000: closest beacon is at x=7999999, y=4000000\n") == "8000002000000" }

@@ -1,7 +1,103 @@
 namespace aoc2022.day05.part01
 
+pub fn answer(source: str) -> str { day05(source, 1) }
+
 pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2022.runPart(5, 1)?
+        let source = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(source)
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
 }
+
+fn demand(ok: bool) { assert ok }
+fn number(s: str) -> i64 {
+    try { std.num.parse_i64(s)? } catch {
+        std.Malformed { .. } | std.Overflow { .. } => { demand(false); 0 },
+    }
+}
+fn natural(s: str) -> i64 {
+    demand(!s.is_empty())
+    for i in 0..s.len() { demand(s.byte(i) >= 48 && s.byte(i) <= 57) }
+    number(s)
+}
+fn text(s: str, a: u64, b: u64) -> str { s[a..b].clone() }
+fn byte(s: str, i: u64) -> i64 { s.byte(i).to_i64() }
+fn rows(s: str) -> Vec<str> {
+    let out: Vec<str> = []
+    for row in s.lines() { if !row.trim().is_empty() { out.push(row.trim()) } }
+    out
+}
+fn split(s: str, sep: str) -> Vec<str> { s.split(sep) }
+fn words(s: str) -> Vec<str> {
+    let out: Vec<str> = []
+    for word in s.replace("\t", " ").split(" ") { if !word.is_empty() { out.push(word.clone()) } }
+    out
+}
+fn day05(s: str, part: u64) -> str {
+    let sections = split(s.replace("\r\n", "\n"), "\n\n")
+    demand(sections.len() == 2)
+    let drawing = split(sections[0], "\n")
+    demand(drawing.len() >= 2)
+    let labels = drawing[drawing.len() - 1].clone()
+    let positions: Vec<u64> = []
+    for i in 0..labels.len() {
+        if byte(labels, i) >= 48 && byte(labels, i) <= 57 && (i == 0 || byte(labels, i - 1) == 32) { positions.push(i) }
+        demand(byte(labels, i) == 32 || (byte(labels, i) >= 48 && byte(labels, i) <= 57))
+    }
+    demand(positions.len() > 0)
+    let ids = words(labels)
+    demand(ids.len() == positions.len())
+    for i in 0..ids.len() { demand(natural(ids[i]) == i.to_i64() + 1) }
+    for y in 0..drawing.len() - 1 {
+        for x in 0..drawing[y].len() {
+            if byte(drawing[y], x) != 32 {
+                let valid = false
+                for position in positions {
+                    if position > 0 && position + 1 < drawing[y].len() && byte(drawing[y], position) != 32 {
+                        demand(byte(drawing[y], position - 1) == 91 && byte(drawing[y], position + 1) == 93)
+                        if x >= position - 1 && x <= position + 1 { valid = true }
+                    }
+                }
+                demand(valid)
+            }
+        }
+    }
+    let stacks: Vec<Vec<str>> = []
+    for position in positions {
+        let stack: Vec<str> = []
+        let y = drawing.len() - 1
+        while y > 0 {
+            y = y - 1
+            if position < drawing[y].len() && byte(drawing[y], position) != 32 {
+                demand(byte(drawing[y], position) >= 65 && byte(drawing[y], position) <= 90)
+                stack.push(text(drawing[y], position, position + 1))
+            }
+        }
+        stacks.push(move stack)
+    }
+    let moves = rows(sections[1])
+    for line in moves {
+        let f = words(line)
+        demand(f.len() == 6 && f[0] == "move" && f[2] == "from" && f[4] == "to")
+        let n = natural(f[1]).to_u64()
+        let a = natural(f[3]).to_u64(); let b = natural(f[5]).to_u64()
+        demand(a > 0 && b > 0 && a <= stacks.len() && b <= stacks.len())
+        demand(n <= stacks[a - 1].len())
+        if a != b && n > 0 {
+            let source = stacks[a - 1].clone()
+            let target = stacks[b - 1].clone()
+            let cargo = source.slice(source.len() - n, source.len())
+            source.truncate(source.len() - n)
+            if part == 1 { cargo.reverse() }
+            for c in cargo { target.push(c.clone()) }
+            stacks[a - 1] = move source
+            stacks[b - 1] = move target
+        }
+    }
+    let result = ""
+    for stack in stacks { demand(stack.len() > 0); result.push(stack[stack.len() - 1]) }
+    result
+}
+
+test "example 5 day 5 part 1" { assert answer("    [D]    \n[N] [C]    \n[Z] [M] [P]\n 1   2   3 \n\nmove 1 from 2 to 1\nmove 3 from 1 to 3\nmove 2 from 2 to 1\nmove 1 from 1 to 2\n") == "CMZ" }

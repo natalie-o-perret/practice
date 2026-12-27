@@ -1,7 +1,91 @@
 namespace aoc2022.day13.part02
 
+pub fn answer(source: str) -> str { day13(source, 2) }
+
 pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2022.runPart(13, 2)?
+        let source = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(source)
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
 }
+
+fn demand(ok: bool) { assert ok }
+fn low(a: i64, b: i64) -> i64 { if a < b { a } else { b } }
+fn sign(a: i64) -> i64 { if a < 0 { -1 } else if a > 0 { 1 } else { 0 } }
+fn number(s: str) -> i64 {
+    try { std.num.parse_i64(s)? } catch {
+        std.Malformed { .. } | std.Overflow { .. } => { demand(false); 0 },
+    }
+}
+fn text(s: str, a: u64, b: u64) -> str { s[a..b].clone() }
+fn byte(s: str, i: u64) -> i64 { s.byte(i).to_i64() }
+fn rows(s: str) -> Vec<str> {
+    let out: Vec<str> = []
+    for row in s.lines() { if !row.trim().is_empty() { out.push(row.trim()) } }
+    out
+}
+struct Packet { value: i64, listed: bool, children: Vec<u64> }
+fn packet(value: i64, listed: bool, children: Vec<u64>) -> Packet { Packet { value, listed, children: children.clone() } }
+fn packetspace(s: str, mut at: u64) {
+    while at < s.len() && (byte(s, at) == 32 || byte(s, at) == 9 || byte(s, at) == 13 || byte(s, at) == 10) { at = at + 1 }
+}
+fn parsepacket(s: str, mut at: u64, mut arena: Vec<Packet>) -> u64 {
+    packetspace(s, mut at)
+    demand(at < s.len())
+    let value: i64 = 0
+    let listed = byte(s, at) == 91
+    let children: Vec<u64> = []
+    if listed {
+        at = at + 1
+        packetspace(s, mut at)
+        demand(at < s.len())
+        if byte(s, at) != 93 {
+            children.push(parsepacket(s, mut at, mut arena))
+            while at < s.len() && byte(s, at) == 44 { at = at + 1; children.push(parsepacket(s, mut at, mut arena)) }
+        }
+        demand(at < s.len() && byte(s, at) == 93)
+        at = at + 1
+    } else {
+        let start = at
+        if byte(s, at) == 45 { at = at + 1 }
+        while at < s.len() && byte(s, at) >= 48 && byte(s, at) <= 57 { at = at + 1 }
+        value = number(text(s, start, at))
+    }
+    packetspace(s, mut at)
+    let index = arena.len()
+    arena.push(packet(value, listed, children))
+    index
+}
+fn compare(arena: Vec<Packet>, a: u64, b: u64) -> i64 {
+    let av = arena[a].value; let bv = arena[b].value
+    if !arena[a].listed && !arena[b].listed { return if av == bv { 0 } else if av < bv { -1 } else { 1 } }
+    let ac: Vec<u64> = if !arena[a].listed { [a] } else { arena[a].children.clone() }
+    let bc: Vec<u64> = if !arena[b].listed { [b] } else { arena[b].children.clone() }
+    let length = low(ac.len().to_i64(), bc.len().to_i64()).to_u64()
+    for i in 0..length { let c = compare(arena, ac[i], bc[i]); if c != 0 { return c } }
+    sign(ac.len().to_i64() - bc.len().to_i64())
+}
+fn day13(s: str, part: u64) -> str {
+    let arena: Vec<Packet> = []
+    let packets: Vec<u64> = []
+    let lines = rows(s)
+    for line in lines { let at: u64 = 0; packets.push(parsepacket(line, mut at, mut arena)); demand(at == line.len()) }
+    demand(packets.len() % 2 == 0)
+    let total: i64 = 0
+    if part == 1 {
+        for pair in 0..packets.len() / 2 { if compare(arena, packets[pair * 2], packets[pair * 2 + 1]) < 0 { total = total + pair.to_i64() + 1 } }
+        return "$total"
+    }
+    let at: u64 = 0
+    let a = parsepacket("[[2]]", mut at, mut arena)
+    at = 0
+    let b = parsepacket("[[6]]", mut at, mut arena)
+    let x: i64 = 1; let y: i64 = 2
+    for p in packets { if compare(arena, p, a) <= 0 { x = x + 1 }; if compare(arena, p, b) <= 0 { y = y + 1 } }
+    "${x * y}"
+}
+
+test "example 13 day 13 part 2" { assert answer("[1,1,3,1,1]\n[1,1,5,1,1]\n\n[[1],[2,3,4]]\n[[1],4]\n\n[9]\n[[8,7,6]]\n\n[[4,4],4,4]\n[[4,4],4,4,4]\n\n[7,7,7,7]\n[7,7,7]\n\n[]\n[3]\n\n[[[]]]\n[[]]\n\n[1,[2,[3,[4,[5,6,7]]]],8,9]\n[1,[2,[3,[4,[5,6,0]]]],8,9]\n") == "140" }
+test "edge 8 day 13" { assert answer("[[2]]\n[[2]]\n[[6]]\n[[6]]") == "18" }
+test "edge 10 day 13" { assert answer("[-1]\n[0]") == "12" }

@@ -1,7 +1,70 @@
 namespace aoc2022.day09.part02
 
+pub fn answer(source: str) -> str { day09(source, 2) }
+
 pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2022.runPart(9, 2)?
+        let source = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(source)
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
 }
+
+fn demand(ok: bool) { assert ok }
+fn high(a: i64, b: i64) -> i64 { if a > b { a } else { b } }
+fn abs(a: i64) -> i64 { if a < 0 { -a } else { a } }
+fn sign(a: i64) -> i64 { if a < 0 { -1 } else if a > 0 { 1 } else { 0 } }
+fn number(s: str) -> i64 {
+    try { std.num.parse_i64(s)? } catch {
+        std.Malformed { .. } | std.Overflow { .. } => { demand(false); 0 },
+    }
+}
+fn natural(s: str) -> i64 {
+    demand(!s.is_empty())
+    for i in 0..s.len() { demand(s.byte(i) >= 48 && s.byte(i) <= 57) }
+    number(s)
+}
+fn rows(s: str) -> Vec<str> {
+    let out: Vec<str> = []
+    for row in s.lines() { if !row.trim().is_empty() { out.push(row.trim()) } }
+    out
+}
+fn words(s: str) -> Vec<str> {
+    let out: Vec<str> = []
+    for word in s.replace("\t", " ").split(" ") { if !word.is_empty() { out.push(word.clone()) } }
+    out
+}
+@derive(Copy, Eq, Hash)
+struct Point { x: i64, y: i64, z: i64 }
+fn point(x: i64, y: i64, z: i64) -> Point { Point { x, y, z } }
+fn plus(a: Point, b: Point) -> Point { point(a.x + b.x, a.y + b.y, a.z + b.z) }
+fn delta(d: u64) -> Point {
+    if d == 0 { point(1, 0, 0) } else if d == 1 { point(0, 1, 0) }
+    else if d == 2 { point(-1, 0, 0) } else if d == 3 { point(0, -1, 0) }
+    else if d == 4 { point(0, 0, 1) } else { point(0, 0, -1) }
+}
+fn day09(s: str, part: u64) -> str {
+    let n: u64 = if part == 1 { 2 } else { 10 }
+    let rope = Vec.filled(n, point(0, 0, 0))
+    let visited = Set.new<Point>()
+    visited.insert(point(0, 0, 0))
+    let lines = rows(s)
+    for line in lines {
+        let f = words(line)
+        demand(f.len() == 2 && (f[0] == "R" || f[0] == "D" || f[0] == "L" || f[0] == "U"))
+        let d: u64 = if f[0] == "R" { 0 } else if f[0] == "D" { 1 } else if f[0] == "L" { 2 } else { 3 }
+        let step = delta(d)
+        for j in 0..natural(f[1]).to_u64() {
+            rope[0] = plus(rope[0], step)
+            for i in 1..n {
+                let a = rope[i - 1].x - rope[i].x; let b = rope[i - 1].y - rope[i].y
+                if high(abs(a), abs(b)) > 1 { rope[i] = plus(rope[i], point(sign(a), sign(b), 0)) }
+            }
+            visited.insert(rope[n - 1])
+        }
+    }
+    "${visited.len()}"
+}
+
+test "example 9 day 9 part 2" { assert answer("R 4\nU 4\nL 3\nD 1\nR 4\nD 1\nL 5\nR 2\n") == "1" }
+test "edge 6 day 9" { assert answer("R 0") == "1" }
