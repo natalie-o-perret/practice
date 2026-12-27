@@ -1,7 +1,65 @@
 namespace aoc2023.day25.part01
 
+pub fn demand(ok: bool) { assert ok }
+
+pub fn split(s: str, sep: str) -> Vec<str> { s.split(sep) }
+
+pub fn lines(s: str) -> Vec<str> {
+  let rows = split(s.trim(), "\n")
+  let out = Vec.new<str>()
+  for row in rows { demand(row.len() > 0); out.push(row.trim()) }
+  out
+}
+
+pub fn words(s: str) -> Vec<str> {
+  let out = split(s.replace("\t", " "), " ")
+  out = out.filter { v => v.len() > 0 }
+  out
+}
+
+pub fn ints(n: u64, value: i64) -> Vec<i64> { Vec.filled(n, value) }
+
+pub fn flags(n: u64) -> Vec<bool> { Vec.filled(n, false) }
+
+pub fn symbol(mut names: Vec<str>, s: str) -> u64 {
+  for i in 0u64..names.len() { if (names[i] == s) { return i } }
+  let n = names.len(); names.push(s.clone()); n
+}
+
+pub fn day25(s: str) -> i64 {
+  let rows = lines(s); let names = Vec.new<str>()
+  for row in rows { let fields = split(row, ":"); demand(fields.len() == 2 && fields[0].len() > 0); symbol(mut names, fields[0]); let neighbours = words(fields[1]); for v in neighbours { symbol(mut names, v) } }
+  let n = names.len(); demand(n > 1); let graph = ints(n * n, 0)
+  for row in rows { let fields = split(row, ":"); let a = symbol(mut names, fields[0]); let neighbours = words(fields[1]); for v in neighbours { let b = symbol(mut names, v); if (a != b) { graph[a * n + b] = 1; graph[b * n + a] = 1 } } }
+  let active = Vec.new<u64>(); for i in 0u64..n { active.push(i) }; let sizes = ints(n, 1); let best = 9223372036854775807i64; let answer = 0i64
+  for phase in 1u64..n {
+    let weights = ints(n, 0); let used = flags(n); let previous = 0u64
+    for i in 0u64..active.len() {
+      let selected = n
+      for v in active { if (!used[v] && (selected == n || weights[v] > weights[selected])) { selected = v } }; demand(selected < n); used[selected] = true
+      if (i + 1 == active.len()) {
+        if (weights[selected] < best) { best = weights[selected]; answer = sizes[selected] * (n.to_i64() - sizes[selected]) }
+        for v in active { if (v != selected && v != previous) { graph[previous * n + v] = graph[previous * n + v] + graph[selected * n + v]; graph[v * n + previous] = graph[previous * n + v] } }
+        sizes[previous] = sizes[previous] + sizes[selected]; let rest = Vec.new<u64>(); for v in active { if (v != selected) { rest.push(v) } }; active = rest; break
+      }
+      previous = selected; for v in active { if (!used[v]) { weights[v] = weights[v] + graph[selected * n + v] } }
+    }
+  }; answer
+}
+
+pub fn answer(source: str) -> str {
+    let s = source.replace("\r\n", "\n")
+    "${day25(s)}"
+}
+
 pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2023.runPart(25, 1)?
+        let input = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(input)
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+test "day25 generic minimum cut" {
+    assert day25("a: b c\nb: c\nc:") == 2
 }

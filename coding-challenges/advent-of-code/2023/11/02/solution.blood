@@ -1,7 +1,57 @@
 namespace aoc2023.day11.part02
 
+pub fn demand(ok: bool) { assert ok }
+
+pub fn absn(a: i64) -> i64 { if (a < 0) { -a } else { a }}
+
+pub fn byte(s: str, i: u64) -> u8 { s.byte(i) }
+
+pub fn split(s: str, sep: str) -> Vec<str> { s.split(sep) }
+
+pub fn lines(s: str) -> Vec<str> {
+  let rows = split(s.trim(), "\n")
+  let out = Vec.new<str>()
+  for row in rows { demand(row.len() > 0); out.push(row.trim()) }
+  out
+}
+
+pub fn ints(n: u64, value: i64) -> Vec<i64> { Vec.filled(n, value) }
+
+pub fn grid(s: str, allowed: str) -> Vec<str> {
+  let rows = lines(s)
+  demand(rows.len() > 0 && rows[0].len() > 0)
+  for row in rows {
+    demand(row.len() == rows[0].len())
+    let b = row.chars()
+    for c in b { let found = false; let ab = allowed.chars(); for a in ab { if (a == c) { found = true } }; demand(found) }
+  }
+  rows
+}
+
+pub fn day11(s: str, part: u64) -> i64 {
+  let rows = grid(s, ".#"); let h = rows.len(); let w = rows[0].len()
+  let xs = ints(w, 0); let ys = ints(h, 0); let extra = if (part == 1) { 1i64 } else { 999999i64 }
+  let expand = 0i64
+  for x in 0u64..w { let empty = true; for y in 0u64..h { if (byte(rows[y], x) == 35u8) { empty = false } }; xs[x] = x.to_i64() + expand; if (empty) { expand = expand + extra } }
+  expand = 0
+  for y in 0u64..h { ys[y] = y.to_i64() + expand; if (!rows[y].contains("#")) { expand = expand + extra } }
+  let gx = Vec.new<i64>(); let gy = Vec.new<i64>(); let total = 0i64
+  for y in 0u64..h { for x in 0u64..w { if (byte(rows[y], x) == 35u8) { for i in 0u64..gx.len() { total = total + absn(xs[x] - gx[i]) + absn(ys[y] - gy[i]) }; gx.push(xs[x]); gy.push(ys[y]) } } }; total
+}
+
+pub fn answer(source: str) -> str {
+    let s = source.replace("\r\n", "\n")
+    "${day11(s, 2)}"
+}
+
 pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2023.runPart(11, 2)?
+        let input = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(input)
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+test "day11 empty rows and columns" {
+    assert day11("#..\n...\n..#", 1) == 6
 }

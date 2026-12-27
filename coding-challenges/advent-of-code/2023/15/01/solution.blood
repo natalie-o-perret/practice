@@ -1,7 +1,51 @@
 namespace aoc2023.day15.part01
 
+pub fn demand(ok: bool) { assert ok }
+
+pub fn split(s: str, sep: str) -> Vec<str> { s.split(sep) }
+
+pub fn number(s: str) -> i64 { std.num.parse_i64(s) ?? { assert false; 0i64 } }
+
+pub fn natural(s: str) -> i64 {
+  demand(s.len() > 0)
+  let b = s.chars()
+  for c in b { demand(c >= 48u8 && c <= 57u8) }
+  number(s)
+}
+
+pub fn ints(n: u64, value: i64) -> Vec<i64> { Vec.filled(n, value) }
+
+pub fn holiday(s: str) -> u64 { let n = 0u64; let b = s.chars(); for c in b { n = (n + c.to_u64()) * 17 % 256 }; n }
+
+pub fn day15(s: str, part: u64) -> i64 {
+  let instructions = split(s.trim(), ","); let labels = Vec.new<str>(); let values = Vec.new<i64>(); let boxes = Vec.new<u64>(); let total = 0i64
+  for instruction in instructions {
+    if (part == 1) { total = total + holiday(instruction).to_i64() }
+    else {
+      let pair = split(instruction.replace("-", "="), "="); demand(pair.len() == 2 && pair[0].len() > 0)
+      let b = pair[0].chars(); for c in b { demand(c >= 97u8 && c <= 122u8) }
+      let index = labels.len()
+      for j in 0u64..labels.len() { if (labels[j] == pair[0] && values[j] >= 0) { index = j } }
+      if (instruction.ends_with("-")) { demand(pair[1].len() == 0); if (index < labels.len()) { values[index] = -1 } }
+      else { demand(instruction.contains("=")); let n = natural(pair[1]); if (index < labels.len()) { values[index] = n } else { labels.push(pair[0].clone()); values.push(n); boxes.push(holiday(pair[0])) } }
+    }
+  }
+  if (part == 2) { let slots = ints(256, 0); for i in 0u64..labels.len() { if (values[i] >= 0) { let b = boxes[i]; slots[b] = slots[b] + 1; total = total + (b + 1).to_i64() * slots[b] * values[i] } } }; total
+}
+
+pub fn answer(source: str) -> str {
+    let s = source.replace("\r\n", "\n")
+    "${day15(s, 1)}"
+}
+
 pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2023.runPart(15, 1)?
+        let input = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(input)
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+test "day15 removal and reinsertion order" {
+    assert day15("rn=1,cm=2,rn-,rn=3", 2) == 8
 }

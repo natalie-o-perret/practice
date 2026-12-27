@@ -1,7 +1,62 @@
 namespace aoc2023.day09.part01
 
+pub fn demand(ok: bool) { assert ok }
+
+pub fn text(s: str, a: u64, b: u64) -> str { s[a..b].clone() }
+
+pub fn byte(s: str, i: u64) -> u8 { s.byte(i) }
+
+pub fn split(s: str, sep: str) -> Vec<str> { s.split(sep) }
+
+pub fn lines(s: str) -> Vec<str> {
+  let rows = split(s.trim(), "\n")
+  let out = Vec.new<str>()
+  for row in rows { demand(row.len() > 0); out.push(row.trim()) }
+  out
+}
+
+pub fn number(s: str) -> i64 { std.num.parse_i64(s) ?? { assert false; 0i64 } }
+
+pub fn numbers(s: str) -> Vec<i64> {
+  let out = Vec.new<i64>()
+  let i = 0u64
+  while (i < s.len()) {
+    let c = byte(s, i)
+    if ((c >= 48u8 && c <= 57u8) || c == 45u8) {
+      let start = i
+      i = i + 1
+      while (i < s.len() && byte(s, i) >= 48u8 && byte(s, i) <= 57u8) { i = i + 1 }
+      out.push(number(text(s, start, i)))
+    } else { i = i + 1 }
+  }
+  out
+}
+
+pub fn day09(s: str, part: u64) -> i64 {
+  let rows = lines(s); let total = 0i64
+  for row in rows {
+    let values = numbers(row); demand(values.len() > 0)
+    if (part == 2) { values.reverse() }
+    for level in 0u64..values.len() {
+      total = total + values[values.len() - 1 - level]
+      for j in 0u64..values.len() - 1 - level { values[j] = values[j + 1] - values[j] }
+    }
+  }; total
+}
+
+pub fn answer(source: str) -> str {
+    let s = source.replace("\r\n", "\n")
+    "${day09(s, 1)}"
+}
+
 pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2023.runPart(9, 1)?
+        let input = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(input)
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+test "day09 singleton and backwards extrapolation" {
+    assert day09("10", 1) == 10 && day09("0 3 6", 2) == -3
 }

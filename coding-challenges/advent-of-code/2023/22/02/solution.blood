@@ -1,7 +1,75 @@
 namespace aoc2023.day22.part02
 
+pub fn demand(ok: bool) { assert ok }
+
+pub fn high(a: i64, b: i64) -> i64 { if (a > b) { a } else { b }}
+
+pub fn text(s: str, a: u64, b: u64) -> str { s[a..b].clone() }
+
+pub fn byte(s: str, i: u64) -> u8 { s.byte(i) }
+
+pub fn split(s: str, sep: str) -> Vec<str> { s.split(sep) }
+
+pub fn lines(s: str) -> Vec<str> {
+  let rows = split(s.trim(), "\n")
+  let out = Vec.new<str>()
+  for row in rows { demand(row.len() > 0); out.push(row.trim()) }
+  out
+}
+
+pub fn number(s: str) -> i64 { std.num.parse_i64(s) ?? { assert false; 0i64 } }
+
+pub fn numbers(s: str) -> Vec<i64> {
+  let out = Vec.new<i64>()
+  let i = 0u64
+  while (i < s.len()) {
+    let c = byte(s, i)
+    if ((c >= 48u8 && c <= 57u8) || c == 45u8) {
+      let start = i
+      i = i + 1
+      while (i < s.len() && byte(s, i) >= 48u8 && byte(s, i) <= 57u8) { i = i + 1 }
+      out.push(number(text(s, start, i)))
+    } else { i = i + 1 }
+  }
+  out
+}
+
+pub fn ints(n: u64, value: i64) -> Vec<i64> { Vec.filled(n, value) }
+
+pub fn day22(s: str, part: u64) -> i64 {
+  let rows = lines(s); let bricks = Vec.new<Vec<i64>>()
+  for row in rows { let b = numbers(row); demand(b.len() == 6 && b[0] <= b[3] && b[1] <= b[4] && b[2] >= 1 && b[2] <= b[5]); bricks.push(b) }
+  let n = bricks.len()
+  for i in 0u64..n { for j in i + 1..n { if (bricks[j][2] < bricks[i][2]) { let temp = bricks[i].clone(); let other = bricks[j].clone(); bricks[i] = other; bricks[j] = temp } } }
+  let children = Vec.new<Vec<u64>>(); for i in 0u64..n { children.push(Vec.new<u64>()) }
+  let supportCount = ints(n, 0); let tops = ints(n, 0)
+  for i in 0u64..n {
+    let b = bricks[i].clone(); let height = 0i64
+    for j in 0u64..i { let c = bricks[j].clone(); if (b[0] <= c[3] && c[0] <= b[3] && b[1] <= c[4] && c[1] <= b[4]) { height = high(height, tops[j]) } }
+    demand(height < b[2]); tops[i] = height + b[5] - b[2] + 1
+    for j in 0u64..i { let c = bricks[j].clone(); if (tops[j] == height && b[0] <= c[3] && c[0] <= b[3] && b[1] <= c[4] && c[1] <= b[4]) { let out = children[j].clone(); out.push(i); children[j] = out; supportCount[i] = supportCount[i] + 1 } }
+  }
+  let total = 0i64
+  for removed in 0u64..n {
+    let remaining = supportCount.clone(); let pending = Vec.new<u64>(); pending.push(removed); let head = 0u64; let count = 0i64
+    while (head < pending.len()) { let node = pending[head]; head = head + 1; let out = children[node].clone(); for child in out { remaining[child] = remaining[child] - 1; if (remaining[child] == 0) { pending.push(child); count = count + 1 } } }
+    total = total + if (part == 1) { (if (count == 0) { 1i64 } else { 0i64 }) } else { count }
+  }; total
+}
+
+pub fn answer(source: str) -> str {
+    let s = source.replace("\r\n", "\n")
+    "${day22(s, 2)}"
+}
+
 pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2023.runPart(22, 2)?
+        let input = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(input)
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+test "day22 support chain" {
+    assert day22("0,0,1~0,0,1\n0,0,2~0,0,2", 1) == 1
 }

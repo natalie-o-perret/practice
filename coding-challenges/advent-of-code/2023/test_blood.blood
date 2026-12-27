@@ -1,0 +1,8 @@
+namespace aoc2023
+
+test "compatibility dispatch and local CRLF normalisation" {
+    assert solve("oneight2\r\n", 1, 1) == "22"
+    assert solve("oneight2\r\n", 1, 2) == "12"
+    assert solve("Time: 7 15 30\r\nDistance: 9 40 200\r\n", 6, 2) == "71503"
+    assert solve("a: b c\r\nb: c\r\nc:\r\n", 25, 1) == "2"
+}

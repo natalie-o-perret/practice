@@ -1,7 +1,89 @@
 namespace aoc2023.day05.part01
 
+pub fn demand(ok: bool) { assert ok }
+
+pub fn low(a: i64, b: i64) -> i64 { if (a < b) { a } else { b }}
+
+pub fn high(a: i64, b: i64) -> i64 { if (a > b) { a } else { b }}
+
+pub fn text(s: str, a: u64, b: u64) -> str { s[a..b].clone() }
+
+pub fn byte(s: str, i: u64) -> u8 { s.byte(i) }
+
+pub fn split(s: str, sep: str) -> Vec<str> { s.split(sep) }
+
+pub fn lines(s: str) -> Vec<str> {
+  let rows = split(s.trim(), "\n")
+  let out = Vec.new<str>()
+  for row in rows { demand(row.len() > 0); out.push(row.trim()) }
+  out
+}
+
+pub fn number(s: str) -> i64 { std.num.parse_i64(s) ?? { assert false; 0i64 } }
+
+pub fn numbers(s: str) -> Vec<i64> {
+  let out = Vec.new<i64>()
+  let i = 0u64
+  while (i < s.len()) {
+    let c = byte(s, i)
+    if ((c >= 48u8 && c <= 57u8) || c == 45u8) {
+      let start = i
+      i = i + 1
+      while (i < s.len() && byte(s, i) >= 48u8 && byte(s, i) <= 57u8) { i = i + 1 }
+      out.push(number(text(s, start, i)))
+    } else { i = i + 1 }
+  }
+  out
+}
+
+@derive(Copy, Eq)
+pub struct Interval { lo: i64, hi: i64 }
+
+pub fn day05(s: str, part: u64) -> i64 {
+  let blocks = split(s.trim(), "\n\n"); demand(blocks.len() >= 2)
+  let seeds = numbers(blocks[0]); let ranges = Vec.new<Interval>()
+  demand(seeds.len() > 0 && (part == 1 || seeds.len() % 2 == 0))
+  for i in 0u64..seeds.len() {
+    if (part == 1) { ranges.push(Interval { lo: seeds[i], hi: seeds[i] + 1 }) }
+    else if (i % 2 == 0) { demand(seeds[i + 1] >= 0); if (seeds[i + 1] > 0) { ranges.push(Interval { lo: seeds[i], hi: seeds[i] + seeds[i + 1] }) } }
+  }
+  for b in 1u64..blocks.len() {
+    let rows = lines(blocks[b]); let result = Vec.new<Interval>()
+    for range in ranges {
+      let pending = Vec.new<Interval>(); pending.push(range)
+      for r in 1u64..rows.len() {
+        let rule = numbers(rows[r]); demand(rule.len() == 3 && rule[2] >= 0)
+        let rest = Vec.new<Interval>()
+        for p in pending {
+          let x = high(p.lo, rule[1]); let y = low(p.hi, rule[1] + rule[2])
+          if (x < y) {
+            result.push(Interval { lo: x - rule[1] + rule[0], hi: y - rule[1] + rule[0] })
+            if (p.lo < x) { rest.push(Interval { lo: p.lo, hi: x }) }; if (y < p.hi) { rest.push(Interval { lo: y, hi: p.hi }) }
+          } else { rest.push(p) }
+        }
+        pending = rest
+      }
+      for p in pending { result.push(p) }
+    }
+    ranges = result
+  }
+  demand(ranges.len() > 0); let answer = ranges[0].lo
+  for r in ranges { answer = low(answer, r.lo) }; answer
+}
+
+pub fn answer(source: str) -> str {
+    let s = source.replace("\r\n", "\n")
+    "${day05(s, 1)}"
+}
+
 pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2023.runPart(5, 1)?
+        let input = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(input)
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+test "day05 unmapped interval gaps survive" {
+    assert day05("seeds: 10 10\n\nx map:\n100 12 2\n200 16 2", 2) == 10
 }

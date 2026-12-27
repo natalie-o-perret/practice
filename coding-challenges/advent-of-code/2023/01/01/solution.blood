@@ -1,7 +1,50 @@
 namespace aoc2023.day01.part01
 
+pub fn demand(ok: bool) { assert ok }
+
+pub fn text(s: str, a: u64, b: u64) -> str { s[a..b].clone() }
+
+pub fn byte(s: str, i: u64) -> u8 { s.byte(i) }
+
+pub fn split(s: str, sep: str) -> Vec<str> { s.split(sep) }
+
+pub fn lines(s: str) -> Vec<str> {
+  let rows = split(s.trim(), "\n")
+  let out = Vec.new<str>()
+  for row in rows { demand(row.len() > 0); out.push(row.trim()) }
+  out
+}
+
+pub fn day01(s: str, part: u64) -> i64 {
+  let names = split("zero one two three four five six seven eight nine", " ")
+  let rows = lines(s)
+  let total = 0i64
+  for row in rows {
+    let first = -1i64; let last = 0i64
+    for i in 0u64..row.len() {
+      let c = byte(row, i)
+      let n = if (c >= 48u8 && c <= 57u8) { (c - 48u8).to_i64() } else { -1i64 }
+      if (part == 2) { for j in 1u64..10u64 { if (text(row, i, row.len()).starts_with(names[j])) { n = j.to_i64() } } }
+      if (n >= 0) { if (first < 0) { first = n }; last = n }
+    }
+    demand(first >= 0); total = total + 10 * first + last
+  }
+  total
+}
+
+pub fn answer(source: str) -> str {
+    let s = source.replace("\r\n", "\n")
+    "${day01(s, 1)}"
+}
+
 pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2023.runPart(1, 1)?
+        let input = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(input)
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+test "day01 overlapping words and zero" {
+    assert day01("oneight2", 2) == 12 && day01("zero5one", 2) == 51
 }
