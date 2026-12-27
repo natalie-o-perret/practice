@@ -1,7 +1,111 @@
 namespace aoc2020.day14.part02
 
-pub fn main() fails { std.Malformed, std.Overflow, std.sys.IoError, aoc2020.Unsupported } {
+pub fn main() fails { std.Malformed, std.Overflow, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2020.runPart(14, 2)?
+        let input = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(input)?
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+pub fn answer(source: str) -> str fails { std.Malformed, std.Overflow } {
+    day14(source, 2)?
+}
+
+@derive(Copy)
+pub struct Cube { fixed: u64, bits: u64, value: u64 }
+
+fn subtract_cube(a: Cube, b: Cube, mut out: Vec<Cube>) {
+    if (a.bits ^ b.bits) & a.fixed & b.fixed != 0 { out.push(a); return }
+    let current = a
+    for bit in 0..36 {
+        let flag = 1u64 << bit
+        if b.fixed & flag != 0 && current.fixed & flag == 0 {
+            out.push(Cube { fixed: current.fixed | flag, bits: current.bits | ((b.bits ^ flag) & flag), value: a.value })
+            current.fixed = current.fixed | flag
+            current.bits = current.bits | (b.bits & flag)
+        }
+    }
+}
+
+pub fn day14(source: str, part: u64) -> str fails { std.Malformed, std.Overflow } {
+    let memory = Map.new<u64, u64>()
+    let writes: Vec<Cube> = []
+    let ones: u64 = 0
+    let zeros: u64 = 0
+    let fixed: u64 = 0
+    let has_mask = false
+    for row in rows(source)? {
+        if row.starts_with("mask = ") {
+            let mask = row[7..row.len()]
+            require(mask.len() == 36)?
+            ones = 0
+            zeros = 0
+            fixed = 0
+            for i in 0..36 {
+                let c = mask.byte(i)
+                require(c == 48 || c == 49 || c == 88)?
+                let bit = 1u64 << (35-i)
+                if c == 49 { ones = ones | bit }
+                if c == 48 { zeros = zeros | bit }
+                if c != 88 { fixed = fixed | bit }
+            }
+            has_mask = true
+        } else {
+            let f = row.split("] = ")
+            require(has_mask && f.len() == 2 && f[0].starts_with("mem["))?
+            let address = natural(f[0][4..f[0].len()])?.to_u64()
+            let value = natural(f[1])?.to_u64()
+            require(address < (1u64 << 36) && value < (1u64 << 36))?
+            if part == 1 { memory.insert(address, (value & ~zeros) | ones) }
+            else { writes.push(Cube { fixed, bits: (address | ones) & fixed, value }) }
+        }
+    }
+    require(has_mask)?
+    let total = uint.U128.ZERO
+    if part == 1 {
+        for address in memory.keys_view() { total = total.checked_add(uint.U128.from_u64(memory.get(address) ?? 0))? }
+    } else {
+        let covered: Vec<Cube> = []
+        writes.reverse()
+        for write in writes {
+            let fragments: Vec<Cube> = [write]
+            for old in covered {
+                let next: Vec<Cube> = []
+                for fragment in fragments { subtract_cube(fragment, old, mut next) }
+                fragments = move next
+                if fragments.is_empty() { break }
+            }
+            for fragment in fragments {
+                let bits: u64 = 0
+                for bit in 0..36 { if fragment.fixed & (1u64 << bit) != 0 { bits = bits+1 } }
+                let size = uint.U128.from_u64(1u64 << (36-bits))
+                total = total.checked_add(size.checked_mul(uint.U128.from_u64(write.value))?)?
+            }
+            covered.push(write)
+        }
+    }
+    "$total"
+}
+
+pub fn require(ok: bool) fails { std.Malformed } {
+    if !ok { fail std.Malformed { at: 0 } }
+}
+
+pub fn digits(s: str) -> bool {
+    if s.is_empty() { return false }
+    for c in s.chars() { if c < 48 || c > 57 { return false } }
+    true
+}
+
+pub fn natural(s: str) -> i64 fails { std.Malformed, std.Overflow } {
+    require(digits(s))?
+    std.num.parse_i64(s)?
+}
+
+pub fn rows(source: str) -> Vec<str> fails { std.Malformed } {
+    let result = source.trim().lines().map { line => line.trim() }
+    require(!result.is_empty())?
+    for row in result { require(!row.is_empty())? }
+    result
 }

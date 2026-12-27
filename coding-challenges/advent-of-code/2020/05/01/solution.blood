@@ -1,7 +1,49 @@
 namespace aoc2020.day05.part01
 
-pub fn main() fails { std.Malformed, std.Overflow, std.sys.IoError, aoc2020.Unsupported } {
+pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2020.runPart(5, 1)?
+        let input = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(input)?
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+pub fn answer(source: str) -> str fails { std.Malformed } {
+    "${day05(source, 1)?}"
+}
+
+pub fn day05(source: str, part: u64) -> u64 fails { std.Malformed } {
+    let seats = Set.new<u64>()
+    let maximum: u64 = 0
+    let minimum: u64 = 1024
+    for row in rows(source)? {
+        require(row.len() == 10)?
+        let n: u64 = 0
+        for i in 0..10 {
+            let c = row.byte(i)
+            require(if i < 7 { c == 70 || c == 66 } else { c == 76 || c == 82 })?
+            n = n * 2 + if c == 66 || c == 82 { 1 } else { 0 }
+        }
+        require(seats.insert(n))?
+        maximum = std.num.max(maximum, n)
+        minimum = std.num.min(minimum, n)
+    }
+    if part == 1 { return maximum }
+    let candidates: Vec<u64> = []
+    for n in minimum+1..maximum {
+        if !seats.contains(n) && seats.contains(n-1) && seats.contains(n+1) { candidates.push(n) }
+    }
+    require(candidates.len() == 1)?
+    candidates[0]
+}
+
+pub fn require(ok: bool) fails { std.Malformed } {
+    if !ok { fail std.Malformed { at: 0 } }
+}
+
+pub fn rows(source: str) -> Vec<str> fails { std.Malformed } {
+    let result = source.trim().lines().map { line => line.trim() }
+    require(!result.is_empty())?
+    for row in result { require(!row.is_empty())? }
+    result
 }

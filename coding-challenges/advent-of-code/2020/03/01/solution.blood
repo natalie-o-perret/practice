@@ -1,7 +1,51 @@
 namespace aoc2020.day03.part01
 
-pub fn main() fails { std.Malformed, std.Overflow, std.sys.IoError, aoc2020.Unsupported } {
+pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2020.runPart(3, 1)?
+        let input = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(input)?
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+pub fn answer(source: str) -> str fails { std.Malformed } {
+    "${day03(source, 1)?}"
+}
+
+fn trees(g: Vec<str>, dx: u64, dy: u64) -> u64 {
+    let x: u64 = 0
+    let y = dy
+    let total: u64 = 0
+    while y < g.len() {
+        x = (x + dx) % g[0].len()
+        if g[y].byte(x) == 35 { total = total + 1 }
+        y = y + dy
+    }
+    total
+}
+
+pub fn day03(source: str, part: u64) -> u64 fails { std.Malformed } {
+    let g = grid(source, ".#")?
+    if part == 1 { trees(g, 3, 1) } else { trees(g, 1, 1) * trees(g, 3, 1) * trees(g, 5, 1) * trees(g, 7, 1) * trees(g, 1, 2) }
+}
+
+pub fn require(ok: bool) fails { std.Malformed } {
+    if !ok { fail std.Malformed { at: 0 } }
+}
+
+pub fn rows(source: str) -> Vec<str> fails { std.Malformed } {
+    let result = source.trim().lines().map { line => line.trim() }
+    require(!result.is_empty())?
+    for row in result { require(!row.is_empty())? }
+    result
+}
+
+pub fn grid(source: str, allowed: str) -> Vec<str> fails { std.Malformed } {
+    let out = rows(source)?
+    let width = out[0].len()
+    for row in out {
+        require(row.len() == width)?
+        for i in 0..row.len() { require(allowed.contains(row[i..i+1]))? }
+    }
+    out
 }

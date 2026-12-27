@@ -1,7 +1,152 @@
 namespace aoc2020.day16.part01
 
-pub fn main() fails { std.Malformed, std.Overflow, std.sys.IoError, aoc2020.Unsupported } {
+pub fn main() fails { std.Malformed, std.Overflow, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2020.runPart(16, 1)?
+        let input = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(input)?
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+pub fn answer(source: str) -> str fails { std.Malformed, std.Overflow } {
+    "${day16(source, 1)?}"
+}
+
+pub struct TicketRule { name: str, a: i64, b: i64, c: i64, d: i64 }
+
+fn accepts(r: TicketRule, n: i64) -> bool { (r.a <= n && n <= r.b) || (r.c <= n && n <= r.d) }
+
+pub fn day16(source: str, part: u64) -> i64 fails { std.Malformed, std.Overflow } {
+    let sections = blocks(source)
+    require(sections.len() == 3)?
+    let rules: Vec<TicketRule> = []
+    let names = Set.new<str>()
+    for row in rows(sections[0])? {
+        let f = row.split(": ")
+        require(f.len() == 2 && !f[0].is_empty())?
+        for c in f[0].chars() { require(c == 32 || (c >= 97 && c <= 122))? }
+        require(names.insert(f[0].clone()))?
+        let bounds = f[1].replace(" or ", "-").split("-")
+        require(bounds.len() == 4)?
+        let a = natural(bounds[0])?
+        let b = natural(bounds[1])?
+        let c = natural(bounds[2])?
+        let d = natural(bounds[3])?
+        require(a <= b && c <= d)?
+        rules.push(TicketRule { name: f[0].clone(), a, b, c, d })
+    }
+    let own = rows(sections[1])?
+    let nearby = rows(sections[2])?
+    require(own.len() == 2 && own[0] == "your ticket:" && nearby[0] == "nearby tickets:")?
+    let mine = csv(own[1])?
+    require(mine.len() == rules.len())?
+    let valid: Vec<Vec<i64>> = [mine.clone()]
+    let error: i64 = 0
+    for i in 1..nearby.len() {
+        let ticket = csv(nearby[i])?
+        require(ticket.len() == rules.len())?
+        let good = true
+        for n in ticket {
+            let ok = false
+            for r in rules { ok = ok || accepts(r, n) }
+            if !ok { error = error+n; good = false }
+        }
+        if good { valid.push(ticket.clone()) }
+    }
+    if part == 1 { return error }
+    let candidates: Vec<Vec<u64>> = []
+    for col in 0..rules.len() {
+        let cs: Vec<u64> = []
+        for i in 0..rules.len() {
+            let good = true
+            for ticket in valid { good = good && accepts(rules[i], ticket[col]) }
+            if good { cs.push(i) }
+        }
+        candidates.push(move cs)
+    }
+    let mapping = assignment(candidates, rules.len())?
+    let result: i64 = 1
+    for col in 0..rules.len() { if rules[mapping[col]].name.starts_with("departure") { result = result*mine[col] } }
+    result
+}
+
+pub fn require(ok: bool) fails { std.Malformed } {
+    if !ok { fail std.Malformed { at: 0 } }
+}
+
+pub fn digits(s: str) -> bool {
+    if s.is_empty() { return false }
+    for c in s.chars() { if c < 48 || c > 57 { return false } }
+    true
+}
+
+pub fn natural(s: str) -> i64 fails { std.Malformed, std.Overflow } {
+    require(digits(s))?
+    std.num.parse_i64(s)?
+}
+
+pub fn rows(source: str) -> Vec<str> fails { std.Malformed } {
+    let result = source.trim().lines().map { line => line.trim() }
+    require(!result.is_empty())?
+    for row in result { require(!row.is_empty())? }
+    result
+}
+
+pub fn blocks(source: str) -> Vec<str> {
+    let result: Vec<str> = []
+    let block = ""
+    for line in source.replace("\r\n", "\n").lines() {
+        let row = line.trim()
+        if row.is_empty() {
+            if !block.is_empty() { result.push(block.clone()); block = "" }
+        } else {
+            if !block.is_empty() { block.push("\n") }
+            block.push(row)
+        }
+    }
+    if !block.is_empty() { result.push(move block) }
+    result
+}
+
+pub fn csv(source: str) -> Vec<i64> fails { std.Malformed, std.Overflow } {
+    let out: Vec<i64> = []
+    for field in source.split(",") { out.push(natural(field)?) }
+    out
+}
+
+pub fn assignment(candidates: Vec<Vec<u64>>, count: u64) -> Vec<u64> fails { std.Malformed } {
+    let selected = Vec.filled(candidates.len(), count)
+    let used = Vec.filled(count, false)
+    let solutions: Vec<Vec<u64>> = []
+    assign_search(candidates, mut selected, mut used, count, mut solutions)
+    require(solutions.len() == 1)?
+    solutions[0].clone()
+}
+
+fn assign_search(candidates: Vec<Vec<u64>>, mut selected: Vec<u64>, mut used: Vec<bool>, count: u64, mut solutions: Vec<Vec<u64>>) {
+    if solutions.len() > 1 { return }
+    let best = selected.len()
+    let least = count + 1
+    for i in 0..selected.len() {
+        if selected[i] != count { continue }
+        let available: u64 = 0
+        for j in candidates[i] { if !used[j] { available = available + 1 } }
+        if available < least { least = available; best = i }
+    }
+    if best == selected.len() { solutions.push(selected.clone()); return }
+    for j in candidates[best] {
+        if used[j] { continue }
+        selected[best] = j
+        used[j] = true
+        assign_search(candidates, mut selected, mut used, count, mut solutions)
+        used[j] = false
+        selected[best] = count
+        if solutions.len() > 1 { return }
+    }
+}
+
+test "ticket parsing and filtering preserve the unique field assignment" {
+    let sample = "departure class: 0-1 or 4-19\nrow: 0-5 or 8-19\nseat: 0-13 or 16-19\n\nyour ticket:\n11,12,13\n\nnearby tickets:\n3,9,18\n15,1,5\n5,14,9\n99,99,99"
+    assert day16(sample, 1)? == 297
+    assert day16(sample, 2)? == 12
 }

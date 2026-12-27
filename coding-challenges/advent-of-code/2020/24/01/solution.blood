@@ -1,7 +1,67 @@
 namespace aoc2020.day24.part01
 
-pub fn main() fails { std.Malformed, std.Overflow, std.sys.IoError, aoc2020.Unsupported } {
+pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2020.runPart(24, 1)?
+        let input = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(input)?
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+pub fn answer(source: str) -> str fails { std.Malformed } {
+    "${hex_tiles(source, 1, 100)?}"
+}
+
+pub fn hex_tiles(source: str, part: u64, days: u64) -> u64 fails { std.Malformed } {
+    let black = Set.new<(i64,i64)>()
+    let directions = [(1i64,0i64), (-1i64,0i64), (1i64,-1i64), (0i64,-1i64), (0i64,1i64), (-1i64,1i64)]
+    for row in rows(source)? {
+        let x: i64 = 0
+        let y: i64 = 0
+        let i: u64 = 0
+        while i < row.len() {
+            let c = row.byte(i)
+            let direction: u64 = 0
+            if c == 101 { direction = 0; i = i+1 }
+            else if c == 119 { direction = 1; i = i+1 }
+            else {
+                require(i+1 < row.len() && (c == 110 || c == 115))?
+                let next = row.byte(i+1)
+                require(next == 101 || next == 119)?
+                direction = if c == 110 { if next == 101 { 2 } else { 3 } } else { if next == 101 { 4 } else { 5 } }
+                i = i+2
+            }
+            x = x+directions[direction].0
+            y = y+directions[direction].1
+        }
+        let key = (x,y)
+        if black.contains(key) { black.remove(key) } else { black.insert(key) }
+    }
+    if part == 2 {
+        for _ in 0..days {
+            let counts = Map.new<(i64,i64), u64>()
+            for p in black.items_view() { for d in directions {
+                let key = (p.0+d.0,p.1+d.1)
+                counts.insert(key, (counts.get(key) ?? 0)+1)
+            } }
+            let next = Set.new<(i64,i64)>()
+            for p in counts.keys_view() {
+                let n = counts.get(p) ?? 0
+                if n == 2 || (n == 1 && black.contains(p)) { next.insert(p) }
+            }
+            black = move next
+        }
+    }
+    black.len()
+}
+
+pub fn require(ok: bool) fails { std.Malformed } {
+    if !ok { fail std.Malformed { at: 0 } }
+}
+
+pub fn rows(source: str) -> Vec<str> fails { std.Malformed } {
+    let result = source.trim().lines().map { line => line.trim() }
+    require(!result.is_empty())?
+    for row in result { require(!row.is_empty())? }
+    result
 }

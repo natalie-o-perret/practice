@@ -1,7 +1,80 @@
 namespace aoc2020.day18.part02
 
-pub fn main() fails { std.Malformed, std.Overflow, std.sys.IoError, aoc2020.Unsupported } {
+pub fn main() fails { std.Malformed, std.Overflow, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2020.runPart(18, 2)?
+        let input = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(input)?
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+pub fn answer(source: str) -> str fails { std.Malformed, std.Overflow } {
+    "${day18(source, 2)?}"
+}
+
+fn expression(tokens: Vec<str>, mut position: u64, minimum: u64, advanced: bool) -> i64 fails { std.Malformed, std.Overflow } {
+    require(position < tokens.len())?
+    let token = tokens[position].clone()
+    position = position+1
+    let value: i64 = 0
+    if token == "(" {
+        value = expression(tokens, mut position, 0, advanced)?
+        require(position < tokens.len() && tokens[position] == ")")?
+        position = position+1
+    } else { value = natural(token)? }
+    while position < tokens.len() && (tokens[position] == "+" || tokens[position] == "*") {
+        let add = tokens[position] == "+"
+        let precedence: u64 = if advanced && add { 2 } else { 1 }
+        if precedence < minimum { break }
+        position = position+1
+        let right = expression(tokens, mut position, precedence+1, advanced)?
+        value = if add { value+right } else { value*right }
+    }
+    value
+}
+
+pub fn day18(source: str, part: u64) -> i64 fails { std.Malformed, std.Overflow } {
+    let total: i64 = 0
+    for row in rows(source)? {
+        let tokens: Vec<str> = []
+        let i: u64 = 0
+        while i < row.len() {
+            let c = row.byte(i)
+            if c == 32 || c == 9 { i = i+1; continue }
+            let start = i
+            if c >= 48 && c <= 57 {
+                while i < row.len() && row.byte(i) >= 48 && row.byte(i) <= 57 { i = i+1 }
+            } else {
+                require(c == 43 || c == 42 || c == 40 || c == 41)?
+                i = i+1
+            }
+            tokens.push(row[start..i].clone())
+        }
+        let position: u64 = 0
+        total = total+expression(tokens, mut position, 0, part == 2)?
+        require(position == tokens.len())?
+    }
+    total
+}
+
+pub fn require(ok: bool) fails { std.Malformed } {
+    if !ok { fail std.Malformed { at: 0 } }
+}
+
+pub fn digits(s: str) -> bool {
+    if s.is_empty() { return false }
+    for c in s.chars() { if c < 48 || c > 57 { return false } }
+    true
+}
+
+pub fn natural(s: str) -> i64 fails { std.Malformed, std.Overflow } {
+    require(digits(s))?
+    std.num.parse_i64(s)?
+}
+
+pub fn rows(source: str) -> Vec<str> fails { std.Malformed } {
+    let result = source.trim().lines().map { line => line.trim() }
+    require(!result.is_empty())?
+    for row in result { require(!row.is_empty())? }
+    result
 }

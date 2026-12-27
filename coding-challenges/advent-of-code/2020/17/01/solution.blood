@@ -1,7 +1,59 @@
 namespace aoc2020.day17.part01
 
-pub fn main() fails { std.Malformed, std.Overflow, std.sys.IoError, aoc2020.Unsupported } {
+pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2020.runPart(17, 1)?
+        let input = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(input)?
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+pub fn answer(source: str) -> str fails { std.Malformed } {
+    "${day17(source, 1)?}"
+}
+
+pub fn day17(source: str, part: u64) -> u64 fails { std.Malformed } {
+    let g = grid(source, ".#")?
+    let active = Set.new<(i64, i64, i64, i64)>()
+    for y in 0..g.len() { for x in 0..g[0].len() { if g[y].byte(x) == 35 { active.insert((x.to_i64(), y.to_i64(), 0, 0)) } } }
+    for _ in 0..6 {
+        let counts = Map.new<(i64, i64, i64, i64), u64>()
+        for p in active.items_view() {
+            for dx in -1i64..=1 { for dy in -1i64..=1 { for dz in -1i64..=1 {
+                for dw in (if part == 1 { 0i64 } else { -1i64 })..=(if part == 1 { 0i64 } else { 1i64 }) {
+                    if dx == 0 && dy == 0 && dz == 0 && dw == 0 { continue }
+                    let key = (p.0+dx, p.1+dy, p.2+dz, p.3+dw)
+                    counts.insert(key, (counts.get(key) ?? 0)+1)
+                }
+            } } }
+        }
+        let next = Set.new<(i64, i64, i64, i64)>()
+        for p in counts.keys_view() {
+            let n = counts.get(p) ?? 0
+            if n == 3 || (n == 2 && active.contains(p)) { next.insert(p) }
+        }
+        active = move next
+    }
+    active.len()
+}
+
+pub fn require(ok: bool) fails { std.Malformed } {
+    if !ok { fail std.Malformed { at: 0 } }
+}
+
+pub fn rows(source: str) -> Vec<str> fails { std.Malformed } {
+    let result = source.trim().lines().map { line => line.trim() }
+    require(!result.is_empty())?
+    for row in result { require(!row.is_empty())? }
+    result
+}
+
+pub fn grid(source: str, allowed: str) -> Vec<str> fails { std.Malformed } {
+    let out = rows(source)?
+    let width = out[0].len()
+    for row in out {
+        require(row.len() == width)?
+        for i in 0..row.len() { require(allowed.contains(row[i..i+1]))? }
+    }
+    out
 }

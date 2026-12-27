@@ -1,7 +1,15 @@
 namespace aoc2020.day25.part01
 
-pub fn main() fails { std.Malformed, std.Overflow, std.sys.IoError, aoc2020.Unsupported } {
-    provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2020.runPart(25, 1)?
+@derive(Copy)
+pub struct Unsupported { day: u64 }
+
+pub fn main() fails { Unsupported } {
+    provide { std.sys.SystemStdio } {
+        std.sys.Stdio.eprintln("unsupported: 2020 day 25 is excluded")
+        fail Unsupported { day: 25 }
     }
+}
+
+pub fn answer(source: str) -> str fails { Unsupported } {
+    fail Unsupported { day: 25 }
 }

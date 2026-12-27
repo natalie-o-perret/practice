@@ -1,7 +1,90 @@
 namespace aoc2020.day22.part01
 
-pub fn main() fails { std.Malformed, std.Overflow, std.sys.IoError, aoc2020.Unsupported } {
+pub fn main() fails { std.Malformed, std.Overflow, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2020.runPart(22, 1)?
+        let input = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(input)?
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+pub fn answer(source: str) -> str fails { std.Malformed, std.Overflow } {
+    "${day22(source, 1)?}"
+}
+
+pub fn combat(move left: Vec<u64>, move right: Vec<u64>, recursive: bool) -> (u64, Vec<u64>) fails { std.Malformed } {
+    let seen = Set.new<str>()
+    while !left.is_empty() && !right.is_empty() {
+        let key = "${std.text.show(left)}|${std.text.show(right)}"
+        if !seen.insert(move key) { require(recursive)?; return (1, move left) }
+        let a = left[0]
+        let b = right[0]
+        left = left.slice(1, left.len())
+        right = right.slice(1, right.len())
+        let winner = if recursive && left.len() >= a && right.len() >= b {
+            combat(left.slice(0, a), right.slice(0, b), true)?.0
+        } else if a > b { 1u64 } else { 2u64 }
+        if winner == 1 { left.push(a); left.push(b) } else { right.push(b); right.push(a) }
+    }
+    if right.is_empty() { (1, move left) } else { (2, move right) }
+}
+
+pub fn day22(source: str, part: u64) -> u64 fails { std.Malformed, std.Overflow } {
+    let bs = blocks(source)
+    require(bs.len() == 2)?
+    let decks: Vec<Vec<u64>> = []
+    let unique = Set.new<u64>()
+    for player in 0..2 {
+        let rs = rows(bs[player])?
+        require(rs.len() >= 2 && rs[0] == "Player ${player+1}:")?
+        let deck: Vec<u64> = []
+        for i in 1..rs.len() {
+            let card = natural(rs[i])?.to_u64()
+            require(card > 0 && unique.insert(card))?
+            deck.push(card)
+        }
+        decks.push(move deck)
+    }
+    let result = combat(decks[0].clone(), decks[1].clone(), part == 2)?
+    let score: u64 = 0
+    for i in 0..result.1.len() { score = score+(result.1.len()-i)*result.1[i] }
+    score
+}
+
+pub fn require(ok: bool) fails { std.Malformed } {
+    if !ok { fail std.Malformed { at: 0 } }
+}
+
+pub fn digits(s: str) -> bool {
+    if s.is_empty() { return false }
+    for c in s.chars() { if c < 48 || c > 57 { return false } }
+    true
+}
+
+pub fn natural(s: str) -> i64 fails { std.Malformed, std.Overflow } {
+    require(digits(s))?
+    std.num.parse_i64(s)?
+}
+
+pub fn rows(source: str) -> Vec<str> fails { std.Malformed } {
+    let result = source.trim().lines().map { line => line.trim() }
+    require(!result.is_empty())?
+    for row in result { require(!row.is_empty())? }
+    result
+}
+
+pub fn blocks(source: str) -> Vec<str> {
+    let result: Vec<str> = []
+    let block = ""
+    for line in source.replace("\r\n", "\n").lines() {
+        let row = line.trim()
+        if row.is_empty() {
+            if !block.is_empty() { result.push(block.clone()); block = "" }
+        } else {
+            if !block.is_empty() { block.push("\n") }
+            block.push(row)
+        }
+    }
+    if !block.is_empty() { result.push(move block) }
+    result
 }

@@ -1,7 +1,66 @@
 namespace aoc2020.day12.part01
 
-pub fn main() fails { std.Malformed, std.Overflow, std.sys.IoError, aoc2020.Unsupported } {
+pub fn main() fails { std.Malformed, std.Overflow, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2020.runPart(12, 1)?
+        let input = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(input)?
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+pub fn answer(source: str) -> str fails { std.Malformed, std.Overflow } {
+    "${day12(source, 1)?}"
+}
+
+pub fn day12(source: str, part: u64) -> i64 fails { std.Malformed, std.Overflow } {
+    let x: i64 = 0
+    let y: i64 = 0
+    let dx: i64 = if part == 1 { 1 } else { 10 }
+    let dy: i64 = if part == 1 { 0 } else { 1 }
+    for row in rows(source)? {
+        require(row.len() >= 2)?
+        let op = row.byte(0)
+        let n = natural(row[1..row.len()])?
+        if op == 76 || op == 82 {
+            require(n % 90 == 0)?
+            let turns = modulo((n/90) * if op == 76 { 1 } else { -1 }, 4)
+            for _ in 0..turns { let old = dx; dx = -dy; dy = old }
+        } else if op == 70 { x = x+n*dx; y = y+n*dy }
+        else {
+            require(op == 78 || op == 83 || op == 69 || op == 87)?
+            let a = if op == 69 { n } else if op == 87 { -n } else { 0 }
+            let b = if op == 78 { n } else if op == 83 { -n } else { 0 }
+            if part == 1 { x = x+a; y = y+b } else { dx = dx+a; dy = dy+b }
+        }
+    }
+    abs(x)+abs(y)
+}
+
+pub fn require(ok: bool) fails { std.Malformed } {
+    if !ok { fail std.Malformed { at: 0 } }
+}
+
+pub fn digits(s: str) -> bool {
+    if s.is_empty() { return false }
+    for c in s.chars() { if c < 48 || c > 57 { return false } }
+    true
+}
+
+pub fn natural(s: str) -> i64 fails { std.Malformed, std.Overflow } {
+    require(digits(s))?
+    std.num.parse_i64(s)?
+}
+
+pub fn rows(source: str) -> Vec<str> fails { std.Malformed } {
+    let result = source.trim().lines().map { line => line.trim() }
+    require(!result.is_empty())?
+    for row in result { require(!row.is_empty())? }
+    result
+}
+
+pub fn abs(n: i64) -> i64 { if n < 0 { -n } else { n } }
+
+pub fn modulo(n: i64, modulus: i64) -> i64 {
+    let r = n % modulus
+    if r < 0 { r + modulus } else { r }
 }
