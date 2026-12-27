@@ -2,6 +2,31 @@ namespace aoc2016.day18.part02
 
 pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2016.runPart(18, 2)?
+        let result = answer(std.sys.Fs.read_text("../input.txt")?)
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+pub fn answer(source: str) -> str { tiles(source.trim(), 400000) }
+pub fn demand(ok: bool) requires ok {}
+pub fn ints(n: u64, v: i64) -> Vec<i64> {
+    let a: Vec<i64> = []
+    for i in 0..n { a.push(v) }
+    a
+}
+
+pub fn tiles(s: str, rows: u64) -> str {
+    demand(!s.is_empty())
+    let row: Vec<i64> = []
+    for c in s.chars() { demand(c == 46 || c == 94); row.push(if c == 94 { 1 } else { 0 }) }
+    let total: i64 = 0
+    for n in 0..rows {
+        let next = ints(row.len(), 0)
+        for i in 0..row.len() {
+            total = total+1-row[i]
+            next[i] = (if i == 0 { 0 } else { row[i-1] }) ^ (if i+1 == row.len() { 0 } else { row[i+1] })
+        }
+        row = move next
+    }
+    "$total"
 }

@@ -2,6 +2,59 @@ namespace aoc2016.day15.part02
 
 pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2016.runPart(15, 2)?
+        let result = answer(std.sys.Fs.read_text("../input.txt")?)
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+pub fn answer(source: str) -> str { day15(source, 2) }
+pub fn demand(ok: bool) requires ok {}
+pub fn number(s: str) -> i64 {
+    try { std.num.parse_i64(s)? } catch {
+        std.Malformed { .. } | std.Overflow { .. } => { demand(false); 0 },
+    }
+}
+pub fn natural(s: str) -> i64 {
+    demand(!s.is_empty())
+    for c in s.chars() { demand(c >= 48 && c <= 57) }
+    number(s)
+}
+pub fn text(s: str, a: u64, b: u64) -> str { s[a..b].clone() }
+pub fn lines(s: str) -> Vec<str> { s.lines().map { x => x.trim() }.filter { x => !x.is_empty() } }
+pub fn digits(s: str) -> Vec<i64> {
+    let a: Vec<i64> = []
+    let token = ""
+    for c in s.chars() {
+        if c >= 48 && c <= 57 { token.push(text("0123456789", (c - 48).to_u64(), (c - 47).to_u64())) }
+        else if !token.is_empty() { a.push(natural(token)); token = "" }
+    }
+    if !token.is_empty() { a.push(natural(token)) }
+    a
+}
+
+pub fn gcd(a: i64, b: i64) -> i64 {
+    let x = a; let y = b
+    while y != 0 { let r = x%y; x = y; y = r }
+    x
+}
+pub fn day15(s: str, part: u64) -> str {
+    let rows = lines(s)
+    demand(!rows.is_empty())
+    let sizes: Vec<i64> = []
+    let positions: Vec<i64> = []
+    for i in 0..rows.len() {
+        let d = digits(rows[i])
+        demand(d.len() == 4 && rows[i] == "Disc #${d[0]} has ${d[1]} positions; at time=0, it is at position ${d[3]}." && d[0] == i.to_i64()+1 && d[1] > 0 && d[2] == 0 && d[3] < d[1])
+        sizes.push(d[1]); positions.push(d[3])
+    }
+    if part == 2 { sizes.push(11); positions.push(0) }
+    let time: i64 = 0; let step: i64 = 1
+    for i in 0..sizes.len() {
+        let size = sizes[i]
+        let divisor = gcd(step, size)
+        demand((time+i.to_i64()+1+positions[i])%divisor == 0)
+        while (time+i.to_i64()+1+positions[i])%size != 0 { time = time + step }
+        step = step/divisor*size
+    }
+    "$time"
 }

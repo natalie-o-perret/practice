@@ -2,6 +2,95 @@ namespace aoc2016.day21.part01
 
 pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2016.runPart(21, 1)?
+        let result = answer(std.sys.Fs.read_text("../input.txt")?)
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+pub fn answer(source: str) -> str { day21(source, 1) }
+pub fn demand(ok: bool) requires ok {}
+pub fn number(s: str) -> i64 {
+    try { std.num.parse_i64(s)? } catch {
+        std.Malformed { .. } | std.Overflow { .. } => { demand(false); 0 },
+    }
+}
+pub fn natural(s: str) -> i64 {
+    demand(!s.is_empty())
+    for c in s.chars() { demand(c >= 48 && c <= 57) }
+    number(s)
+}
+pub fn text(s: str, a: u64, b: u64) -> str { s[a..b].clone() }
+pub fn ch(s: str, i: u64) -> str { text(s, i, i + 1) }
+pub fn words(s: str) -> Vec<str> { s.replace("\t", " ").split(" ").filter { x => !x.is_empty() } }
+pub fn lines(s: str) -> Vec<str> { s.lines().map { x => x.trim() }.filter { x => !x.is_empty() } }
+
+pub fn rotate(s: Vec<i64>, n: i64) -> Vec<i64> {
+    let len = s.len().to_i64()
+    let amount = (n%len+len)%len
+    let out = s.clone()
+    for i in 0..s.len() { out[(i+amount.to_u64())%s.len()] = s[i] }
+    out
+}
+pub fn scramble(s: Vec<i64>, line: str, inverse: bool) -> Vec<i64> {
+    let w = words(line)
+    let out = s.clone()
+    demand(!w.is_empty())
+    if w[0] == "swap" {
+        demand(w.len() == 6 && w[3] == "with" && w[1] == w[4])
+        if w[1] == "position" {
+            let a = natural(w[2]).to_u64(); let b = natural(w[5]).to_u64()
+            demand(a < s.len() && b < s.len())
+            out[a] = s[b]; out[b] = s[a]
+        } else {
+            demand(w[1] == "letter" && w[2].len() == 1 && w[5].len() == 1)
+            let a = w[2].byte(0).to_i64(); let b = w[5].byte(0).to_i64()
+            demand(s.contains(a) && s.contains(b))
+            for i in 0..s.len() { if s[i] == a { out[i] = b } else if s[i] == b { out[i] = a } }
+        }
+    } else if w[0] == "rotate" {
+        if w.len() == 4 {
+            demand((w[1] == "left" || w[1] == "right") && (w[3] == "step" || w[3] == "steps"))
+            let amount = natural(w[2])%s.len().to_i64()
+            return rotate(s, amount*(if w[1] == "left" { -1 } else { 1 })*(if inverse { -1 } else { 1 }))
+        }
+        demand(w.len() == 7 && w[1] == "based" && w[2] == "on" && w[3] == "position" && w[4] == "of" && w[5] == "letter" && w[6].len() == 1)
+        let letter = w[6].byte(0).to_i64()
+        demand(s.contains(letter))
+        if inverse {
+            let found: i64 = 0
+            for n in 0..s.len() {
+                let candidate = rotate(s, n.to_i64())
+                if scramble(candidate, line, false) == s { out = candidate.clone(); found = found+1 }
+            }
+            demand(found == 1)
+        } else {
+            let index: i64 = 0
+            for i in 0..s.len() { if s[i] == letter { index = i.to_i64() } }
+            return rotate(s, 1+index+if index >= 4 { 1 } else { 0 })
+        }
+    } else if w[0] == "reverse" {
+        demand(w.len() == 5 && w[1] == "positions" && w[3] == "through")
+        let a = natural(w[2]).to_u64(); let b = natural(w[4]).to_u64()
+        demand(a <= b && b < s.len())
+        for i in a..b+1 { out[i] = s[b-(i-a)] }
+    } else {
+        demand(w.len() == 6 && w[0] == "move" && w[1] == "position" && w[3] == "to" && w[4] == "position")
+        let a = natural(w[if inverse { 5 } else { 2 }]).to_u64()
+        let b = natural(w[if inverse { 2 } else { 5 }]).to_u64()
+        demand(a < s.len() && b < s.len())
+        if a < b { for i in a..b { out[i] = s[i+1] } }
+        if a > b { for i in b+1..a+1 { out[i] = s[i-1] } }
+        out[b] = s[a]
+    }
+    out
+}
+pub fn day21(s: str, part: u64) -> str {
+    let seed = if part == 1 { "abcdefgh" } else { "fbgdceah" }
+    let password: Vec<i64> = []
+    for c in seed.chars() { password.push(c.to_i64()) }
+    let rows = lines(s)
+    for i in 0..rows.len() { password = scramble(password, rows[if part == 1 { i } else { rows.len()-1-i }], part == 2) }
+    let out = ""
+    for c in password { out.push(ch("abcdefghijklmnopqrstuvwxyz", (c-97).to_u64())) }
+    out
 }

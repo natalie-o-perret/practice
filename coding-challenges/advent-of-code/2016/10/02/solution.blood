@@ -2,6 +2,99 @@ namespace aoc2016.day10.part02
 
 pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2016.runPart(10, 2)?
+        let result = answer(std.sys.Fs.read_text("../input.txt")?)
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+pub fn answer(source: str) -> str { day10(source, 2) }
+pub fn demand(ok: bool) requires ok {}
+pub fn number(s: str) -> i64 {
+    try { std.num.parse_i64(s)? } catch {
+        std.Malformed { .. } | std.Overflow { .. } => { demand(false); 0 },
+    }
+}
+pub fn natural(s: str) -> i64 {
+    demand(!s.is_empty())
+    for c in s.chars() { demand(c >= 48 && c <= 57) }
+    number(s)
+}
+pub fn low(a: i64, b: i64) -> i64 { if a < b { a } else { b } }
+pub fn high(a: i64, b: i64) -> i64 { if a > b { a } else { b } }
+pub fn words(s: str) -> Vec<str> { s.replace("\t", " ").split(" ").filter { x => !x.is_empty() } }
+pub fn lines(s: str) -> Vec<str> { s.lines().map { x => x.trim() }.filter { x => !x.is_empty() } }
+pub fn ints(n: u64, v: i64) -> Vec<i64> {
+    let a: Vec<i64> = []
+    for i in 0..n { a.push(v) }
+    a
+}
+pub fn key(a: Vec<i64>) -> str {
+    let s = ""
+    for v in a { s.push("$v,") }
+    s
+}
+
+pub fn day10(s: str, part: u64) -> str {
+    let rows = lines(s)
+    demand(!rows.is_empty())
+    let maxid: u64 = 0
+    for row in rows {
+        let w = words(row)
+        if w[0] == "bot" {
+            demand(w.len() == 12)
+            maxid = high(maxid.to_i64(), high(natural(w[1]), high(natural(w[6]), natural(w[11])))).to_u64()
+        } else {
+            demand(w.len() == 6 && w[0] == "value")
+            maxid = high(maxid.to_i64(), natural(w[5])).to_u64()
+        }
+    }
+    let rules = ints((maxid+1)*4, -1)
+    let first = ints(maxid+1, -1)
+    let second = ints(maxid+1, -1)
+    let output = ints(maxid+1, -1)
+    for row in rows {
+        let w = words(row)
+        if w[0] == "bot" {
+            demand(w.len() == 12 && w[2] == "gives" && w[3] == "low" && w[4] == "to" && w[7] == "and" && w[8] == "high" && w[9] == "to")
+            let b = natural(w[1]).to_u64()
+            demand(rules[b*4] < 0 && (w[5] == "bot" || w[5] == "output") && (w[10] == "bot" || w[10] == "output"))
+            rules[b*4] = if w[5] == "bot" { 0 } else { 1 }
+            rules[b*4+1] = natural(w[6])
+            rules[b*4+2] = if w[10] == "bot" { 0 } else { 1 }
+            rules[b*4+3] = natural(w[11])
+        } else {
+            demand(w.len() == 6 && w[0] == "value" && w[2] == "goes" && w[3] == "to" && w[4] == "bot")
+            let b = natural(w[5]).to_u64()
+            let v = natural(w[1])
+            if first[b] < 0 { first[b] = v } else { demand(second[b] < 0); second[b] = v }
+        }
+    }
+    let compared: i64 = -1
+    let progress = true
+    let seen = Set.new<str>()
+    while progress {
+        let state = "${key(first)}|${key(second)}"
+        demand(!seen.contains(state))
+        seen.insert(move state)
+        progress = false
+        for b in 0..maxid+1 {
+            if second[b] >= 0 {
+                progress = true
+                demand(rules[b*4] >= 0)
+                let lo = low(first[b], second[b])
+                let hi = high(first[b], second[b])
+                first[b] = -1; second[b] = -1
+                if lo == 17 && hi == 61 { compared = b.to_i64() }
+                for j in 0..2 {
+                    let v = if j == 0 { lo } else { hi }
+                    let dest = rules[b*4+j*2+1].to_u64()
+                    if rules[b*4+j*2] == 1 { demand(output[dest] < 0); output[dest] = v }
+                    else if first[dest] < 0 { first[dest] = v }
+                    else { demand(second[dest] < 0); second[dest] = v }
+                }
+            }
+        }
+    }
+    if part == 1 { demand(compared >= 0); "$compared" }
+    else { demand(output.len() >= 3 && output[0] >= 0 && output[1] >= 0 && output[2] >= 0); "${output[0]*output[1]*output[2]}" }
 }

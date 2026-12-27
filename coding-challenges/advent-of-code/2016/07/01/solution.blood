@@ -2,6 +2,50 @@ namespace aoc2016.day07.part01
 
 pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2016.runPart(7, 1)?
+        let result = answer(std.sys.Fs.read_text("../input.txt")?)
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+pub fn answer(source: str) -> str { day07(source, 1) }
+pub fn demand(ok: bool) requires ok {}
+pub fn text(s: str, a: u64, b: u64) -> str { s[a..b].clone() }
+pub fn ch(s: str, i: u64) -> str { text(s, i, i + 1) }
+pub fn lines(s: str) -> Vec<str> { s.lines().map { x => x.trim() }.filter { x => !x.is_empty() } }
+
+pub fn day07(s: str, part: u64) -> str {
+    let total: i64 = 0
+    let rows = lines(s)
+    demand(!rows.is_empty())
+    for row in rows {
+        let inside = false
+        let run: u64 = 0
+        let outer = false
+        let inner = false
+        let a = Set.new<str>()
+        let b = Set.new<str>()
+        for i in 0..row.len() {
+            let c = row.byte(i)
+            if c == 91 || c == 93 {
+                demand(run > 0 && ((c == 91 && !inside) || (c == 93 && inside)))
+                inside = !inside
+                run = 0
+            } else {
+                demand(c >= 97 && c <= 122)
+                run = run + 1
+                if run >= 4 && row.byte(i) == row.byte(i-3) && row.byte(i-1) == row.byte(i-2) && row.byte(i) != row.byte(i-1) {
+                    if inside { inner = true } else { outer = true }
+                }
+                if run >= 3 && row.byte(i) == row.byte(i-2) && row.byte(i) != row.byte(i-1) {
+                    if inside { b.insert("${ch(row,i-1)}${ch(row,i)}") }
+                    else { a.insert(text(row, i-2, i)) }
+                }
+            }
+        }
+        demand(!inside && run > 0)
+        let ssl = false
+        for v in a.items_view() { if b.contains(v) { ssl = true } }
+        if if part == 1 { outer && !inner } else { ssl } { total = total + 1 }
+    }
+    "$total"
 }

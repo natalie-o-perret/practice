@@ -2,6 +2,40 @@ namespace aoc2016.day05.part01
 
 pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2016.runPart(5, 1)?
+        let result = answer(std.sys.Fs.read_text("../input.txt")?)
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+pub fn answer(source: str) -> str { day05(source, 1) }
+pub fn demand(ok: bool) requires ok {}
+pub fn text(s: str, a: u64, b: u64) -> str { s[a..b].clone() }
+pub fn ch(s: str, i: u64) -> str { text(s, i, i + 1) }
+pub fn ints(n: u64, v: i64) -> Vec<i64> {
+    let a: Vec<i64> = []
+    for i in 0..n { a.push(v) }
+    a
+}
+
+pub fn day05(source: str, part: u64) -> str {
+    let s = source.trim()
+    demand(!s.is_empty())
+    let out = ints(8, -1)
+    let n: u64 = 0
+    let count: u64 = 0
+    let hex = "0123456789abcdef"
+    while count < 8 {
+        let digest = std.crypto.md5(std.bytes.of_str("$s$n"))
+        if digest[0] == 0 && digest[1] == 0 && digest[2] < 16 {
+            let position = if part == 1 { count } else { digest[2].to_u64() }
+            if position < 8 && out[position] < 0 {
+                out[position] = if part == 1 { digest[2].to_i64() } else { (digest[3] / 16).to_i64() }
+                count = count + 1
+            }
+        }
+        n = n + 1
+    }
+    let answer = ""
+    for c in out { answer.push(ch(hex, c.to_u64())) }
+    answer
 }

@@ -2,6 +2,36 @@ namespace aoc2016.day02.part01
 
 pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2016.runPart(2, 1)?
+        let input = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(input)
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+pub fn answer(source: str) -> str { day02(source, 1) }
+
+pub fn demand(ok: bool) requires ok {}
+pub fn text(s: str, a: u64, b: u64) -> str { s[a..b].clone() }
+pub fn ch(s: str, i: u64) -> str { text(s, i, i + 1) }
+pub fn lines(s: str) -> Vec<str> { s.lines().map { x => x.trim() }.filter { x => !x.is_empty() } }
+
+pub fn day02(s: str, part: u64) -> str {
+    let layout = if part == 1 { "123456789" } else { "..1...234.56789.ABC...D.." }
+    let width: i64 = if part == 1 { 3 } else { 5 }
+    let position: i64 = if part == 1 { 4 } else { 10 }
+    let answer = ""
+    let rows = lines(s)
+    demand(!rows.is_empty())
+    for row in rows {
+        for c in row.chars() {
+            demand(c == 85 || c == 68 || c == 76 || c == 82)
+            let x = position % width + if c == 76 { -1 } else if c == 82 { 1 } else { 0 }
+            let y = position / width + if c == 85 { -1 } else if c == 68 { 1 } else { 0 }
+            if x >= 0 && x < width && y >= 0 && y < width && ch(layout, (y * width + x).to_u64()) != "." {
+                position = y * width + x
+            }
+        }
+        answer.push(ch(layout, position.to_u64()))
+    }
+    answer
 }

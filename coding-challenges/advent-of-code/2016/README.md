@@ -15,10 +15,14 @@ Day 08 part 2 renders the full display with `#` and `.`.
 `common/` contains MD5 and the assembunny VM used by days 12, 23 and 25.
 The Gleam VM lives in the year-local `gleam/` package.
 Zig uses the shared runner's `year` module from `common.zig`.
-Blood shares the sources in `blood/` through the year-root `package.blood`.
+Each Blood `DAY/PART/solution.blood` contains its native solver and required helpers.
+The year-root `package.blood` has `src: "."` and no pinned entry.
 CleverLang imports the year-root `common.clvr` package through each part's `clever.toml`.
 Both native languages have a `solution` entry beside the other languages in all 49 part directories.
-Blood part entries provide only filesystem and stdio services and delegate input reading and answer printing to the shared `runPart` helper.
+Blood part entries provide only filesystem and stdio services, read `../input.txt` and print one `Blood: ANSWER`.
+Their local `answer(source)` functions select a fixed part without calling another solver file.
+`blood_cli.blood` contains only the compatibility CLI and dispatch to those local answers.
+Cross-day native assertions live in `test_blood.blood`.
 CleverLang part entries destructure `Io` and pass individual capabilities to `runPart`, since only `main` can receive `Io`.
 
 Assembunny optimisations recognise the current instructions and validate positive, independent loop counters before skipping any work.
@@ -41,7 +45,8 @@ Use `ERL_FLAGS="+S 2:2"`, a private Zig cache, and the slot-0 lock when checking
 
 From the year directory, run `blood check`, `blood test` and `blood lint`.
 Run a Blood part from its directory with `blood run --release aoc2016.day01.part01.main`, adjusting the day and part.
-Blood file mode is standalone and does not load the shared package.
+Blood file mode does not load first-party packages, so use the namespace target.
+For an isolated build, stage only one `solution.blood` with the year-root `package.blood` and optional lock, then build its explicit namespace target.
 
 Check CleverLang with `clever check common.clvr` and `clever fmt --check common.clvr */*/solution.clvr`.
 Build its shared CLI with `clever c common.clvr --exe --release -o build/cleverlang-solution`, then run `build/cleverlang-solution --self-test`.
