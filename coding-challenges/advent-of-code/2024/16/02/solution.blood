@@ -2,6 +2,144 @@ namespace aoc2024.day16.part02
 
 pub fn main() fails { std.Malformed, std.Overflow, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2024.runPart(16, 2)?
+        let source = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(source)?
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+pub fn answer(source: str) -> str fails { std.Malformed, std.Overflow } {
+    let s = source.replace("\r", "")
+    "${d16.solve(s, 2)}"
+}
+
+pub fn need(ok: bool) requires ok {}
+
+pub fn lines(s: str) -> Vec<str> { s.lines().filter { l => !l.trim().is_empty() } }
+
+pub fn ints(n: u64, v: i64) -> Vec<i64> {
+    let out: Vec<i64> = []
+    for _ in 0..n { out.push(v) }
+    out
+}
+
+@derive(Copy, Eq, Hash)
+pub struct Point { x: i64, y: i64 }
+
+pub fn add(p: Point, q: Point) -> Point { Point { x: p.x + q.x, y: p.y + q.y } }
+
+pub fn direction(d: u64) -> Point {
+    match d { 0 => Point { x: 1, y: 0 }, 1 => Point { x: 0, y: 1 }, 2 => Point { x: -1, y: 0 }, _ => Point { x: 0, y: -1 } }
+}
+
+pub struct Grid { cells: Vec<u8>, w: i64, h: i64 }
+
+pub fn grid(s: str) -> Grid {
+    let rows = s.lines()
+    need(!rows.is_empty() && !rows[0].is_empty())
+    let w = rows[0].len()
+    let cells: Vec<u8> = []
+    for row in rows {
+        need(row.len() == w)
+        for i in 0..w { need(row.byte(i) < 128); cells.push(row.byte(i)) }
+    }
+    Grid { cells: move cells, w: w.to_i64(), h: rows.len().to_i64() }
+}
+
+pub fn inside(g: Grid, p: Point) -> bool { p.x >= 0 && p.y >= 0 && p.x < g.w && p.y < g.h }
+
+pub fn index(g: Grid, p: Point) -> u64 { (p.y * g.w + p.x).to_u64() }
+
+pub fn at(g: Grid, p: Point) -> u8 { if inside(g, p) { g.cells[index(g, p)] } else { 0 } }
+
+pub fn position(g: Grid, i: u64) -> Point { Point { x: i.to_i64() % g.w, y: i.to_i64() / g.w } }
+
+pub fn endpoint(g: Grid, c: u8) -> u64 {
+    let found = g.cells.len()
+    for i in 0..g.cells.len() { if g.cells[i] == c { need(found == g.cells.len()); found = i } }
+    need(found < g.cells.len())
+    found
+}
+
+pub fn maze(s: str) -> Grid {
+    let g = grid(s)
+    for c in g.cells { need(c == 35 || c == 46 || c == 83 || c == 69) }
+    let _ = endpoint(g, 83)
+    let _ = endpoint(g, 69)
+    g
+}
+
+pub fn heap_push(mut q: Vec<(i64, u64)>, cost: i64, state: u64) {
+    q.push((cost, state))
+    let i = q.len() - 1
+    while i > 0 {
+        let parent = (i - 1) / 2
+        if q[parent].0 <= q[i].0 { break }
+        q.swap(i, parent)
+        i = parent
+    }
+}
+
+pub fn heap_pop(mut q: Vec<(i64, u64)>) -> (i64, u64) {
+    let result = q[0]
+    q.swap(0, q.len() - 1)
+    q.truncate(q.len() - 1)
+    let i: u64 = 0
+    while 2 * i + 1 < q.len() {
+        let child = 2 * i + 1
+        if child + 1 < q.len() && q[child + 1].0 < q[child].0 { child = child + 1 }
+        if q[i].0 <= q[child].0 { break }
+        q.swap(i, child)
+        i = child
+    }
+    result
+}
+
+namespace aoc2024.day16.part02.d16
+fn distances(g: aoc2024.day16.part02.Grid, seed: u64, reverse: bool) -> Vec<i64> {
+    let dist = aoc2024.day16.part02.ints(g.cells.len() * 4, 1000000000000000)
+    let heap: Vec<(i64, u64)> = []
+    for d in 0..4 { if reverse || d == 0 { dist[seed * 4 + d] = 0; aoc2024.day16.part02.heap_push(mut heap, 0, seed * 4 + d) } }
+    while !heap.is_empty() {
+        let (cost, state) = aoc2024.day16.part02.heap_pop(mut heap)
+        if cost != dist[state] { continue }
+        let i = state / 4
+        let d = state % 4
+        for step in 0..3 {
+            let next = i * 4 + if step == 0 { (d + 1) % 4 } else { (d + 3) % 4 }
+            let weight: i64 = 1000
+            if step == 2 {
+                let delta = aoc2024.day16.part02.direction(d)
+                if reverse { delta.x = -delta.x; delta.y = -delta.y }
+                let p = aoc2024.day16.part02.add(aoc2024.day16.part02.position(g, i), delta)
+                if !aoc2024.day16.part02.inside(g, p) || aoc2024.day16.part02.at(g, p) == 35 { continue }
+                next = aoc2024.day16.part02.index(g, p) * 4 + d
+                weight = 1
+            }
+            if cost + weight < dist[next] { dist[next] = cost + weight; aoc2024.day16.part02.heap_push(mut heap, cost + weight, next) }
+        }
+    }
+    dist
+}
+pub fn solve(s: str, part: u64) -> i64 {
+    let g = aoc2024.day16.part02.maze(s)
+    let start = aoc2024.day16.part02.endpoint(g, 83)
+    let end = aoc2024.day16.part02.endpoint(g, 69)
+    let forward = distances(g, start, false)
+    let best: i64 = 1000000000000000
+    for d in 0..4 { best = std.num.min(best, forward[end * 4 + d]) }
+    aoc2024.day16.part02.need(best < 1000000000000000)
+    if part == 1 { return best }
+    let backward = distances(g, end, true)
+    let count: i64 = 0
+    for i in 0..g.cells.len() {
+        let on_path = false
+        for d in 0..4 { on_path = on_path || forward[i * 4 + d] + backward[i * 4 + d] == best }
+        if on_path { count = count + 1 }
+    }
+    count
+}
+test "maze rotations and all optimal tiles" {
+    assert solve("#####\n#E.S#\n#####", 1) == 2002
+    assert solve("#######\n#.....#\n#S#.#E#\n#.....#\n#######", 2) == 12
 }

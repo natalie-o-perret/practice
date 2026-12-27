@@ -2,6 +2,95 @@ namespace aoc2024.day18.part01
 
 pub fn main() fails { std.Malformed, std.Overflow, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2024.runPart(18, 1)?
+        let source = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(source)?
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+pub fn answer(source: str) -> str fails { std.Malformed, std.Overflow } {
+    let s = source.replace("\r", "")
+    d18.solve(s, 1)?
+}
+
+pub fn need(ok: bool) requires ok {}
+
+pub fn lines(s: str) -> Vec<str> { s.lines().filter { l => !l.trim().is_empty() } }
+
+pub fn nums(s: str, sep: str) -> Vec<i64> fails { std.Malformed, std.Overflow } {
+    s.split(sep).map { x => std.num.parse_i64(x.trim())? }
+}
+
+pub fn ints(n: u64, v: i64) -> Vec<i64> {
+    let out: Vec<i64> = []
+    for _ in 0..n { out.push(v) }
+    out
+}
+
+@derive(Copy, Eq, Hash)
+pub struct Point { x: i64, y: i64 }
+
+pub fn add(p: Point, q: Point) -> Point { Point { x: p.x + q.x, y: p.y + q.y } }
+
+pub fn direction(d: u64) -> Point {
+    match d { 0 => Point { x: 1, y: 0 }, 1 => Point { x: 0, y: 1 }, 2 => Point { x: -1, y: 0 }, _ => Point { x: 0, y: -1 } }
+}
+
+pub struct Grid { cells: Vec<u8>, w: i64, h: i64 }
+
+pub fn inside(g: Grid, p: Point) -> bool { p.x >= 0 && p.y >= 0 && p.x < g.w && p.y < g.h }
+
+pub fn index(g: Grid, p: Point) -> u64 { (p.y * g.w + p.x).to_u64() }
+
+pub fn at(g: Grid, p: Point) -> u8 { if inside(g, p) { g.cells[index(g, p)] } else { 0 } }
+
+pub fn position(g: Grid, i: u64) -> Point { Point { x: i.to_i64() % g.w, y: i.to_i64() / g.w } }
+
+pub fn bfs(g: Grid, start: u64) -> Vec<i64> {
+    let dist = ints(g.cells.len(), -1)
+    let q: Vec<u64> = [start]
+    dist[start] = 0
+    let head: u64 = 0
+    while head < q.len() {
+        let i = q[head]
+        head = head + 1
+        for d in 0..4 {
+            let p = add(position(g, i), direction(d))
+            if inside(g, p) && at(g, p) != 35 {
+                let j = index(g, p)
+                if dist[j] < 0 { dist[j] = dist[i] + 1; q.push(j) }
+            }
+        }
+    }
+    dist
+}
+
+namespace aoc2024.day18.part01.d18
+fn distance(points: Vec<u64>, prefix: u64) -> i64 {
+    let cells: Vec<u8> = []
+    for _ in 0..5041 { cells.push(46) }
+    for i in 0..prefix { cells[points[i]] = 35 }
+    if cells[0] == 35 || cells[5040] == 35 { return -1 }
+    let g = aoc2024.day18.part01.Grid { cells: move cells, w: 71, h: 71 }
+    aoc2024.day18.part01.bfs(g, 0)[5040]
+}
+pub fn solve(s: str, part: u64) -> str fails { std.Malformed, std.Overflow } {
+    let points: Vec<u64> = []
+    for row in aoc2024.day18.part01.lines(s) {
+        let p = aoc2024.day18.part01.nums(row, ",")?
+        aoc2024.day18.part01.need(p.len() == 2 && p[0] >= 0 && p[1] >= 0 && p[0] < 71 && p[1] < 71)
+        points.push((p[1] * 71 + p[0]).to_u64())
+    }
+    if part == 1 { return "${distance(points, std.num.min(1024, points.len()))}" }
+    aoc2024.day18.part01.need(distance(points, points.len()) < 0)
+    let lo: u64 = 0
+    let hi = points.len()
+    while hi - lo > 1 { let mid = (lo + hi) / 2; if distance(points, mid) < 0 { hi = mid } else { lo = mid } }
+    let p = points[hi - 1]
+    "${p % 71},${p / 71}"
+}
+test "first blocking byte and blocked origin" {
+    assert solve("1,0\n0,1", 1)? == "-1"
+    assert solve("1,0\n0,1", 2)? == "0,1"
+    assert solve("0,0", 2)? == "0,0"
 }

@@ -2,6 +2,64 @@ namespace aoc2024.day22.part02
 
 pub fn main() fails { std.Malformed, std.Overflow, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2024.runPart(22, 2)?
+        let source = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(source)?
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+pub fn answer(source: str) -> str fails { std.Malformed, std.Overflow } {
+    let s = source.replace("\r", "")
+    "${d22.solve(s, 2)?}"
+}
+
+pub fn words(s: str) -> Vec<str> {
+    s.replace("\n", " ").replace("\t", " ").split(" ").filter { w => !w.is_empty() }
+}
+
+pub fn ints(n: u64, v: i64) -> Vec<i64> {
+    let out: Vec<i64> = []
+    for _ in 0..n { out.push(v) }
+    out
+}
+
+pub fn flags(n: u64) -> Vec<bool> {
+    let out: Vec<bool> = []
+    for _ in 0..n { out.push(false) }
+    out
+}
+
+namespace aoc2024.day22.part02.d22
+fn step(n: u64) -> u64 {
+    let x = n & 16777215
+    x = (x ^ (x << 6)) & 16777215
+    x = (x ^ (x >> 5)) & 16777215
+    (x ^ (x << 11)) & 16777215
+}
+pub fn solve(s: str, part: u64) -> i64 fails { std.Malformed, std.Overflow } {
+    let prices = aoc2024.day22.part02.ints(130321, 0)
+    let total: i64 = 0
+    for seed in aoc2024.day22.part02.words(s) {
+        let n = std.num.parse_u64(seed)?
+        let previous = (n % 10).to_i64()
+        let key: u64 = 0
+        let seen = aoc2024.day22.part02.flags(130321)
+        for i in 0..2000 {
+            n = step(n)
+            let price = (n % 10).to_i64()
+            key = (key % 6859) * 19 + (price - previous + 9).to_u64()
+            previous = price
+            if i >= 3 && !seen[key] { seen[key] = true; prices[key] = prices[key] + price }
+        }
+        total = total + n.to_i64()
+    }
+    if part == 1 { return total }
+    let best: i64 = 0
+    for price in prices { best = std.num.max(best, price) }
+    best
+}
+test "secret sequence and first occurrence per buyer" {
+    assert step(123) == 15887950
+    assert solve("1\n2\n3\n2024", 1)? == 37990510
+    assert solve("1\n2\n3\n2024", 2)? == 23
 }

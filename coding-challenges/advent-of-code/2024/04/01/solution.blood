@@ -2,6 +2,72 @@ namespace aoc2024.day04.part01
 
 pub fn main() fails { std.Malformed, std.Overflow, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2024.runPart(4, 1)?
+        let source = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(source)?
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+pub fn answer(source: str) -> str fails { std.Malformed, std.Overflow } {
+    let s = source.replace("\r", "")
+    "${d04.solve(s, 1)}"
+}
+
+pub fn need(ok: bool) requires ok {}
+
+pub fn lines(s: str) -> Vec<str> { s.lines().filter { l => !l.trim().is_empty() } }
+
+@derive(Copy, Eq, Hash)
+pub struct Point { x: i64, y: i64 }
+
+pub struct Grid { cells: Vec<u8>, w: i64, h: i64 }
+
+pub fn grid(s: str) -> Grid {
+    let rows = s.lines()
+    need(!rows.is_empty() && !rows[0].is_empty())
+    let w = rows[0].len()
+    let cells: Vec<u8> = []
+    for row in rows {
+        need(row.len() == w)
+        for i in 0..w { need(row.byte(i) < 128); cells.push(row.byte(i)) }
+    }
+    Grid { cells: move cells, w: w.to_i64(), h: rows.len().to_i64() }
+}
+
+pub fn inside(g: Grid, p: Point) -> bool { p.x >= 0 && p.y >= 0 && p.x < g.w && p.y < g.h }
+
+pub fn index(g: Grid, p: Point) -> u64 { (p.y * g.w + p.x).to_u64() }
+
+pub fn at(g: Grid, p: Point) -> u8 { if inside(g, p) { g.cells[index(g, p)] } else { 0 } }
+
+pub fn position(g: Grid, i: u64) -> Point { Point { x: i.to_i64() % g.w, y: i.to_i64() / g.w } }
+
+namespace aoc2024.day04.part01.d04
+fn pair(a: u8, b: u8) -> bool { (a == 77 && b == 83) || (a == 83 && b == 77) }
+pub fn solve(s: str, part: u64) -> i64 {
+    let g = aoc2024.day04.part01.grid(s)
+    let total: i64 = 0
+    for i in 0..g.cells.len() {
+        let p = aoc2024.day04.part01.position(g, i)
+        if part == 2 {
+            if g.cells[i] == 65 && pair(aoc2024.day04.part01.at(g, aoc2024.day04.part01.Point { x: p.x - 1, y: p.y - 1 }), aoc2024.day04.part01.at(g, aoc2024.day04.part01.Point { x: p.x + 1, y: p.y + 1 })) && pair(aoc2024.day04.part01.at(g, aoc2024.day04.part01.Point { x: p.x + 1, y: p.y - 1 }), aoc2024.day04.part01.at(g, aoc2024.day04.part01.Point { x: p.x - 1, y: p.y + 1 })) { total = total + 1 }
+        } else {
+            for ox in 0..3 {
+                for oy in 0..3 {
+                    if ox == 1 && oy == 1 { continue }
+                    let ok = true
+                    for j in 0..4 {
+                        if aoc2024.day04.part01.at(g, aoc2024.day04.part01.Point { x: p.x + j.to_i64() * (ox.to_i64() - 1), y: p.y + j.to_i64() * (oy.to_i64() - 1) }) != "XMAS".byte(j) { ok = false }
+                    }
+                    if ok { total = total + 1 }
+                }
+            }
+        }
+    }
+    total
+}
+test "word directions and crossed diagonals" {
+    assert solve("XMAS\n....\n....\n....", 1) == 1
+    assert solve("M.S\n.A.\nM.S", 2) == 1
+    assert solve("M.M\n.A.\nM.S", 2) == 0
 }

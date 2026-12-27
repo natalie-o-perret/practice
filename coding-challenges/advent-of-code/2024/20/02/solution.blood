@@ -2,6 +2,123 @@ namespace aoc2024.day20.part02
 
 pub fn main() fails { std.Malformed, std.Overflow, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2024.runPart(20, 2)?
+        let source = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(source)?
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+pub fn answer(source: str) -> str fails { std.Malformed, std.Overflow } {
+    let s = source.replace("\r", "")
+    "${d20.solve(s, 2)}"
+}
+
+pub fn need(ok: bool) requires ok {}
+
+pub fn abs(n: i64) -> i64 { if n < 0 { -n } else { n } }
+
+pub fn lines(s: str) -> Vec<str> { s.lines().filter { l => !l.trim().is_empty() } }
+
+pub fn ints(n: u64, v: i64) -> Vec<i64> {
+    let out: Vec<i64> = []
+    for _ in 0..n { out.push(v) }
+    out
+}
+
+@derive(Copy, Eq, Hash)
+pub struct Point { x: i64, y: i64 }
+
+pub fn add(p: Point, q: Point) -> Point { Point { x: p.x + q.x, y: p.y + q.y } }
+
+pub fn direction(d: u64) -> Point {
+    match d { 0 => Point { x: 1, y: 0 }, 1 => Point { x: 0, y: 1 }, 2 => Point { x: -1, y: 0 }, _ => Point { x: 0, y: -1 } }
+}
+
+pub struct Grid { cells: Vec<u8>, w: i64, h: i64 }
+
+pub fn grid(s: str) -> Grid {
+    let rows = s.lines()
+    need(!rows.is_empty() && !rows[0].is_empty())
+    let w = rows[0].len()
+    let cells: Vec<u8> = []
+    for row in rows {
+        need(row.len() == w)
+        for i in 0..w { need(row.byte(i) < 128); cells.push(row.byte(i)) }
+    }
+    Grid { cells: move cells, w: w.to_i64(), h: rows.len().to_i64() }
+}
+
+pub fn inside(g: Grid, p: Point) -> bool { p.x >= 0 && p.y >= 0 && p.x < g.w && p.y < g.h }
+
+pub fn index(g: Grid, p: Point) -> u64 { (p.y * g.w + p.x).to_u64() }
+
+pub fn at(g: Grid, p: Point) -> u8 { if inside(g, p) { g.cells[index(g, p)] } else { 0 } }
+
+pub fn position(g: Grid, i: u64) -> Point { Point { x: i.to_i64() % g.w, y: i.to_i64() / g.w } }
+
+pub fn endpoint(g: Grid, c: u8) -> u64 {
+    let found = g.cells.len()
+    for i in 0..g.cells.len() { if g.cells[i] == c { need(found == g.cells.len()); found = i } }
+    need(found < g.cells.len())
+    found
+}
+
+pub fn maze(s: str) -> Grid {
+    let g = grid(s)
+    for c in g.cells { need(c == 35 || c == 46 || c == 83 || c == 69) }
+    let _ = endpoint(g, 83)
+    let _ = endpoint(g, 69)
+    g
+}
+
+pub fn bfs(g: Grid, start: u64) -> Vec<i64> {
+    let dist = ints(g.cells.len(), -1)
+    let q: Vec<u64> = [start]
+    dist[start] = 0
+    let head: u64 = 0
+    while head < q.len() {
+        let i = q[head]
+        head = head + 1
+        for d in 0..4 {
+            let p = add(position(g, i), direction(d))
+            if inside(g, p) && at(g, p) != 35 {
+                let j = index(g, p)
+                if dist[j] < 0 { dist[j] = dist[i] + 1; q.push(j) }
+            }
+        }
+    }
+    dist
+}
+
+namespace aoc2024.day20.part02.d20
+pub fn count(s: str, radius: i64, saving: i64) -> i64 {
+    let g = aoc2024.day20.part02.maze(s)
+    let start = aoc2024.day20.part02.endpoint(g, 83)
+    let end = aoc2024.day20.part02.endpoint(g, 69)
+    let ds = aoc2024.day20.part02.bfs(g, start)
+    let de = aoc2024.day20.part02.bfs(g, end)
+    aoc2024.day20.part02.need(ds[end] >= 0)
+    let total: i64 = 0
+    for i in 0..g.cells.len() {
+        if ds[i] < 0 { continue }
+        let p = aoc2024.day20.part02.position(g, i)
+        for ox in 0..(2 * radius + 1).to_u64() {
+            let dx = ox.to_i64() - radius
+            let range = radius - aoc2024.day20.part02.abs(dx)
+            for oy in 0..(2 * range + 1).to_u64() {
+                let dy = oy.to_i64() - range
+                if dx == 0 && dy == 0 { continue }
+                let q = aoc2024.day20.part02.Point { x: p.x + dx, y: p.y + dy }
+                if !aoc2024.day20.part02.inside(g, q) { continue }
+                let j = aoc2024.day20.part02.index(g, q)
+                if de[j] >= 0 && ds[end] - ds[i] - aoc2024.day20.part02.abs(dx) - aoc2024.day20.part02.abs(dy) - de[j] >= saving { total = total + 1 }
+            }
+        }
+    }
+    total
+}
+pub fn solve(s: str, part: u64) -> i64 { count(s, if part == 1 { 2 } else { 20 }, 100) }
+test "cheats count directed endpoint pairs" {
+    assert count("S..\n##.\nE..", 2, 4) == 1
+    assert solve("S.E", 2) == 0
 }

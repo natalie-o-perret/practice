@@ -1,0 +1,46 @@
+namespace aoc2024
+
+pub fn main() fails { std.Malformed, std.Overflow, std.sys.IoError } {
+    provide { std.sys.Host } {
+        let args = std.os.args()
+        require(args.len() == 3)
+        let day = std.num.parse_u64(args[0])?
+        let part = std.num.parse_u64(args[1])?
+        let source = std.sys.Fs.read_text(args[2])?
+        let answer = solve(source, day, part)?
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $answer\n"))?
+    }
+}
+
+pub fn solve(source: str, day: u64, part: u64) -> str fails { std.Malformed, std.Overflow } {
+    require(day >= 1 && day <= 25 && part >= 1 && part <= 2 && (day != 25 || part == 1))
+    match day {
+        1 => if part == 1 { day01.part01.answer(source)? } else { day01.part02.answer(source)? },
+        2 => if part == 1 { day02.part01.answer(source)? } else { day02.part02.answer(source)? },
+        3 => if part == 1 { day03.part01.answer(source)? } else { day03.part02.answer(source)? },
+        4 => if part == 1 { day04.part01.answer(source)? } else { day04.part02.answer(source)? },
+        5 => if part == 1 { day05.part01.answer(source)? } else { day05.part02.answer(source)? },
+        6 => if part == 1 { day06.part01.answer(source)? } else { day06.part02.answer(source)? },
+        7 => if part == 1 { day07.part01.answer(source)? } else { day07.part02.answer(source)? },
+        8 => if part == 1 { day08.part01.answer(source)? } else { day08.part02.answer(source)? },
+        9 => if part == 1 { day09.part01.answer(source)? } else { day09.part02.answer(source)? },
+        10 => if part == 1 { day10.part01.answer(source)? } else { day10.part02.answer(source)? },
+        11 => if part == 1 { day11.part01.answer(source)? } else { day11.part02.answer(source)? },
+        12 => if part == 1 { day12.part01.answer(source)? } else { day12.part02.answer(source)? },
+        13 => if part == 1 { day13.part01.answer(source)? } else { day13.part02.answer(source)? },
+        14 => if part == 1 { day14.part01.answer(source)? } else { day14.part02.answer(source)? },
+        15 => if part == 1 { day15.part01.answer(source)? } else { day15.part02.answer(source)? },
+        16 => if part == 1 { day16.part01.answer(source)? } else { day16.part02.answer(source)? },
+        17 => if part == 1 { day17.part01.answer(source)? } else { day17.part02.answer(source)? },
+        18 => if part == 1 { day18.part01.answer(source)? } else { day18.part02.answer(source)? },
+        19 => if part == 1 { day19.part01.answer(source)? } else { day19.part02.answer(source)? },
+        20 => if part == 1 { day20.part01.answer(source)? } else { day20.part02.answer(source)? },
+        21 => if part == 1 { day21.part01.answer(source)? } else { day21.part02.answer(source)? },
+        22 => if part == 1 { day22.part01.answer(source)? } else { day22.part02.answer(source)? },
+        23 => if part == 1 { day23.part01.answer(source)? } else { day23.part02.answer(source)? },
+        24 => if part == 1 { day24.part01.answer(source)? } else { day24.part02.answer(source)? },
+        _ => day25.part01.answer(source)?,
+    }
+}
+
+fn require(ok: bool) requires ok {}
