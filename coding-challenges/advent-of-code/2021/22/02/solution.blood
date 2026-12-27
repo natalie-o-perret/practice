@@ -2,6 +2,88 @@ namespace aoc2021.day22.part02
 
 pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2021.runPart(22, 2)?
+        let source = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(source)
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+pub fn answer(source: str) -> str {
+    demand(!source.trim().is_empty())
+    "${day22(source, 2)}"
+}
+
+fn demand(ok: bool) { assert ok }
+
+fn low(a: i64, b: i64) -> i64 { if a < b { a } else { b } }
+
+fn high(a: i64, b: i64) -> i64 { if a > b { a } else { b } }
+
+fn number(s: str) -> i64 {
+    try { std.num.parse_i64(s)? } catch {
+        std.Malformed { .. } | std.Overflow { .. } => { demand(false); 0 },
+    }
+}
+
+fn lines(s: str) -> Vec<str> { s.lines().map { row => row.trim() }.filter { row => !row.is_empty() } }
+
+fn words(s: str) -> Vec<str> { s.replace("\t", " ").split(" ").filter { x => !x.is_empty() } }
+
+fn nums(s: str, sep: str) -> Vec<i64> {
+    let result: Vec<i64> = []
+    for f in s.trim().split(sep) { result.push(number(f.trim())) }
+    result
+}
+
+@derive(Copy, Eq, Hash)
+struct Cube { x0: i64, x1: i64, y0: i64, y1: i64, z0: i64, z1: i64 }
+
+fn overlap(a: Cube, b: Cube) -> Cube {
+    Cube { x0: high(a.x0, b.x0), x1: low(a.x1, b.x1), y0: high(a.y0, b.y0), y1: low(a.y1, b.y1), z0: high(a.z0, b.z0), z1: low(a.z1, b.z1) }
+}
+
+fn valid(c: Cube) -> bool { c.x0 <= c.x1 && c.y0 <= c.y1 && c.z0 <= c.z1 }
+
+fn day22(s: str, part: u64) -> i64 {
+    let cubes = Map.new<Cube, i64>()
+    for row in lines(s) {
+        let f = words(row)
+        demand(f.len() == 2 && (f[0] == "on" || f[0] == "off"))
+        let axes = f[1].split(",")
+        demand(axes.len() == 3)
+        let v: Vec<i64> = []
+        let prefixes: Vec<str> = ["x=", "y=", "z="]
+        for i in 0..3 {
+            demand(axes[i].starts_with(prefixes[i]))
+            let bounds = nums(axes[i][2..axes[i].len()], "..")
+            demand(bounds.len() == 2 && bounds[0] <= bounds[1])
+            v.push(bounds[0])
+            v.push(bounds[1])
+        }
+        let cube = Cube { x0: v[0], x1: v[1], y0: v[2], y1: v[3], z0: v[4], z1: v[5] }
+        if part == 1 { cube = overlap(cube, Cube { x0: -50, x1: 50, y0: -50, y1: 50, z0: -50, z1: 50 }) }
+        if valid(cube) {
+            let updates = Map.new<Cube, i64>()
+            for old in cubes.keys_view() {
+                let intersection = overlap(old, cube)
+                if valid(intersection) { updates.insert(intersection, (updates.lookup(intersection) ?? 0) - (cubes.lookup(old) ?? 0)) }
+            }
+            if f[0] == "on" { updates.insert(cube, (updates.lookup(cube) ?? 0) + 1) }
+            for c in updates.keys_view() {
+                let n = (cubes.lookup(c) ?? 0) + (updates.lookup(c) ?? 0)
+                if n == 0 { cubes.remove(c) } else { cubes.insert(c, n) }
+            }
+        }
+    }
+    let total: i64 = 0
+    for c in cubes.keys_view() { total = total + (cubes.lookup(c) ?? 0) * (c.x1 - c.x0 + 1) * (c.y1 - c.y0 + 1) * (c.z1 - c.z0 + 1) }
+    total
+}
+
+test "day 22 example 25" {
+    assert answer("on x=10..12,y=10..12,z=10..12\non x=11..13,y=11..13,z=11..13\noff x=9..11,y=9..11,z=9..11\non x=10..10,y=10..10,z=10..10\n") == "39"
+}
+
+test "day 22 example 26" {
+    assert answer("on x=-51..-49,y=0..0,z=0..0\non x=50..51,y=0..0,z=0..0\noff x=-50..-50,y=0..0,z=0..0\n") == "4"
 }

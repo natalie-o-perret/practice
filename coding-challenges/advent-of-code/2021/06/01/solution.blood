@@ -2,6 +2,51 @@ namespace aoc2021.day06.part01
 
 pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2021.runPart(6, 1)?
+        let source = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(source)
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+pub fn answer(source: str) -> str {
+    demand(!source.trim().is_empty())
+    "${day06(source, 1)}"
+}
+
+fn demand(ok: bool) { assert ok }
+
+fn number(s: str) -> i64 {
+    try { std.num.parse_i64(s)? } catch {
+        std.Malformed { .. } | std.Overflow { .. } => { demand(false); 0 },
+    }
+}
+
+fn nums(s: str, sep: str) -> Vec<i64> {
+    let result: Vec<i64> = []
+    for f in s.trim().split(sep) { result.push(number(f.trim())) }
+    result
+}
+
+fn ints(n: u64, value: i64) -> Vec<i64> {
+    let result: Vec<i64> = []
+    for i in 0..n { result.push(value) }
+    result
+}
+
+fn day06(s: str, part: u64) -> i64 {
+    let fish = ints(9, 0)
+    for n in nums(s, ",") { demand(n >= 0 && n <= 8); fish[n.to_u64()] = fish[n.to_u64()] + 1 }
+    for d in 0..(if part == 1 { 80u64 } else { 256u64 }) {
+        let born = fish[0]
+        for i in 0..8 { fish[i] = fish[i + 1] }
+        fish[6] = fish[6] + born
+        fish[8] = born
+    }
+    let total: i64 = 0
+    for n in fish { total = total + n }
+    total
+}
+
+test "day 6 example 5" {
+    assert answer("3,4,3,1,2\n") == "5934"
 }

@@ -1,7 +1,96 @@
 namespace aoc2022.day16.part02
 
+pub fn answer(source: str) -> str { day16(source, 2) }
+
 pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2022.runPart(16, 2)?
+        let source = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(source)
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
 }
+
+fn demand(ok: bool) { assert ok }
+fn low(a: i64, b: i64) -> i64 { if a < b { a } else { b } }
+fn high(a: i64, b: i64) -> i64 { if a > b { a } else { b } }
+fn number(s: str) -> i64 {
+    try { std.num.parse_i64(s)? } catch {
+        std.Malformed { .. } | std.Overflow { .. } => { demand(false); 0 },
+    }
+}
+fn natural(s: str) -> i64 {
+    demand(!s.is_empty())
+    for i in 0..s.len() { demand(s.byte(i) >= 48 && s.byte(i) <= 57) }
+    number(s)
+}
+fn text(s: str, a: u64, b: u64) -> str { s[a..b].clone() }
+fn byte(s: str, i: u64) -> i64 { s.byte(i).to_i64() }
+fn rows(s: str) -> Vec<str> {
+    let out: Vec<str> = []
+    for row in s.lines() { if !row.trim().is_empty() { out.push(row.trim()) } }
+    out
+}
+fn words(s: str) -> Vec<str> {
+    let out: Vec<str> = []
+    for word in s.replace("\t", " ").split(" ") { if !word.is_empty() { out.push(word.clone()) } }
+    out
+}
+fn ints(n: u64, value: i64) -> Vec<i64> { Vec.filled(n, value) }
+fn valvebest(node: u64, time: i64, mask: u64, rates: Vec<i64>, distances: Vec<i64>, mut cache: Map<u64, i64>) -> i64 {
+    let n = rates.len()
+    let key = (mask * (n + 1) + node) * 31 + time.to_u64()
+    if cache.lookup(key) is .Some(value) { return value }
+    let best: i64 = 0
+    for i in 0..n {
+        let bit = 1u64 << i
+        let left = time - distances[node * n + i] - 1
+        if (mask & bit) != 0 && left > 0 { best = high(best, rates[i] * left + valvebest(i, left, mask ^ bit, rates, distances, mut cache)) }
+    }
+    cache.insert(key, best)
+    best
+}
+fn day16(s: str, part: u64) -> str {
+    let names: Vec<str> = []; let rates: Vec<i64> = []; let edges: Vec<Vec<str>> = []
+    let lines = rows(s)
+    for line in lines {
+        let f = words(line.replace(";", "").replace(",", ""))
+        demand(f.len() >= 10 && f[0] == "Valve" && f[2] == "has" && f[3] == "flow" && f[4].starts_with("rate="))
+        demand((f[5] == "tunnels" && f[6] == "lead" && f[8] == "valves") || (f[5] == "tunnel" && f[6] == "leads" && f[8] == "valve"))
+        demand(f[7] == "to" && !f[1].is_empty())
+        for j in 0..f[1].len() { demand(byte(f[1], j) >= 65 && byte(f[1], j) <= 90) }
+        demand(!names.contains(f[1]))
+        names.push(f[1].clone()); rates.push(natural(text(f[4], 5, f[4].len())))
+        edges.push(f.slice(9, f.len()))
+    }
+    let n = names.len(); demand(n > 0)
+    let dist = ints(n * n, 1000000)
+    let start: u64 = n
+    for i in 0..n {
+        dist[i * n + i] = 0
+        if names[i] == "AA" { start = i }
+        let neighbours = edges[i].clone()
+        for name in neighbours {
+            let found = false
+            for j in 0..n { if names[j] == name { dist[i * n + j] = low(dist[i * n + j], 1); found = true } }
+            demand(found)
+        }
+    }
+    demand(start < n)
+    for k in 0..n { for i in 0..n { for j in 0..n { dist[i * n + j] = low(dist[i * n + j], dist[i * n + k] + dist[k * n + j]) } } }
+    let useful: Vec<u64> = []; let flow: Vec<i64> = []
+    for i in 0..n { if rates[i] > 0 { useful.push(i); flow.push(rates[i]) } }
+    let m = useful.len(); demand(m < 63)
+    useful.push(start)
+    let distances: Vec<i64> = []
+    for i in useful { for j in 0..m { distances.push(dist[i * n + useful[j]]) } }
+    let cache = Map.new<u64, i64>()
+    let mask = (1u64 << m) - 1
+    if part == 1 { return "${valvebest(m, 30, mask, flow, distances, mut cache)}" }
+    let best: i64 = 0
+    for subset in 0..mask + 1 { best = high(best, valvebest(m, 26, subset, flow, distances, mut cache) + valvebest(m, 26, mask ^ subset, flow, distances, mut cache)) }
+    "$best"
+}
+
+test "example 16 day 16 part 2" { assert answer("Valve AA has flow rate=0; tunnels lead to valves DD, II, BB\nValve BB has flow rate=13; tunnels lead to valves CC, AA\nValve CC has flow rate=2; tunnels lead to valves DD, BB\nValve DD has flow rate=20; tunnels lead to valves CC, AA, EE\nValve EE has flow rate=3; tunnels lead to valves FF, DD\nValve FF has flow rate=0; tunnels lead to valves EE, GG\nValve GG has flow rate=0; tunnels lead to valves FF, HH\nValve HH has flow rate=22; tunnel leads to valve GG\nValve II has flow rate=0; tunnels lead to valves AA, JJ\nValve JJ has flow rate=21; tunnel leads to valve II\n") == "1707" }
+test "edge 13 day 16" { assert answer("Valve AA has flow rate=0; tunnel leads to valve AA") == "0" }
+test "edge 15 day 16" { assert answer("Valve AA has flow rate=5; tunnel leads to valve AA") == "125" }

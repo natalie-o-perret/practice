@@ -1,7 +1,28 @@
 namespace aoc2022.day06.part02
 
+pub fn answer(source: str) -> str { day06(source, 2) }
+
 pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2022.runPart(6, 2)?
+        let source = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(source)
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
 }
+
+fn demand(ok: bool) { assert ok }
+fn byte(s: str, i: u64) -> i64 { s.byte(i).to_i64() }
+fn day06(s: str, part: u64) -> str {
+    let source = s.trim()
+    let n: u64 = if part == 1 { 4 } else { 14 }
+    demand(source.len() >= n)
+    for end in n..source.len() + 1 {
+        let unique = true
+        for a in end - n..end { for b in a + 1..end { if byte(source, a) == byte(source, b) { unique = false } } }
+        if unique { return "$end" }
+    }
+    demand(false)
+    ""
+}
+
+test "example 6 day 6 part 2" { assert answer("mjqjpqmgbljsphdztnvjfqwrcgsmlb\n") == "19" }

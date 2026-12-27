@@ -2,6 +2,77 @@ namespace aoc2021.day11.part02
 
 pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2021.runPart(11, 2)?
+        let source = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(source)
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+pub fn answer(source: str) -> str {
+    demand(!source.trim().is_empty())
+    "${day11(source, 2)}"
+}
+
+fn demand(ok: bool) { assert ok }
+
+fn lines(s: str) -> Vec<str> { s.lines().map { row => row.trim() }.filter { row => !row.is_empty() } }
+
+fn state_key(a: Vec<i64>) -> str {
+    let result = ""
+    for n in a { result.push("$n,") }
+    result
+}
+
+fn grid(s: str) -> Vec<Vec<i64>> {
+    let out: Vec<Vec<i64>> = []
+    let width: u64 = 0
+    for row in lines(s) {
+        if width == 0 { width = row.len() }
+        demand(row.len() == width)
+        let cells: Vec<i64> = []
+        for i in 0..width { let c = row.byte(i); demand(c >= 48 && c <= 57); cells.push((c - 48).to_i64()) }
+        out.push(move cells)
+    }
+    demand(out.len() > 0)
+    out
+}
+
+fn day11(s: str, part: u64) -> i64 {
+    let rows = grid(s)
+    let w = rows[0].len()
+    let h = rows.len()
+    let a: Vec<i64> = []
+    for row in rows { for n in row { a.push(n) } }
+    let step: i64 = 0
+    let total: i64 = 0
+    let seen = Set.new<str>()
+    while true {
+        if part == 2 { demand(seen.insert(state_key(a))) }
+        step = step + 1
+        let queue: Vec<u64> = []
+        for i in 0..a.len() { a[i] = a[i] + 1; if a[i] == 10 { queue.push(i) } }
+        let at: u64 = 0
+        while at < queue.len() {
+            let x = (queue[at] % w).to_i64()
+            let y = (queue[at] / w).to_i64()
+            for dy in 0..3 { for dx in 0..3 {
+                let xx = x + dx.to_i64() - 1
+                let yy = y + dy.to_i64() - 1
+                if xx >= 0 && yy >= 0 && xx < w.to_i64() && yy < h.to_i64() && (dx != 1 || dy != 1) {
+                    let i = yy.to_u64() * w + xx.to_u64()
+                    a[i] = a[i] + 1; if a[i] == 10 { queue.push(i) }
+                }
+            } }
+            at = at + 1
+        }
+        total = total + queue.len().to_i64()
+        for i in 0..a.len() { if a[i] > 9 { a[i] = 0 } }
+        if part == 1 && step == 100 { return total }
+        if part == 2 && queue.len() == a.len() { return step }
+    }
+    0
+}
+
+test "day 11 example 10" {
+    assert answer("5483143223\n2745854711\n5264556173\n6141336146\n6357385478\n4167524645\n2176841721\n6882881134\n4846848554\n5283751526\n") == "195"
 }

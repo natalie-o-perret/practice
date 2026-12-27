@@ -2,6 +2,163 @@ namespace aoc2019.day21.part01
 
 pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2019.runPart(21, 1)?
+        let source = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(source)
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+pub fn answer(source: str) -> str { "${day21(source, 1)}" }
+
+fn demand(ok: bool) { assert ok }
+
+fn number(s: str) -> i64 {
+    try { std.num.parse_i64(s.trim())? } catch {
+        std.Malformed { .. } => { demand(false); 0 },
+        std.Overflow { .. } => { demand(false); 0 },
+    }
+}
+
+fn ints(n: u64, v: i64) -> Vec<i64> {
+    let out = Vec.new<i64>()
+    for i in 0..n { out.push(v) }
+    out
+}
+
+fn split(s: str, sep: str) -> Vec<str> { s.split(sep) }
+
+fn byte(s: str, at: u64) -> i64 { s.byte(at).to_i64() }
+
+fn program(s: str) -> Vec<i64> {
+    let out = Vec.new<i64>()
+    let fields = split(s.trim(), ",")
+    demand(fields.len() > 0)
+    for f in fields { demand(!f.trim().is_empty()); out.push(number(f)) }
+    out
+}
+// Registers precede the original code and sparse address/value pairs.
+
+fn machine(code: Vec<i64>) -> Vec<i64> {
+    let v = ints(5, 0)
+    v[4] = code.len().to_i64()
+    for n in code { v.push(n) }
+    v
+}
+
+fn readmem(v: Vec<i64>, address: i64) -> i64 {
+    demand(address >= 0)
+    if address < v[4] { return v[address.to_u64() + 5] }
+    let i = v[4].to_u64() + 5
+    while i < v.len() {
+        if v[i] == address { return v[i + 1] }
+        i = i + 2
+    }
+    0
+}
+
+fn write(mut v: Vec<i64>, address: i64, value: i64) {
+    demand(address >= 0)
+    if address < v[4] { v[address.to_u64() + 5] = value; return }
+    let i = v[4].to_u64() + 5
+    while i < v.len() {
+        if v[i] == address { v[i + 1] = value; return }
+        i = i + 2
+    }
+    v.push(address); v.push(value)
+}
+
+fn parameter(v: Vec<i64>, at: i64, mode: i64) -> i64 {
+    let a = readmem(v, v[0] + at)
+    demand(mode >= 0 && mode <= 2)
+    if mode == 1 { a } else { readmem(v, a + if mode == 2 { v[1] } else { 0 }) }
+}
+
+fn destination(v: Vec<i64>, at: i64, mode: i64) -> i64 {
+    demand(mode == 0 || mode == 2)
+    readmem(v, v[0] + at) + if mode == 2 { v[1] } else { 0 }
+}
+// Events: 0 halted, 1 needs input, 2 output, 3 instruction budget exhausted.
+
+fn resume(mut v: Vec<i64>, input: i64, supplied: bool, budget: i64) -> i64 {
+    let available = supplied
+    let ticks: i64 = 0
+    if v[2] == 1 { v[3] = 0; return 0 }
+    while ticks < budget {
+        ticks = ticks + 1
+        let instruction = readmem(v, v[0])
+        demand(instruction >= 0)
+        let op = instruction % 100
+        let m1 = instruction / 100 % 10
+        let m2 = instruction / 1000 % 10
+        let m3 = instruction / 10000 % 10
+        if op == 99 { v[2] = 1; v[3] = 0; return 0 }
+        if op == 3 {
+            if !available { v[3] = 1; return 0 }
+            let dst = destination(v, 1, m1)
+            write(mut v, dst, input)
+            available = false
+            v[0] = v[0] + 2
+        } else if op == 4 {
+            let out = parameter(v, 1, m1)
+            v[0] = v[0] + 2
+            v[3] = 2
+            return out
+        } else if op == 9 {
+            v[1] = v[1] + parameter(v, 1, m1)
+            v[0] = v[0] + 2
+        } else if op == 5 || op == 6 {
+            let a = parameter(v, 1, m1)
+            let b = parameter(v, 2, m2)
+            if (op == 5 && a != 0) || (op == 6 && a == 0) { demand(b >= 0); v[0] = b }
+            else { v[0] = v[0] + 3 }
+        } else {
+            demand(op == 1 || op == 2 || op == 7 || op == 8)
+            let a = parameter(v, 1, m1)
+            let b = parameter(v, 2, m2)
+            let dst = destination(v, 3, m3)
+            let c = if op == 1 { a + b } else if op == 2 { a * b }
+                else if (op == 7 && a < b) || (op == 8 && a == b) { 1i64 } else { 0i64 }
+            write(mut v, dst, c)
+            v[0] = v[0] + 4
+        }
+    }
+    v[3] = 3
+    0
+}
+
+fn run(mut v: Vec<i64>, inputs: Vec<i64>) -> Vec<i64> {
+    let out = Vec.new<i64>()
+    let cursor: u64 = 0
+    let pending = false
+    let value: i64 = 0
+    while v[2] == 0 {
+        let result = resume(mut v, value, pending, 10000000)
+        pending = false
+        if v[3] == 1 {
+            demand(cursor < inputs.len())
+            value = inputs[cursor]
+            cursor = cursor + 1
+            pending = true
+        }
+        if v[3] == 2 { out.push(result) }
+    }
+    out
+}
+
+fn ascii(s: str) -> Vec<i64> {
+    let out = Vec.new<i64>()
+    for i in 0..s.len() { out.push(byte(s, i)) }
+    out
+}
+
+fn day21(s: str, part: u64) -> i64 {
+    let script = "NOT A J\nNOT B T\nOR T J\nNOT C T\nOR T J\nAND D J\n"
+    if part == 2 { script.push("NOT E T\nNOT T T\nOR H T\nAND T J\nRUN\n") } else { script.push("WALK\n") }
+    let v = machine(program(s)); let out = run(mut v, ascii(script))
+    demand(out.len() > 0 && out[out.len() - 1] > 255)
+    out[out.len() - 1]
+}
+
+test "local answer" {
+    assert answer("3,100,1005,101,19,1008,100,87,102,1005,102,30,1008,100,82,102,1005,102,30,1008,100,10,101,1008,101,0,101,1105,1,0,1001,100,256,100,4,100,99\n") == "343"
 }

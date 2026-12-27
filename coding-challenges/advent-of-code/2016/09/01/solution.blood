@@ -2,6 +2,48 @@ namespace aoc2016.day09.part01
 
 pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2016.runPart(9, 1)?
+        let result = answer(std.sys.Fs.read_text("../input.txt")?)
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+pub fn answer(source: str) -> str { day09(source, 1) }
+pub fn demand(ok: bool) requires ok {}
+pub fn number(s: str) -> i64 {
+    try { std.num.parse_i64(s)? } catch {
+        std.Malformed { .. } | std.Overflow { .. } => { demand(false); 0 },
+    }
+}
+pub fn natural(s: str) -> i64 {
+    demand(!s.is_empty())
+    for c in s.chars() { demand(c >= 48 && c <= 57) }
+    number(s)
+}
+pub fn text(s: str, a: u64, b: u64) -> str { s[a..b].clone() }
+pub fn ch(s: str, i: u64) -> str { text(s, i, i + 1) }
+
+pub fn unpack(s: str, start: u64, end: u64, recursive: bool) -> i64 {
+    let i = start
+    let total: i64 = 0
+    while i < end {
+        if ch(s, i) != "(" { total = total + 1; i = i + 1 }
+        else {
+            let close = i + 1
+            while close < end && ch(s, close) != ")" { close = close + 1 }
+            demand(close < end)
+            let w = text(s, i+1, close).split("x")
+            demand(w.len() == 2)
+            let n = natural(w[0]).to_u64()
+            let repeat = natural(w[1])
+            demand(n <= end - close - 1)
+            total = total + repeat * if recursive { unpack(s, close+1, close+1+n, true) } else { n.to_i64() }
+            i = close + 1 + n
+        }
+    }
+    total
+}
+pub fn day09(source: str, part: u64) -> str {
+    let s = ""
+    for i in 0..source.len() { if source.byte(i) > 32 { demand(source.byte(i) < 127); s.push(ch(source, i)) } }
+    "${unpack(s, 0, s.len(), part == 2)}"
 }

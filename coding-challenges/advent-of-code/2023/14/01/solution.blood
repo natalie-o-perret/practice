@@ -1,7 +1,77 @@
 namespace aoc2023.day14.part01
 
+pub fn demand(ok: bool) { assert ok }
+
+pub fn split(s: str, sep: str) -> Vec<str> { s.split(sep) }
+
+pub fn lines(s: str) -> Vec<str> {
+  let rows = split(s.trim(), "\n")
+  let out = Vec.new<str>()
+  for row in rows { demand(row.len() > 0); out.push(row.trim()) }
+  out
+}
+
+pub fn grid(s: str, allowed: str) -> Vec<str> {
+  let rows = lines(s)
+  demand(rows.len() > 0 && rows[0].len() > 0)
+  for row in rows {
+    demand(row.len() == rows[0].len())
+    let b = row.chars()
+    for c in b { let found = false; let ab = allowed.chars(); for a in ab { if (a == c) { found = true } }; demand(found) }
+  }
+  rows
+}
+
+pub fn dx(d: u64) -> i64 { if (d == 0) { 1i64 } else { if (d == 2) { -1i64 } else { 0i64 } }}
+
+pub fn dy(d: u64) -> i64 { if (d == 1) { 1i64 } else { if (d == 3) { -1i64 } else { 0i64 } }}
+
+pub fn inside(x: i64, y: i64, w: u64, h: u64) -> bool { x >= 0 && y >= 0 && x < w.to_i64() && y < h.to_i64() }
+
+pub fn tilt(mut cells: Vec<i64>, w: u64, h: u64, d: u64) {
+  for yy in 0u64..h { for xx in 0u64..w {
+    let x = if (d == 0) { w - 1 - xx } else { xx }; let y = if (d == 1) { h - 1 - yy } else { yy }
+    if (cells[y * w + x] == 79) {
+      let a = x.to_i64(); let b = y.to_i64()
+      while (inside(a + dx(d), b + dy(d), w, h) && cells[(b + dy(d)).to_u64() * w + (a + dx(d)).to_u64()] == 46) { a = a + dx(d); b = b + dy(d) }
+      cells[y * w + x] = 46; cells[b.to_u64() * w + a.to_u64()] = 79
+    }
+  } }
+}
+
+pub fn state(cells: Vec<i64>) -> str {
+  let key = ""; for c in cells { std.text.push_i64(mut key, c); key.push(",") }; key
+}
+
+pub fn day14(s: str, part: u64) -> i64 {
+  let rows = grid(s, ".#O"); let w = rows[0].len(); let h = rows.len(); let cells = Vec.new<i64>()
+  for row in rows { let b = row.chars(); for c in b { cells.push(c.to_i64()) } }
+  if (part == 1) { tilt(mut cells, w, h, 3) }
+  else {
+    let seen = Map.new<str, i64>(); let t = 0i64
+    while (t < 1000000000) {
+      let key = state(cells); let before = seen.lookup(key) ?? -1i64
+      if (before >= 0) { t = t + (1000000000 - t) / (t - before) * (t - before) }
+      seen.insert(key, t)
+      if (t < 1000000000) { tilt(mut cells, w, h, 3); tilt(mut cells, w, h, 2); tilt(mut cells, w, h, 1); tilt(mut cells, w, h, 0); t = t + 1 }
+    }
+  }
+  let total = 0i64; for y in 0u64..h { for x in 0u64..w { if (cells[y * w + x] == 79) { total = total + (h - y).to_i64() } } }; total
+}
+
+pub fn answer(source: str) -> str {
+    let s = source.replace("\r\n", "\n")
+    "${day14(s, 1)}"
+}
+
 pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2023.runPart(14, 1)?
+        let input = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(input)
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+test "day14 cycle skipping" {
+    assert day14("O.\n..", 2) == 1
 }

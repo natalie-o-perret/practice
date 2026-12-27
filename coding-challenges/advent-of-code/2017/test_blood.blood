@@ -1,0 +1,25 @@
+namespace aoc2017
+
+priv fn invalid(s: str, day: u64, part: u64) -> bool {
+    let result: Option<str> = try solve(s, day, part)
+    result.is_none()
+}
+test "malformed inputs and invalid dispatch are rejected" {
+    assert invalid("1", 0, 1)
+    assert invalid("1", 25, 2)
+    assert invalid("1", 1, 2)
+    assert invalid("12x", 1, 1)
+    assert invalid("2 3", 2, 2)
+    assert invalid("-1", 6, 1)
+    assert invalid("a (1) -> b\nb (1) -> a", 7, 1)
+    assert invalid("a (1) -> b, c\nb (1)\nc (2)", 7, 2)
+    assert invalid("{<abc", 9, 1)
+    assert invalid("257", 10, 1)
+    assert invalid("x0/16", 16, 1)
+    assert invalid("rcv 1", 18, 2)
+    assert invalid("| |", 19, 1)
+    assert invalid("p=<1,2>", 20, 1)
+    assert invalid("../.. => .../.../...\n../.. => ###/###/###", 21, 1)
+    assert invalid("..\n..", 22, 1)
+    assert invalid("-1/2", 24, 1)
+}

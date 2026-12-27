@@ -1,7 +1,108 @@
 namespace aoc2022.day11.part02
 
+pub fn answer(source: str) -> str { day11(source, 2) }
+
 pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2022.runPart(11, 2)?
+        let source = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(source)
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
 }
+
+fn demand(ok: bool) { assert ok }
+fn number(s: str) -> i64 {
+    try { std.num.parse_i64(s)? } catch {
+        std.Malformed { .. } | std.Overflow { .. } => { demand(false); 0 },
+    }
+}
+fn natural(s: str) -> i64 {
+    demand(!s.is_empty())
+    for i in 0..s.len() { demand(s.byte(i) >= 48 && s.byte(i) <= 57) }
+    number(s)
+}
+fn text(s: str, a: u64, b: u64) -> str { s[a..b].clone() }
+fn byte(s: str, i: u64) -> i64 { s.byte(i).to_i64() }
+fn rows(s: str) -> Vec<str> {
+    let out: Vec<str> = []
+    for row in s.lines() { if !row.trim().is_empty() { out.push(row.trim()) } }
+    out
+}
+fn split(s: str, sep: str) -> Vec<str> { s.split(sep) }
+fn words(s: str) -> Vec<str> {
+    let out: Vec<str> = []
+    for word in s.replace("\t", " ").split(" ") { if !word.is_empty() { out.push(word.clone()) } }
+    out
+}
+fn numbers(s: str) -> Vec<i64> {
+    let out: Vec<i64> = []
+    let i: u64 = 0
+    while i < s.len() {
+        if (byte(s, i) >= 48 && byte(s, i) <= 57) || (byte(s, i) == 45 && i + 1 < s.len() && byte(s, i + 1) >= 48 && byte(s, i + 1) <= 57) {
+            let a = i
+            i = i + 1
+            while i < s.len() && byte(s, i) >= 48 && byte(s, i) <= 57 { i = i + 1 }
+            out.push(number(text(s, a, i)))
+        } else { i = i + 1 }
+    }
+    out
+}
+fn ints(n: u64, value: i64) -> Vec<i64> { Vec.filled(n, value) }
+struct Big { raw: std.bigint.BigInt }
+fn big(n: i64) -> Big { Big { raw: std.bigint.BigInt.from_i64(n) } }
+fn bigadd(a: Big, b: Big) -> Big { Big { raw: a.raw.add(b.raw) } }
+fn bigmul(a: Big, b: Big) -> Big { Big { raw: a.raw.mul(b.raw) } }
+fn bigdiv(a: Big, b: Big) -> Big { try { Big { raw: a.raw.div(b.raw)? } } catch { std.DivByZero { .. } => { demand(false); big(0) } } }
+fn bigrem(a: Big, b: Big) -> Big { try { Big { raw: a.raw.rem(b.raw)? } } catch { std.DivByZero { .. } => { demand(false); big(0) } } }
+fn small(a: Big) -> i64 { try { a.raw.to_i64_checked()? } catch { std.Overflow { .. } => { demand(false); 0 } } }
+fn day11(s: str, part: u64) -> str {
+    let blocks = split(s.trim().replace("\r\n", "\n"), "\n\n")
+    let items: Vec<Vec<Big>> = []
+    let ops: Vec<str> = []; let args: Vec<i64> = []; let divisors: Vec<i64> = []
+    let yes: Vec<u64> = []; let no: Vec<u64> = []
+    let modulus = big(1)
+    for block in blocks {
+        let f = rows(block)
+        demand(f.len() == 6 && f[0] == "Monkey ${items.len()}:")
+        demand(f[1].starts_with("Starting items:") && f[2].starts_with("Operation: new = old "))
+        let cargo: Vec<Big> = []
+        let contents = text(f[1], 15, f[1].len()).trim()
+        if !contents.is_empty() {
+            let fields = split(contents, ",")
+            for field in fields { cargo.push(big(natural(field.trim()))) }
+        }
+        let op = words(f[2])
+        demand(op.len() == 6 && (op[4] == "+" || op[4] == "*"))
+        ops.push(op[4].clone()); args.push(if op[5] == "old" { -1 } else { natural(op[5]) })
+        demand(f[3].starts_with("Test: divisible by ") && f[4].starts_with("If true: throw to monkey ") && f[5].starts_with("If false: throw to monkey "))
+        let d = numbers(f[3]); let a = numbers(f[4]); let b = numbers(f[5])
+        demand(d.len() == 1 && a.len() == 1 && b.len() == 1 && d[0] > 0 && a[0] >= 0 && b[0] >= 0)
+        demand(f[3] == "Test: divisible by ${d[0]}" && f[4] == "If true: throw to monkey ${a[0]}" && f[5] == "If false: throw to monkey ${b[0]}")
+        divisors.push(d[0]); yes.push(a[0].to_u64()); no.push(b[0].to_u64())
+        modulus = bigmul(modulus, big(d[0]))
+        items.push(move cargo)
+    }
+    demand(items.len() >= 2)
+    for i in 0..items.len() { demand(yes[i] < items.len() && no[i] < items.len()) }
+    let counts = ints(items.len(), 0)
+    let rounds: u64 = if part == 1 { 20 } else { 10000 }
+    for round in 0..rounds { for i in 0..items.len() {
+        let head: u64 = 0
+        while head < items[i].len() {
+            let old = items[i][head].clone()
+            head = head + 1
+            let arg = if args[i] == -1 { old.clone() } else { big(args[i]) }
+            let value = if ops[i] == "+" { bigadd(old, arg) } else { bigmul(old, arg) }
+            value = if part == 1 { bigdiv(value, big(3)) } else { bigrem(value, modulus) }
+            let target = if small(bigrem(value, big(divisors[i]))) == 0 { yes[i] } else { no[i] }
+            items[target].push(move value)
+            counts[i] = counts[i] + 1
+        }
+        items[i].clear()
+    } }
+    counts.sort()
+    "${counts[counts.len() - 1] * counts[counts.len() - 2]}"
+}
+
+test "example 11 day 11 part 2" { assert answer("Monkey 0:\n  Starting items: 79, 98\n  Operation: new = old * 19\n  Test: divisible by 23\n    If true: throw to monkey 2\n    If false: throw to monkey 3\n\nMonkey 1:\n  Starting items: 54, 65, 75, 74\n  Operation: new = old + 6\n  Test: divisible by 19\n    If true: throw to monkey 2\n    If false: throw to monkey 0\n\nMonkey 2:\n  Starting items: 79, 60, 97\n  Operation: new = old * old\n  Test: divisible by 13\n    If true: throw to monkey 1\n    If false: throw to monkey 3\n\nMonkey 3:\n  Starting items: 74\n  Operation: new = old + 3\n  Test: divisible by 17\n    If true: throw to monkey 0\n    If false: throw to monkey 1\n") == "2713310158" }
+test "example 30 day 11 part 2" { assert answer("Monkey 0:\n  Starting items: 0\n  Operation: new = old + 1\n  Test: divisible by 2\n    If true: throw to monkey 1\n    If false: throw to monkey 0\n\nMonkey 1:\n  Starting items:\n  Operation: new = old + 0\n  Test: divisible by 1\n    If true: throw to monkey 0\n    If false: throw to monkey 0\n") == "200000000" }

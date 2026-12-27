@@ -2,6 +2,42 @@ namespace aoc2021.day01.part02
 
 pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2021.runPart(1, 2)?
+        let source = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(source)
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+pub fn answer(source: str) -> str {
+    demand(!source.trim().is_empty())
+    "${day01(source, 2)}"
+}
+
+fn demand(ok: bool) { assert ok }
+
+fn number(s: str) -> i64 {
+    try { std.num.parse_i64(s)? } catch {
+        std.Malformed { .. } | std.Overflow { .. } => { demand(false); 0 },
+    }
+}
+
+fn lines(s: str) -> Vec<str> { s.lines().map { row => row.trim() }.filter { row => !row.is_empty() } }
+
+fn naturals(s: str) -> Vec<i64> {
+    let out: Vec<i64> = []
+    for row in lines(s) { let n = number(row); demand(n >= 0); out.push(n) }
+    demand(out.len() > 0)
+    out
+}
+
+fn day01(s: str, part: u64) -> i64 {
+    let a = naturals(s)
+    let gap: u64 = if part == 1 { 1 } else { 3 }
+    let total: i64 = 0
+    for i in gap..a.len() { if a[i] > a[i - gap] { total = total + 1 } }
+    total
+}
+
+test "day 1 example 0" {
+    assert answer("199\n200\n208\n210\n200\n207\n240\n269\n260\n263\n") == "5"
 }

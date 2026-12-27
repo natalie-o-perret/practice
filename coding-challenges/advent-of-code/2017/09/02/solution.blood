@@ -1,7 +1,37 @@
 namespace aoc2017.day09.part02
 
-pub fn main() fails { std.Malformed, std.Overflow, std.sys.IoError } {
+pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2017.runPart(9, 2)?
+        let source = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(source)?
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+pub fn answer(source: str) -> str fails { std.Malformed } { "${day09(source, 2)?}" }
+
+fn require(ok: bool) fails { std.Malformed } { if !ok { fail std.Malformed { at: 0 } } }
+fn day09(source: str, part: u64) -> i64 fails { std.Malformed } {
+    let s = source.trim()
+    let depth: i64 = 0
+    let score: i64 = 0
+    let garbage: i64 = 0
+    let inside = false
+    let cancel = false
+    for c in s.chars() {
+        if cancel { cancel = false }
+        else if inside {
+            if c == 33 { cancel = true } else if c == 62 { inside = false } else { garbage = garbage + 1 }
+        } else if c == 60 { inside = true }
+        else if c == 123 { depth = depth + 1; score = score + depth }
+        else if c == 125 { depth = depth - 1; require(depth >= 0)? }
+        else { require(c == 44)? }
+    }
+    require(depth == 0 && !inside && !cancel && !s.is_empty())?
+    if part == 1 { score } else { garbage }
+}
+
+test "09 cancellation and garbage" {
+    assert day09("{{<!!>},{<!!>},{<!!>},{<!!>}}", 1)? == 9
+    assert day09("<{o\"i!a,<{i<a>", 2)? == 10
 }

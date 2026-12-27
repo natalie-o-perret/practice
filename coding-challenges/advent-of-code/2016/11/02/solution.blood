@@ -2,6 +2,119 @@ namespace aoc2016.day11.part02
 
 pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2016.runPart(11, 2)?
+        let result = answer(std.sys.Fs.read_text("../input.txt")?)
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+pub fn answer(source: str) -> str { day11(source, 2) }
+pub fn demand(ok: bool) requires ok {}
+pub fn text(s: str, a: u64, b: u64) -> str { s[a..b].clone() }
+pub fn words(s: str) -> Vec<str> { s.replace("\t", " ").split(" ").filter { x => !x.is_empty() } }
+pub fn lines(s: str) -> Vec<str> { s.lines().map { x => x.trim() }.filter { x => !x.is_empty() } }
+pub fn key(a: Vec<i64>) -> str {
+    let s = ""
+    for v in a { s.push("$v,") }
+    s
+}
+pub fn lower(s: str) {
+    demand(!s.is_empty())
+    for c in s.chars() { demand(c >= 97 && c <= 122) }
+}
+
+pub fn liftkey(elevator: i64, pairs: Vec<i64>) -> str {
+    let sorted = pairs.clone()
+    sorted.sort()
+    "$elevator|${key(sorted)}"
+}
+pub fn safe(pairs: Vec<i64>) -> bool {
+    for pair in pairs {
+        if pair / 4 != pair % 4 {
+            for other in pairs { if other / 4 == pair % 4 { return false } }
+        }
+    }
+    true
+}
+pub fn day11(s: str, part: u64) -> str {
+    let rows = lines(s)
+    demand(rows.len() == 4)
+    let names: Vec<str> = []
+    let generators: Vec<i64> = []
+    let chips: Vec<i64> = []
+    let ordinals = "first second third fourth".split(" ")
+    for floor in 0..4 {
+        let prefix = "The ${ordinals[floor]} floor contains "
+        demand(rows[floor].starts_with(prefix) && rows[floor].ends_with("."))
+        let body = text(rows[floor], prefix.len(), rows[floor].len()-1)
+        if body != "nothing relevant" {
+            let items = body.replace(", and ", ", ").replace(" and ", ", ").split(", ")
+            for item in items {
+                let w = words(item)
+                demand(w.len() == 3 && w[0] == "a" && (w[2] == "generator" || w[2] == "microchip"))
+                let name = w[1].clone()
+                if w[2] == "microchip" {
+                    demand(name.ends_with("-compatible"))
+                    name = text(name, 0, name.len()-11)
+                }
+                lower(name)
+                let index = names.len()
+                for j in 0..names.len() { if names[j] == name { index = j } }
+                if index == names.len() { names.push(name.clone()); generators.push(-1); chips.push(-1) }
+                if w[2] == "generator" { demand(generators[index] < 0); generators[index] = floor.to_i64() }
+                else { demand(chips[index] < 0); chips[index] = floor.to_i64() }
+            }
+        }
+    }
+    let pairs: Vec<i64> = []
+    demand(!names.is_empty())
+    for i in 0..names.len() { demand(generators[i] >= 0 && chips[i] >= 0); pairs.push(generators[i]*4+chips[i]) }
+    if part == 2 { pairs.push(0); pairs.push(0) }
+    demand(safe(pairs))
+    let queue: Vec<Vec<i64>> = []
+    let elevators: Vec<i64> = []
+    let distance: Vec<i64> = []
+    let seen = Set.new<str>()
+    seen.insert(liftkey(0, pairs))
+    queue.push(pairs.clone()); elevators.push(0); distance.push(0)
+    let head: u64 = 0
+    while head < queue.len() {
+        let state = queue[head].clone()
+        let e = elevators[head]
+        let d = distance[head]
+        head = head + 1
+        let done = true
+        let below = false
+        let items: Vec<u64> = []
+        for i in 0..state.len() {
+            if state[i] != 15 { done = false }
+            if state[i]/4 < e || state[i]%4 < e { below = true }
+            if state[i]/4 == e { items.push(i*2) }
+            if state[i]%4 == e { items.push(i*2+1) }
+        }
+        if done { return "$d" }
+        for direction in 0..2 {
+            let dest = e + if direction == 0 { 1 } else { -1 }
+            if dest >= 0 && dest < 4 && (dest > e || below) {
+                for a in 0..items.len() {
+                    for b in a..items.len() {
+                        let moved = state.clone()
+                        let ia = items[a]
+                        moved[ia/2] = moved[ia/2] + (dest-e)*if ia%2 == 0 { 4 } else { 1 }
+                        if b != a {
+                            let ib = items[b]
+                            moved[ib/2] = moved[ib/2] + (dest-e)*if ib%2 == 0 { 4 } else { 1 }
+                        }
+                        if safe(moved) {
+                            let k = liftkey(dest, moved)
+                            if !seen.contains(k) {
+                                seen.insert(move k); queue.push(move moved); elevators.push(dest); distance.push(d+1)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    demand(false)
+    ""
 }

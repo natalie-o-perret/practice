@@ -2,6 +2,66 @@ namespace aoc2017.day13.part02
 
 pub fn main() fails { std.Malformed, std.Overflow, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2017.runPart(13, 2)?
+        let source = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(source)?
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+pub fn answer(source: str) -> str fails { std.Malformed, std.Overflow } { "${day13(source, 2)?}" }
+
+fn require(ok: bool) fails { std.Malformed } { if !ok { fail std.Malformed { at: 0 } } }
+fn number(s: str) -> i64 fails { std.Malformed, std.Overflow } { std.num.parse_i64(s)? }
+fn natural(s: str) -> i64 fails { std.Malformed, std.Overflow } {
+    require(!s.is_empty())?
+    for c in s.chars() { require(c >= 48 && c <= 57)? }
+    number(s)?
+}
+fn lines(s: str) -> Vec<str> { s.lines().map { v => v.trim() }.filter { v => !v.is_empty() } }
+fn gcd(a: i64, b: i64) -> i64 {
+    let x = a
+    let y = b
+    while y != 0 { let n = x % y; x = y; y = n }
+    x
+}
+fn day13(s: str, part: u64) -> i64 fails { std.Malformed, std.Overflow } {
+    let depths: Vec<i64> = []
+    let sizes: Vec<i64> = []
+    let period: i64 = 1
+    let bounded = true
+    let severity: i64 = 0
+    let impossible = false
+    for row in lines(s) {
+        let f = row.split(": ")
+        require(f.len() == 2)?
+        let d = natural(f[0])?
+        let r = natural(f[1])?
+        require(r > 0 && !depths.contains(d))?
+        let p = 2 * (r - 1)
+        depths.push(d); sizes.push(p)
+        if p == 0 || d % p == 0 { severity = severity + d * r }
+        if p == 0 { impossible = true }
+        else if part == 2 && bounded {
+            let factor = p / gcd(period, p)
+            if period <= 9223372036854775807i64 / factor { period = period * factor }
+            else { bounded = false }
+        }
+    }
+    if part == 1 { return severity }
+    if impossible { return -1 }
+    let delay: i64 = 0
+    while !bounded || delay < period {
+        let ok = true
+        for i in 0..depths.len() { if delay % sizes[i] == (sizes[i] - depths[i] % sizes[i]) % sizes[i] { ok = false } }
+        if ok { return delay }
+        delay = delay + 1
+    }
+    -1
+}
+
+test "13 impossible scanner schedules" {
+    assert day13("0: 1", 2)? == -1
+    assert day13("0: 2\n1: 2", 2)? == -1
+    assert day13("0: 3\n1: 2\n4: 4\n6: 4", 2)? == 10
+    assert day13("1: 1000000000\n2: 1000000001\n3: 1000000002", 2)? == 0
 }

@@ -2,6 +2,105 @@ namespace aoc2019.day10.part02
 
 pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2019.runPart(10, 2)?
+        let source = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(source)
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+pub fn answer(source: str) -> str { "${day10(source, 2)}" }
+
+fn demand(ok: bool) { assert ok }
+
+fn abs(a: i64) -> i64 { if a < 0 { -a } else { a } }
+
+fn gcd(a: i64, b: i64) -> i64 {
+    let x = abs(a)
+    let y = abs(b)
+    while y != 0 { let t = x % y; x = y; y = t }
+    x
+}
+
+fn lines(s: str) -> Vec<str> {
+    let out = Vec.new<str>()
+    let rows = s.lines()
+    for row in rows { if !row.trim().is_empty() { out.push(row.trim()) } }
+    out
+}
+
+fn byte(s: str, at: u64) -> i64 { s.byte(at).to_i64() }
+
+fn mg(m: Map<str, i64>, k: str, fallback: i64) -> i64 { m.lookup(k) ?? fallback }
+
+@derive(Copy, Eq, Hash)
+struct P { x: i64, y: i64 }
+
+fn point(x: i64, y: i64) -> P { P { x, y } }
+
+fn key(p: P) -> str { "${p.x},${p.y}" }
+
+fn direction(a: P, b: P) -> P {
+    let dx = b.x - a.x; let dy = b.y - a.y
+    let g = gcd(dx, dy)
+    point(dx / g, dy / g)
+}
+
+fn angle_less(a: P, b: P) -> bool {
+    let ah = if a.x > 0 || (a.x == 0 && a.y < 0) { 0i64 } else { 1i64 }
+    let bh = if b.x > 0 || (b.x == 0 && b.y < 0) { 0i64 } else { 1i64 }
+    ah < bh || (ah == bh && a.x * b.y - a.y * b.x > 0)
+}
+
+fn day10(s: str, part: u64) -> i64 {
+    let rocks = Vec.new<P>()
+    let rows = lines(s)
+    demand(rows.len() > 0)
+    for y in 0..rows.len() {
+        demand(rows[y].len() == rows[0].len())
+        for x in 0..rows[y].len() {
+            let c = byte(rows[y], x); demand(c == 35 || c == 46)
+            if c == 35 { rocks.push(point(x.to_i64(), y.to_i64())) }
+        }
+    }
+    demand(rocks.len() > 0)
+    let best: i64 = -1
+    let station = rocks[0]
+    for a in rocks {
+        let seen = Map.new<str, i64>()
+        for b in rocks { if a != b { seen.insert(key(direction(a, b)), 1) } }
+        if seen.len().to_i64() > best { best = seen.len().to_i64(); station = a }
+    }
+    if part == 1 { return best }
+    demand(rocks.len() > 200)
+    let dirs = Vec.new<P>()
+    let seen = Map.new<str, i64>()
+    for b in rocks { if b != station {
+        let d = direction(station, b)
+        if mg(seen, key(d), 0) == 0 { dirs.push(d); seen.insert(key(d), 1) }
+    } }
+    for i in 0..dirs.len() { for j in i + 1..dirs.len() {
+        if angle_less(dirs[j], dirs[i]) { let t = dirs[i]; dirs[i] = dirs[j]; dirs[j] = t }
+    } }
+    let removed = Map.new<str, i64>()
+    let count: i64 = 0
+    while count < 200 {
+        for d in dirs {
+            let nearest = station
+            let distance: i64 = 9223372036854775807
+            for b in rocks { if b != station && mg(removed, key(b), 0) == 0 && direction(station, b) == d {
+                let dist = abs(b.x - station.x) + abs(b.y - station.y)
+                if dist < distance { nearest = b; distance = dist }
+            } }
+            if nearest != station {
+                removed.insert(key(nearest), 1); count = count + 1
+                if count == 200 { return nearest.x * 100 + nearest.y }
+            }
+        }
+    }
+    demand(false)
+    0
+}
+
+test "local answer" {
+    assert answer(".#..##.###...#######\n##.############..##.\n.#.######.########.#\n.###.#######.####.#.\n#####.##.#.##.###.##\n..#####..#.#########\n####################\n#.####....###.#.#.##\n##.#################\n#####.##.###..####..\n..######..##.#######\n####.##.####...##..#\n.#####..#.######.###\n##...#.##########...\n#.##########.#######\n.####.#.###.###.#.##\n....##.##.###..#####\n.#.#.###########.###\n#.#.#.#####.####.###\n###.##.####.##.#..##\n") == "802"
 }

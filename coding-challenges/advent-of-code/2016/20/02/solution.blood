@@ -2,6 +2,44 @@ namespace aoc2016.day20.part02
 
 pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2016.runPart(20, 2)?
+        let result = answer(std.sys.Fs.read_text("../input.txt")?)
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+pub fn answer(source: str) -> str { day20(source, 2) }
+pub fn demand(ok: bool) requires ok {}
+pub fn number(s: str) -> i64 {
+    try { std.num.parse_i64(s)? } catch {
+        std.Malformed { .. } | std.Overflow { .. } => { demand(false); 0 },
+    }
+}
+pub fn natural(s: str) -> i64 {
+    demand(!s.is_empty())
+    for c in s.chars() { demand(c >= 48 && c <= 57) }
+    number(s)
+}
+pub fn high(a: i64, b: i64) -> i64 { if a > b { a } else { b } }
+pub fn lines(s: str) -> Vec<str> { s.lines().map { x => x.trim() }.filter { x => !x.is_empty() } }
+
+pub fn day20(s: str, part: u64) -> str {
+    let starts: Vec<i64> = []; let ends: Vec<i64> = []
+    let rows = lines(s)
+    for row in rows {
+        let w = row.split("-")
+        demand(w.len() == 2)
+        let a = natural(w[0]); let b = natural(w[1])
+        demand(a <= b && b <= 4294967295)
+        starts.push(a); ends.push(b)
+    }
+    let cursor: i64 = 0; let count: i64 = 0; let first: i64 = -1
+    for i in 0..starts.len()+1 {
+        let a: i64 = 4294967296; let b: i64 = 4294967296
+        let best = starts.len()
+        for j in 0..starts.len() { if starts[j] < a { best = j; a = starts[j]; b = ends[j] } }
+        if best < starts.len() { starts[best] = 4294967297 }
+        if a > cursor { if first < 0 { first = cursor }; count = count+a-cursor }
+        cursor = high(cursor, b+1)
+    }
+    if part == 1 { demand(first >= 0); "$first" } else { "$count" }
 }

@@ -2,6 +2,40 @@ namespace aoc2017.day05.part01
 
 pub fn main() fails { std.Malformed, std.Overflow, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2017.runPart(5, 1)?
+        let source = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(source)?
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+pub fn answer(source: str) -> str fails { std.Malformed, std.Overflow } { "${day05(source, 1)?}" }
+
+fn require(ok: bool) fails { std.Malformed } { if !ok { fail std.Malformed { at: 0 } } }
+fn number(s: str) -> i64 fails { std.Malformed, std.Overflow } { std.num.parse_i64(s)? }
+fn words(s: str) -> Vec<str> {
+    s.replace("\t", " ").replace("\n", " ").replace("\r", " ").split(" ").filter { v => !v.is_empty() }
+}
+fn nums(s: str) -> Vec<i64> fails { std.Malformed, std.Overflow } {
+    let out: Vec<i64> = []
+    for v in words(s) { out.push(number(v)?) }
+    out
+}
+fn day05(s: str, part: u64) -> i64 fails { std.Malformed, std.Overflow } {
+    let a = nums(s)?
+    require(!a.is_empty())?
+    let ip: i64 = 0
+    let steps: i64 = 0
+    while ip >= 0 && ip < a.len().to_i64() {
+        let i = ip.to_u64()
+        let offset = a[i]
+        a[i] = a[i] + if part == 2 && offset >= 3 { -1 } else { 1 }
+        ip = ip + offset
+        steps = steps + 1
+    }
+    steps
+}
+
+test "05 jumps can leave either end" {
+    assert day05("-1", 1)? == 1
+    assert day05("0\n3\n0\n1\n-3", 2)? == 10
 }

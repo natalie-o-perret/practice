@@ -1,0 +1,64 @@
+namespace aoc2019
+
+pub fn main() fails { std.Malformed, std.Overflow, std.sys.IoError } {
+    provide { std.sys.Host } {
+        let args = std.os.args()
+        if args.len() != 3 { fail std.Malformed { at: 0 } }
+        let day = std.num.parse_u64(args[0])?; let part = std.num.parse_u64(args[1])?
+        let source = std.sys.Fs.read_text(args[2])?; let answer = solve(source, day, part)
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $answer\n"))?
+    }
+}
+pub fn solve(s: str, day: u64, part: u64) -> str {
+    assert day >= 1 && day <= 25 && part >= 1 && part <= 2 && (day != 25 || part == 1)
+    if day == 1 && part == 1 { day01.part01.answer(s) }
+    else if day == 1 && part == 2 { day01.part02.answer(s) }
+    else if day == 2 && part == 1 { day02.part01.answer(s) }
+    else if day == 2 && part == 2 { day02.part02.answer(s) }
+    else if day == 3 && part == 1 { day03.part01.answer(s) }
+    else if day == 3 && part == 2 { day03.part02.answer(s) }
+    else if day == 4 && part == 1 { day04.part01.answer(s) }
+    else if day == 4 && part == 2 { day04.part02.answer(s) }
+    else if day == 5 && part == 1 { day05.part01.answer(s) }
+    else if day == 5 && part == 2 { day05.part02.answer(s) }
+    else if day == 6 && part == 1 { day06.part01.answer(s) }
+    else if day == 6 && part == 2 { day06.part02.answer(s) }
+    else if day == 7 && part == 1 { day07.part01.answer(s) }
+    else if day == 7 && part == 2 { day07.part02.answer(s) }
+    else if day == 8 && part == 1 { day08.part01.answer(s) }
+    else if day == 8 && part == 2 { day08.part02.answer(s) }
+    else if day == 9 && part == 1 { day09.part01.answer(s) }
+    else if day == 9 && part == 2 { day09.part02.answer(s) }
+    else if day == 10 && part == 1 { day10.part01.answer(s) }
+    else if day == 10 && part == 2 { day10.part02.answer(s) }
+    else if day == 11 && part == 1 { day11.part01.answer(s) }
+    else if day == 11 && part == 2 { day11.part02.answer(s) }
+    else if day == 12 && part == 1 { day12.part01.answer(s) }
+    else if day == 12 && part == 2 { day12.part02.answer(s) }
+    else if day == 13 && part == 1 { day13.part01.answer(s) }
+    else if day == 13 && part == 2 { day13.part02.answer(s) }
+    else if day == 14 && part == 1 { day14.part01.answer(s) }
+    else if day == 14 && part == 2 { day14.part02.answer(s) }
+    else if day == 15 && part == 1 { day15.part01.answer(s) }
+    else if day == 15 && part == 2 { day15.part02.answer(s) }
+    else if day == 16 && part == 1 { day16.part01.answer(s) }
+    else if day == 16 && part == 2 { day16.part02.answer(s) }
+    else if day == 17 && part == 1 { day17.part01.answer(s) }
+    else if day == 17 && part == 2 { day17.part02.answer(s) }
+    else if day == 18 && part == 1 { day18.part01.answer(s) }
+    else if day == 18 && part == 2 { day18.part02.answer(s) }
+    else if day == 19 && part == 1 { day19.part01.answer(s) }
+    else if day == 19 && part == 2 { day19.part02.answer(s) }
+    else if day == 20 && part == 1 { day20.part01.answer(s) }
+    else if day == 20 && part == 2 { day20.part02.answer(s) }
+    else if day == 21 && part == 1 { day21.part01.answer(s) }
+    else if day == 21 && part == 2 { day21.part02.answer(s) }
+    else if day == 22 && part == 1 { day22.part01.answer(s) }
+    else if day == 22 && part == 2 { day22.part02.answer(s) }
+    else if day == 23 && part == 1 { day23.part01.answer(s) }
+    else if day == 23 && part == 2 { day23.part02.answer(s) }
+    else if day == 24 && part == 1 { day24.part01.answer(s) }
+    else if day == 24 && part == 2 { day24.part02.answer(s) }
+    else if day == 25 && part == 1 { day25.part01.answer(s) }
+    else { assert false; "" }
+}

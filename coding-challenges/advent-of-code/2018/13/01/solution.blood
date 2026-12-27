@@ -2,6 +2,76 @@ namespace aoc2018.day13.part01
 
 pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2018.runPart(13, 1)?
+        let source = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(source)
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
+    }
+}
+
+pub fn answer(source: str) -> str { day13(source, 1) }
+
+pub fn demand(ok: bool) { assert ok }
+
+pub fn byte(s: str, i: u64) -> u8 { s.byte(i) }
+
+pub fn slen(s: str) -> u64 { s.len() }
+
+pub fn append(mut s: str, tail: str) { s.push(tail) }
+
+pub fn ints(n: u64, value: i64) -> Vec<i64> {
+    let out: Vec<i64> = []
+    for i in 0..n { out.push(value) }
+    out
+}
+
+pub fn state_key(v: Vec<i64>) -> str {
+    let s = ""
+    for n in v { append(mut s, "$n,") }
+    s
+}
+
+pub fn day13(source: str, part: u64) -> str {
+    let rows = source.replace("\r", "").lines(); let w = 0u64
+    for row in rows { w = std.num.max(w, slen(row)) }
+    let grid = ints(w * rows.len(), 32); let carts: Vec<Vec<i64>> = []
+    for y in 0..rows.len() {
+        for x in 0..slen(rows[y]) {
+            let c = byte(rows[y], x).to_i64(); let dir = -1i64
+            if c == 94 { dir = 0 } else if c == 62 { dir = 1 } else if c == 118 { dir = 2 } else if c == 60 { dir = 3 }
+            if dir >= 0 { carts.push([x.to_i64(), y.to_i64(), dir, 0, 1]); c = if dir % 2 == 0 { 124i64 } else { 45i64 } }
+            demand(c == 32 || c == 45 || c == 124 || c == 47 || c == 92 || c == 43)
+            grid[y * w + x] = c
+        }
+    }
+    demand(carts.len() > 0)
+    let seen: Set<str> = Set.new()
+    loop {
+        let order: Vec<i64> = []; let key = ""
+        for i in 0..carts.len() { if carts[i][4] == 1 { order.push(carts[i][1] * w.to_i64() + carts[i][0]); append(mut key, state_key(carts[i])) } }
+        demand(order.len() > 0)
+        if part == 2 && order.len() == 1 { for c in carts { if c[4] == 1 { return "${c[0]},${c[1]}" } } }
+        demand(seen.insert(key))
+        order.sort()
+        let turns: Vec<i64> = []
+        for p in order { for i in 0..carts.len() { if carts[i][4] == 1 && carts[i][1] * w.to_i64() + carts[i][0] == p { turns.push(i.to_i64()) } } }
+        for actor in turns {
+            let i = actor.to_u64()
+            if carts[i][4] == 1 {
+                let dir = carts[i][2]
+                carts[i][0] = carts[i][0] + if dir == 1 { 1i64 } else if dir == 3 { -1i64 } else { 0i64 }
+                carts[i][1] = carts[i][1] + if dir == 2 { 1i64 } else if dir == 0 { -1i64 } else { 0i64 }
+                let x = carts[i][0]; let y = carts[i][1]
+                demand(x >= 0 && y >= 0 && x < w.to_i64() && y < rows.len().to_i64())
+                let collision = false
+                for j in 0..carts.len() { if i != j && carts[j][4] == 1 && carts[j][0] == x && carts[j][1] == y { collision = true; carts[j][4] = 0; carts[i][4] = 0 } }
+                if collision && part == 1 { return "$x,$y" }
+                if !collision {
+                    let track = grid[y.to_u64() * w + x.to_u64()]; demand(track != 32)
+                    if track == 47 { carts[i][2] = dir ^ 1 }
+                    else if track == 92 { carts[i][2] = 3 - dir }
+                    else if track == 43 { carts[i][2] = (dir + carts[i][3] + 3) % 4; carts[i][3] = (carts[i][3] + 1) % 3 }
+                }
+            }
+        }
     }
 }

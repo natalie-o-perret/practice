@@ -2,6 +2,88 @@ namespace aoc2018.day17.part01
 
 pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2018.runPart(17, 1)?
+        let source = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(source)
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+pub fn answer(source: str) -> str { day17(source, 1) }
+
+pub fn demand(ok: bool) { assert ok }
+
+pub fn low(a: i64, b: i64) -> i64 { if a < b { a } else { b } }
+
+pub fn high(a: i64, b: i64) -> i64 { if a > b { a } else { b } }
+
+pub fn byte(s: str, i: u64) -> u8 { s.byte(i) }
+
+pub fn slen(s: str) -> u64 { s.len() }
+
+pub fn text(s: str, a: u64, b: u64) -> str { s[a..b].clone() }
+
+pub fn number(s: str) -> i64 {
+    try { std.num.parse_i64(s)? } catch {
+        std.Malformed { .. } | std.Overflow { .. } => { demand(false); 0 },
+    }
+}
+
+pub fn natural(s: str) -> i64 {
+    demand(slen(s) > 0)
+    for i in 0..slen(s) { demand(byte(s, i) >= 48 && byte(s, i) <= 57) }
+    number(s)
+}
+
+pub fn lines(s: str) -> Vec<str> { s.lines().map { x => x.trim() }.filter { x => !x.is_empty() } }
+
+pub fn fill_water(mut water: Map<str, i64>, x: i64, y: i64, ymax: i64) -> bool {
+    // Explicit frames keep deep veins off the native call stack.
+    let frames: Vec<Vec<i64>> = [[x, y, 0, x, x, 0, 0]]; let result = false
+    while frames.len() > 0 {
+        let top = frames.len() - 1; let a = frames[top][0]; let b = frames[top][1]; let phase = frames[top][2]; let n = frames[top][3]
+        if phase == 0 {
+            let cell = water.lookup("$a,$b").unwrap_or(0)
+            if b > ymax || cell == 1 || cell == 3 { result = b <= ymax; let _ignored = frames.pop()??[] }
+            else { water.insert("$a,$b", 2); frames[top][2] = 1; frames.push([a, b + 1, 0, a, a, 0, 0]) }
+        } else if phase == 1 {
+            if !result { let _ignored = frames.pop()??[] } else { frames[top][2] = 2 }
+        } else if phase == 2 || phase == 4 {
+            let direction = if phase == 2 { -1i64 } else { 1i64 }
+            if water.lookup("${n + direction},$b").unwrap_or(0) == 1 {
+                if phase == 2 { frames[top][4] = n; frames[top][5] = 1; frames[top][2] = 4; frames[top][3] = a }
+                else { frames[top][2] = 6; frames[top][6] = 1 }
+            } else {
+                let next = n + direction; water.insert("$next,$b", 2); frames[top][2] = phase + 1; frames[top][3] = next; frames.push([next, b + 1, 0, next, next, 0, 0])
+            }
+        } else if phase == 3 || phase == 5 {
+            if result { frames[top][2] = phase - 1 }
+            else if phase == 3 { frames[top][4] = n; frames[top][5] = 0; frames[top][2] = 4; frames[top][3] = a }
+            else { frames[top][2] = 6; frames[top][6] = 0 }
+        } else {
+            result = frames[top][5] == 1 && frames[top][6] == 1
+            if result { let p = frames[top][4]; while p <= n { water.insert("$p,$b", 3); p = p + 1 } }
+            let _ignored = frames.pop()??[]
+        }
+    }
+    result
+}
+
+pub fn day17(s: str, part: u64) -> str {
+    let water: Map<str, i64> = Map.new(); let ymin = 9223372036854775807i64; let ymax = 0i64
+    for row in lines(s) {
+        let f = row.split(", "); demand(f.len() == 2 && slen(f[0]) >= 3 && slen(f[1]) >= 5)
+        let axis = byte(f[0], 0); demand((axis == 120 || axis == 121) && byte(f[0], 1) == 61 && byte(f[1], 1) == 61 && axis != byte(f[1], 0) && (byte(f[1], 0) == 120 || byte(f[1], 0) == 121))
+        let fixed = natural(text(f[0], 2, slen(f[0]))); let limits = text(f[1], 2, slen(f[1])).split(".."); demand(limits.len() == 2)
+        let lo = natural(limits[0]); let hi = natural(limits[1]); demand(lo <= hi)
+        let n = lo
+        while n <= hi { let x = if axis == 120 { fixed } else { n }; let y = if axis == 120 { n } else { fixed }; water.insert("$x,$y", 1); ymin = low(ymin, y); ymax = high(ymax, y); n = n + 1 }
+    }
+    demand(ymin <= ymax)
+    fill_water(mut water, 500, 0, ymax)
+    let count = 0i64
+    for key in water.keys_view() {
+        let value = water.lookup(key).unwrap_or(0); let f = key.split(","); let y = number(f[1])
+        if y >= ymin && y <= ymax && (value == 3 || (part == 1 && value == 2)) { count = count + 1 }
+    }
+    "$count"
 }

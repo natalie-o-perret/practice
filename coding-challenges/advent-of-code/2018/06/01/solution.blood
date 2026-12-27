@@ -2,6 +2,84 @@ namespace aoc2018.day06.part01
 
 pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2018.runPart(6, 1)?
+        let source = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(source)
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+pub fn answer(source: str) -> str { day06(source, 1) }
+
+pub fn demand(ok: bool) { assert ok }
+
+pub fn high(a: i64, b: i64) -> i64 { if a > b { a } else { b } }
+
+pub fn abs(a: i64) -> i64 { if a < 0 { -a } else { a } }
+
+pub fn number(s: str) -> i64 {
+    try { std.num.parse_i64(s)? } catch {
+        std.Malformed { .. } | std.Overflow { .. } => { demand(false); 0 },
+    }
+}
+
+pub fn lines(s: str) -> Vec<str> { s.lines().map { x => x.trim() }.filter { x => !x.is_empty() } }
+
+pub fn ints(n: u64, value: i64) -> Vec<i64> {
+    let out: Vec<i64> = []
+    for i in 0..n { out.push(value) }
+    out
+}
+
+pub fn day06(s: str, part: u64) -> str {
+    let xs: Vec<i64> = []
+    let ys: Vec<i64> = []
+    let seen: Set<str> = Set.new()
+    for row in lines(s) {
+        let f = row.split(",")
+        demand(f.len() == 2)
+        let x = number(f[0].trim()); let y = number(f[1].trim())
+        demand(abs(x) <= 1000000000 && abs(y) <= 1000000000 && seen.insert("$x,$y"))
+        xs.push(x); ys.push(y)
+    }
+    let n = xs.len()
+    demand(n > 0)
+    let sx = xs.clone(); let sy = ys.clone(); sx.sort(); sy.sort()
+    let x0 = sx[0]; let x1 = sx[n - 1]; let y0 = sy[0]; let y1 = sy[n - 1]
+    if part == 2 {
+        let minimum = 0i64
+        for i in 0..n { minimum = minimum + abs(xs[i] - sx[n / 2]) + abs(ys[i] - sy[n / 2]) }
+        if minimum >= 10000 { return "0" }
+        let margin = 9999 / n.to_i64()
+        let xc: Vec<i64> = []; let yc: Vec<i64> = []
+        let x = x0 - margin
+        while x <= x1 + margin { let cost = 0i64; for p in xs { cost = cost + abs(x - p) }; xc.push(cost); x = x + 1 }
+        let y = y0 - margin
+        while y <= y1 + margin { let cost = 0i64; for p in ys { cost = cost + abs(y - p) }; yc.push(cost); y = y + 1 }
+        yc.sort()
+        let result = 0u64
+        for cost in xc {
+            let lo = 0u64; let hi = yc.len()
+            while lo < hi { let mid = (lo + hi) / 2; if yc[mid] < 10000 - cost { lo = mid + 1 } else { hi = mid } }
+            result = result + lo
+        }
+        return "$result"
+    }
+    let areas = ints(n, 0); let infinite = ints(n, 0)
+    let y = y0
+    while y <= y1 {
+        let x = x0
+        while x <= x1 {
+            let distance = 9223372036854775807i64; let owner = -1i64
+            for i in 0..n {
+                let d = abs(xs[i] - x) + abs(ys[i] - y)
+                if d < distance { distance = d; owner = i.to_i64() } else if d == distance { owner = -1 }
+            }
+            if owner >= 0 { let i = owner.to_u64(); areas[i] = areas[i] + 1; if x == x0 || x == x1 || y == y0 || y == y1 { infinite[i] = 1 } }
+            x = x + 1
+        }
+        y = y + 1
+    }
+    let best = 0i64
+    for i in 0..n { if infinite[i] == 0 { best = high(best, areas[i]) } }
+    "$best"
 }

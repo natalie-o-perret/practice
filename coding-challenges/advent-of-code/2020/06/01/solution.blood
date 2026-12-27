@@ -1,7 +1,63 @@
 namespace aoc2020.day06.part01
 
-pub fn main() fails { std.Malformed, std.Overflow, std.sys.IoError, aoc2020.Unsupported } {
+pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2020.runPart(6, 1)?
+        let input = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(input)?
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+pub fn answer(source: str) -> str fails { std.Malformed } {
+    "${day06(source, 1)?}"
+}
+
+pub fn day06(source: str, part: u64) -> u64 fails { std.Malformed } {
+    let total: u64 = 0
+    let groups = blocks(source)
+    require(!groups.is_empty())?
+    for block in groups {
+        let answers: u64 = if part == 1 { 0 } else { (1u64 << 26) - 1 }
+        for row in rows(block)? {
+            require(lower(row))?
+            let bits: u64 = 0
+            for c in row.chars() { bits = bits | (1u64 << (c-97)) }
+            answers = if part == 1 { answers | bits } else { answers & bits }
+        }
+        for i in 0..26 { if answers & (1u64 << i) != 0 { total = total + 1 } }
+    }
+    total
+}
+
+pub fn require(ok: bool) fails { std.Malformed } {
+    if !ok { fail std.Malformed { at: 0 } }
+}
+
+pub fn lower(s: str) -> bool {
+    if s.is_empty() { return false }
+    for c in s.chars() { if c < 97 || c > 122 { return false } }
+    true
+}
+
+pub fn rows(source: str) -> Vec<str> fails { std.Malformed } {
+    let result = source.trim().lines().map { line => line.trim() }
+    require(!result.is_empty())?
+    for row in result { require(!row.is_empty())? }
+    result
+}
+
+pub fn blocks(source: str) -> Vec<str> {
+    let result: Vec<str> = []
+    let block = ""
+    for line in source.replace("\r\n", "\n").lines() {
+        let row = line.trim()
+        if row.is_empty() {
+            if !block.is_empty() { result.push(block.clone()); block = "" }
+        } else {
+            if !block.is_empty() { block.push("\n") }
+            block.push(row)
+        }
+    }
+    if !block.is_empty() { result.push(move block) }
+    result
 }

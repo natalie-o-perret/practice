@@ -1,7 +1,93 @@
 namespace aoc2020.day04.part02
 
-pub fn main() fails { std.Malformed, std.Overflow, std.sys.IoError, aoc2020.Unsupported } {
+pub fn main() fails { std.Malformed, std.Overflow, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2020.runPart(4, 2)?
+        let input = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(input)?
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+pub fn answer(source: str) -> str fails { std.Malformed, std.Overflow } {
+    "${day04(source, 2)?}"
+}
+
+fn year(s: str, lo: i64, hi: i64) -> bool fails { std.Malformed, std.Overflow } {
+    if s.len() != 4 || !digits(s) { return false }
+    let n = natural(s)?
+    n >= lo && n <= hi
+}
+
+fn passport(p: Map<str, str>) -> bool fails { std.Malformed, std.Overflow } {
+    let byr = p.get("byr") ?? ""
+    let iyr = p.get("iyr") ?? ""
+    let eyr = p.get("eyr") ?? ""
+    if !year(byr, 1920, 2002)? || !year(iyr, 2010, 2020)? || !year(eyr, 2020, 2030)? { return false }
+    let h = p.get("hgt") ?? ""
+    if h.len() < 3 { return false }
+    let value = h[0..h.len()-2]
+    if !digits(value) { return false }
+    let n = natural(value)?
+    if !(h.ends_with("cm") && n >= 150 && n <= 193) && !(h.ends_with("in") && n >= 59 && n <= 76) { return false }
+    let hair = p.get("hcl") ?? ""
+    if hair.len() != 7 || !hair.starts_with("#") { return false }
+    for i in 1..7 { if !"0123456789abcdef".contains(hair[i..i+1]) { return false } }
+    let eye = p.get("ecl") ?? ""
+    let eyes: Vec<str> = ["amb", "blu", "brn", "gry", "grn", "hzl", "oth"]
+    if !eyes.contains(eye) { return false }
+    let pid = p.get("pid") ?? ""
+    pid.len() == 9 && digits(pid)
+}
+
+pub fn day04(source: str, part: u64) -> u64 fails { std.Malformed, std.Overflow } {
+    let total: u64 = 0
+    for block in blocks(source) {
+        let p = Map.new<str, str>()
+        for word in words(block) {
+            let f = word.split(":")
+            require(f.len() == 2 && !f[1].is_empty())?
+            let keys: Vec<str> = ["byr", "iyr", "eyr", "hgt", "hcl", "ecl", "pid", "cid"]
+            require(keys.contains(f[0]) && !p.contains(f[0]))?
+            p.insert(f[0].clone(), f[1].clone())
+        }
+        let present = true
+        for key in ["byr", "iyr", "eyr", "hgt", "hcl", "ecl", "pid"] { present = present && p.contains(key) }
+        if present && (part == 1 || passport(p)?) { total = total + 1 }
+    }
+    total
+}
+
+pub fn require(ok: bool) fails { std.Malformed } {
+    if !ok { fail std.Malformed { at: 0 } }
+}
+
+pub fn digits(s: str) -> bool {
+    if s.is_empty() { return false }
+    for c in s.chars() { if c < 48 || c > 57 { return false } }
+    true
+}
+
+pub fn natural(s: str) -> i64 fails { std.Malformed, std.Overflow } {
+    require(digits(s))?
+    std.num.parse_i64(s)?
+}
+
+pub fn words(source: str) -> Vec<str> {
+    source.replace("\n", " ").replace("\t", " ").split(" ").filter { s => !s.is_empty() }
+}
+
+pub fn blocks(source: str) -> Vec<str> {
+    let result: Vec<str> = []
+    let block = ""
+    for line in source.replace("\r\n", "\n").lines() {
+        let row = line.trim()
+        if row.is_empty() {
+            if !block.is_empty() { result.push(block.clone()); block = "" }
+        } else {
+            if !block.is_empty() { block.push("\n") }
+            block.push(row)
+        }
+    }
+    if !block.is_empty() { result.push(move block) }
+    result
 }

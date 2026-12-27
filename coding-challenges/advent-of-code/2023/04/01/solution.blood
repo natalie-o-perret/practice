@@ -1,7 +1,69 @@
 namespace aoc2023.day04.part01
 
+pub fn demand(ok: bool) { assert ok }
+
+pub fn low(a: i64, b: i64) -> i64 { if (a < b) { a } else { b }}
+
+pub fn text(s: str, a: u64, b: u64) -> str { s[a..b].clone() }
+
+pub fn byte(s: str, i: u64) -> u8 { s.byte(i) }
+
+pub fn split(s: str, sep: str) -> Vec<str> { s.split(sep) }
+
+pub fn lines(s: str) -> Vec<str> {
+  let rows = split(s.trim(), "\n")
+  let out = Vec.new<str>()
+  for row in rows { demand(row.len() > 0); out.push(row.trim()) }
+  out
+}
+
+pub fn number(s: str) -> i64 { std.num.parse_i64(s) ?? { assert false; 0i64 } }
+
+pub fn numbers(s: str) -> Vec<i64> {
+  let out = Vec.new<i64>()
+  let i = 0u64
+  while (i < s.len()) {
+    let c = byte(s, i)
+    if ((c >= 48u8 && c <= 57u8) || c == 45u8) {
+      let start = i
+      i = i + 1
+      while (i < s.len() && byte(s, i) >= 48u8 && byte(s, i) <= 57u8) { i = i + 1 }
+      out.push(number(text(s, start, i)))
+    } else { i = i + 1 }
+  }
+  out
+}
+
+pub fn ints(n: u64, value: i64) -> Vec<i64> { Vec.filled(n, value) }
+
+pub fn day04(s: str, part: u64) -> i64 {
+  let rows = lines(s); let copies = ints(rows.len(), 1); let total = 0i64
+  for i in 0u64..rows.len() {
+    let fields = split(rows[i], ":"); demand(fields.len() == 2)
+    let sides = split(fields[1], "|"); demand(sides.len() == 2)
+    let left = numbers(sides[0]); let right = numbers(sides[1]); let seen = Set.new<i64>(); let count = 0u64
+    for n in right { if (left.contains(n) && !seen.contains(n)) { seen.insert(n); count = count + 1 } }
+    let score = 0i64
+    for j in 0u64..count { score = if (j == 0) { 1i64 } else { score * 2 }}
+    total = total + if (part == 1) { score } else { copies[i] }
+    for j in i + 1..low(rows.len().to_i64(), (i + count + 1).to_i64()).to_u64() { copies[j] = copies[j] + copies[i] }
+  }
+  total
+}
+
+pub fn answer(source: str) -> str {
+    let s = source.replace("\r\n", "\n")
+    "${day04(s, 1)}"
+}
+
 pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2023.runPart(4, 1)?
+        let input = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(input)
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+test "day04 duplicate scratchcard numbers" {
+    assert day04("Card 1: 1 1 | 1 1", 1) == 1
 }

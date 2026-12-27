@@ -2,6 +2,115 @@ namespace aoc2017.day07.part02
 
 pub fn main() fails { std.Malformed, std.Overflow, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2017.runPart(7, 2)?
+        let source = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(source)?
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+pub fn answer(source: str) -> str fails { std.Malformed, std.Overflow } { day07(source, 2)? }
+
+fn require(ok: bool) fails { std.Malformed } { if !ok { fail std.Malformed { at: 0 } } }
+fn text(s: str, a: u64, b: u64) -> str { s[a..b].clone() }
+fn number(s: str) -> i64 fails { std.Malformed, std.Overflow } { std.num.parse_i64(s)? }
+fn natural(s: str) -> i64 fails { std.Malformed, std.Overflow } {
+    require(!s.is_empty())?
+    for c in s.chars() { require(c >= 48 && c <= 57)? }
+    number(s)?
+}
+fn words(s: str) -> Vec<str> {
+    s.replace("\t", " ").replace("\n", " ").replace("\r", " ").split(" ").filter { v => !v.is_empty() }
+}
+fn lines(s: str) -> Vec<str> { s.lines().map { v => v.trim() }.filter { v => !v.is_empty() } }
+fn index(names: Vec<str>, s: str) -> u64 fails { std.Malformed } {
+    let .Some(i) = names.find_index { v => v == s } else { fail std.Malformed { at: 0 } }
+    i
+}
+fn alphabet(s: str) fails { std.Malformed } {
+    require(!s.is_empty())?
+    for c in s.chars() { require(c >= 97 && c <= 122)? }
+}
+fn tower_total(i: u64, weights: Vec<i64>, children: Vec<Vec<u64>>, mut active: Vec<i64>, mut totals: Vec<i64>, changed: u64, delta: i64, mut balanced: bool) -> i64 fails { std.Malformed } {
+    require(active[i] == 0)?
+    active[i] = 1
+    let total = weights[i] + if i == changed { delta } else { 0 }
+    let previous: i64 = -1
+    for child in children[i] {
+        let n = tower_total(child, weights, children, mut active, mut totals, changed, delta, mut balanced)?
+        if previous != -1 && n != previous { balanced = false }
+        previous = n; total = total + n
+    }
+    active[i] = 2; totals[i] = total
+    total
+}
+fn day07(s: str, part: u64) -> str fails { std.Malformed, std.Overflow } {
+    let rows = lines(s)
+    let names: Vec<str> = []
+    let weights: Vec<i64> = []
+    for row in rows {
+        let f = words(row)
+        require(f.len() >= 2)?
+        alphabet(f[0])?
+        require(!names.contains(f[0]) && f[1].starts_with("(") && f[1].ends_with(")"))?
+        names.push(f[0].clone())
+        weights.push(natural(text(f[1], 1, f[1].len() - 1))?)
+    }
+    require(!names.is_empty())?
+    let children: Vec<Vec<u64>> = []
+    let parent = Vec.filled(names.len(), -1i64)
+    for i in 0..rows.len() {
+        let sections = rows[i].split(" -> ")
+        require(sections.len() <= 2 && words(sections[0]).len() == 2)?
+        let list: Vec<u64> = []
+        if sections.len() == 2 {
+            for name in sections[1].split(", ") {
+                alphabet(name)?
+                let child = index(names, name)?
+                require(parent[child] == -1)?
+                parent[child] = i.to_i64(); list.push(child)
+            }
+        }
+        children.push(move list)
+    }
+    let roots: u64 = 0
+    let root: u64 = 0
+    for i in 0..names.len() { if parent[i] == -1 { root = i; roots = roots + 1 } }
+    require(roots == 1)?
+    let active = Vec.filled(names.len(), 0i64)
+    let totals = Vec.filled(names.len(), 0i64)
+    let balanced = true
+    tower_total(root, weights, children, mut active, mut totals, names.len(), 0, mut balanced)?
+    for v in active { require(v == 2)? }
+    if part == 1 { return names[root].clone() }
+    let answers: u64 = 0
+    let answer: i64 = 0
+    for i in 0..names.len() {
+        let branch = i
+        let found = false
+        while parent[branch] != -1 && !found {
+            let p = parent[branch].to_u64()
+            for sibling in children[p] {
+                if sibling != branch && !found {
+                    found = true
+                    let delta = totals[sibling] - totals[branch]
+                    if delta != 0 && weights[i] + delta >= 0 {
+                        let visits = Vec.filled(names.len(), 0i64)
+                        let scratch = Vec.filled(names.len(), 0i64)
+                        let ok = true
+                        tower_total(root, weights, children, mut visits, mut scratch, i, delta, mut ok)?
+                        if ok { answers = answers + 1; answer = weights[i] + delta }
+                    }
+                }
+            }
+            branch = p
+        }
+    }
+    require(answers == 1)?
+    "$answer"
+}
+
+test "07 tower correction must balance every ancestor" {
+    let tower = "root (1) -> left, right\nleft (1) -> a, b, c\na (2)\nb (2)\nc (3)\nright (7)"
+    assert day07(tower, 1)? == "root"
+    assert day07(tower, 2)? == "2"
 }

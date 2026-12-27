@@ -2,6 +2,60 @@ namespace aoc2017.day08.part01
 
 pub fn main() fails { std.Malformed, std.Overflow, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2017.runPart(8, 1)?
+        let source = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(source)?
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+pub fn answer(source: str) -> str fails { std.Malformed, std.Overflow } { "${day08(source, 1)?}" }
+
+fn require(ok: bool) fails { std.Malformed } { if !ok { fail std.Malformed { at: 0 } } }
+fn high(a: i64, b: i64) -> i64 { if a > b { a } else { b } }
+fn number(s: str) -> i64 fails { std.Malformed, std.Overflow } { std.num.parse_i64(s)? }
+fn words(s: str) -> Vec<str> {
+    s.replace("\t", " ").replace("\n", " ").replace("\r", " ").split(" ").filter { v => !v.is_empty() }
+}
+fn lines(s: str) -> Vec<str> { s.lines().map { v => v.trim() }.filter { v => !v.is_empty() } }
+fn symbol(mut names: Vec<str>, s: str) -> u64 {
+    if (names.find_index { v => v == s }) is .Some(i) { return i }
+    let id = names.len()
+    names.push(s.clone())
+    id
+}
+fn alphabet(s: str) fails { std.Malformed } {
+    require(!s.is_empty())?
+    for c in s.chars() { require(c >= 97 && c <= 122)? }
+}
+fn day08(s: str, part: u64) -> i64 fails { std.Malformed, std.Overflow } {
+    let regs = Map.new<str, i64>()
+    let names: Vec<str> = []
+    let peak: i64 = 0
+    for row in lines(s) {
+        let f = words(row)
+        require(f.len() == 7 && f[3] == "if" && (f[1] == "inc" || f[1] == "dec"))?
+        alphabet(f[0])?; alphabet(f[4])?
+        symbol(mut names, f[0]); symbol(mut names, f[4])
+        let a = regs.lookup(f[4]) ?? 0
+        let b = number(f[6])?
+        let op = f[5].clone()
+        require(op == ">" || op == "<" || op == ">=" || op == "<=" || op == "==" || op == "!=")?
+        let ok = if op == ">" { a > b } else if op == "<" { a < b } else if op == ">=" { a >= b } else if op == "<=" { a <= b } else if op == "==" { a == b } else { a != b }
+        let amount = number(f[2])?
+        if ok {
+            let n = (regs.lookup(f[0]) ?? 0) + amount * if f[1] == "inc" { 1 } else { -1 }
+            regs.insert(f[0].clone(), n); peak = high(peak, n)
+        }
+    }
+    if part == 2 || names.is_empty() { return peak }
+    let best = regs.lookup(names[0]) ?? 0
+    for name in names { best = high(best, regs.lookup(name) ?? 0) }
+    best
+}
+
+test "08 register maxima include untouched condition registers" {
+    assert day08("a inc 5 if a == 0\na dec 10 if a == 5", 1)? == -5
+    assert day08("a inc 5 if a == 0\na dec 10 if a == 5", 2)? == 5
+    assert day08("a dec 1 if b == 0", 1)? == 0
+    assert day08("a inc -9223372036854775808 if a == 0", 1)? == -9223372036854775807i64 - 1
 }

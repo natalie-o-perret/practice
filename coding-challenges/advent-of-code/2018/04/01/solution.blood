@@ -2,6 +2,101 @@ namespace aoc2018.day04.part01
 
 pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2018.runPart(4, 1)?
+        let source = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(source)
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+pub fn answer(source: str) -> str { day04(source, 1) }
+
+pub fn demand(ok: bool) { assert ok }
+
+pub fn byte(s: str, i: u64) -> u8 { s.byte(i) }
+
+pub fn slen(s: str) -> u64 { s.len() }
+
+pub fn text(s: str, a: u64, b: u64) -> str { s[a..b].clone() }
+
+pub fn number(s: str) -> i64 {
+    try { std.num.parse_i64(s)? } catch {
+        std.Malformed { .. } | std.Overflow { .. } => { demand(false); 0 },
+    }
+}
+
+pub fn natural(s: str) -> i64 {
+    demand(slen(s) > 0)
+    for i in 0..slen(s) { demand(byte(s, i) >= 48 && byte(s, i) <= 57) }
+    number(s)
+}
+
+pub fn lines(s: str) -> Vec<str> { s.lines().map { x => x.trim() }.filter { x => !x.is_empty() } }
+
+pub fn ints(n: u64, value: i64) -> Vec<i64> {
+    let out: Vec<i64> = []
+    for i in 0..n { out.push(value) }
+    out
+}
+
+pub fn index(v: Vec<i64>, value: i64) -> u64 {
+    for i in 0..v.len() { if v[i] == value { return i } }
+    demand(false)
+    0
+}
+
+pub fn day04(s: str, part: u64) -> str {
+    let rows = lines(s)
+    rows.sort()
+    demand(rows.len() > 0)
+    let guards: Vec<i64> = []
+    let counts: Vec<Vec<i64>> = []
+    let guard = -1i64
+    let asleep = -1i64
+    let date = ""
+    let previous = ""
+    for row in rows {
+        demand(slen(row) >= 20 && byte(row, 0) == 91 && text(row, 17, 19) == "] " && byte(row, 5) == 45 && byte(row, 8) == 45 && byte(row, 11) == 32 && byte(row, 14) == 58)
+        let stamp = text(row, 0, 18)
+        demand(stamp != previous)
+        previous = stamp
+        let hour = natural(text(row, 12, 14))
+        let minute = natural(text(row, 15, 17))
+        demand(hour < 24 && minute < 60)
+        let year = natural(text(row, 1, 5)); let month = natural(text(row, 6, 8)); let day = natural(text(row, 9, 11))
+        let days: Vec<i64> = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
+        if year % 4 == 0 && (year % 100 != 0 || year % 400 == 0) { days[1] = 29 }
+        demand(year > 0 && month >= 1 && month <= 12 && day >= 1 && day <= days[(month - 1).to_u64()])
+        let event = text(row, 19, slen(row))
+        if event.starts_with("Guard #") {
+            demand(asleep < 0 && event.ends_with(" begins shift"))
+            let id = natural(text(event, 7, slen(event) - 13))
+            demand(id > 0)
+            if !guards.contains(id) { guards.push(id); counts.push(ints(60, 0)) }
+            guard = index(guards, id).to_i64()
+        } else if event == "falls asleep" {
+            demand(guard >= 0 && asleep < 0 && hour == 0)
+            asleep = minute
+            date = text(row, 1, 11)
+        } else {
+            demand(event == "wakes up" && asleep >= 0 && hour == 0 && text(row, 1, 11) == date && minute > asleep)
+            for m in asleep.to_u64()..minute.to_u64() { counts[guard.to_u64()][m] = counts[guard.to_u64()][m] + 1 }
+            asleep = -1
+        }
+    }
+    demand(asleep < 0)
+    let best = -1i64
+    let result = 0i64
+    let bestguard = 0i64
+    for g in 0..guards.len() {
+        let total = 0i64
+        let frequent = 0i64
+        let at = 0i64
+        for m in 0..60u64 {
+            total = total + counts[g][m]
+            if counts[g][m] > frequent { frequent = counts[g][m]; at = m.to_i64() }
+        }
+        let score = if part == 1 { total } else { frequent }
+        if score > best || (score == best && guards[g] < bestguard) { best = score; bestguard = guards[g]; result = guards[g] * at }
+    }
+    "$result"
 }

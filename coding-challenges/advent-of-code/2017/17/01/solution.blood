@@ -2,6 +2,40 @@ namespace aoc2017.day17.part01
 
 pub fn main() fails { std.Malformed, std.Overflow, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2017.runPart(17, 1)?
+        let source = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(source)?
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+pub fn answer(source: str) -> str fails { std.Malformed, std.Overflow } { "${spinlock(natural(source.trim())?.to_u64(), 2017, false)}" }
+
+fn require(ok: bool) fails { std.Malformed } { if !ok { fail std.Malformed { at: 0 } } }
+fn number(s: str) -> i64 fails { std.Malformed, std.Overflow } { std.num.parse_i64(s)? }
+fn natural(s: str) -> i64 fails { std.Malformed, std.Overflow } {
+    require(!s.is_empty())?
+    for c in s.chars() { require(c >= 48 && c <= 57)? }
+    number(s)?
+}
+fn spinlock(step: u64, count: u64, after_zero: bool) -> i64 {
+    let position: u64 = 0
+    let answer: i64 = 0
+    let a: Vec<i64> = [0]
+    for v in 1..=count {
+        position = (position + step) % v + 1
+        if after_zero { if position == 1 { answer = v.to_i64() } }
+        else {
+            a.push(0)
+            let i = v
+            while i > position { a[i] = a[i - 1]; i = i - 1 }
+            a[position] = v.to_i64()
+        }
+    }
+    if after_zero { answer } else { a[(position + 1) % a.len()] }
+}
+
+test "17 spinlock and zero position" {
+    assert spinlock(3, 2017, false) == 638
+    assert spinlock(0, 9, true) == 1
+    assert spinlock(0, 3, false) == 0
 }

@@ -2,6 +2,123 @@ namespace aoc2018.day23.part01
 
 pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2018.runPart(23, 1)?
+        let source = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(source)
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+pub fn answer(source: str) -> str { day23(source, 1) }
+
+pub fn demand(ok: bool) { assert ok }
+
+pub fn low(a: i64, b: i64) -> i64 { if a < b { a } else { b } }
+
+pub fn high(a: i64, b: i64) -> i64 { if a > b { a } else { b } }
+
+pub fn abs(a: i64) -> i64 { if a < 0 { -a } else { a } }
+
+pub fn byte(s: str, i: u64) -> u8 { s.byte(i) }
+
+pub fn slen(s: str) -> u64 { s.len() }
+
+pub fn text(s: str, a: u64, b: u64) -> str { s[a..b].clone() }
+
+pub fn number(s: str) -> i64 {
+    try { std.num.parse_i64(s)? } catch {
+        std.Malformed { .. } | std.Overflow { .. } => { demand(false); 0 },
+    }
+}
+
+pub fn natural(s: str) -> i64 {
+    demand(slen(s) > 0)
+    for i in 0..slen(s) { demand(byte(s, i) >= 48 && byte(s, i) <= 57) }
+    number(s)
+}
+
+pub fn lines(s: str) -> Vec<str> { s.lines().map { x => x.trim() }.filter { x => !x.is_empty() } }
+
+pub fn ints(n: u64, value: i64) -> Vec<i64> {
+    let out: Vec<i64> = []
+    for i in 0..n { out.push(value) }
+    out
+}
+
+@derive(Copy, Eq)
+pub struct Node { score: i64, dist: i64, size: i64, x: i64, y: i64, z: i64 }
+
+pub fn before(a: Node, b: Node) -> bool {
+    if a.score != b.score { a.score < b.score }
+    else if a.dist != b.dist { a.dist < b.dist }
+    else { a.size < b.size }
+}
+
+pub fn heap_push(mut heap: Vec<Node>, n: Node) {
+    heap.push(n)
+    let i = heap.len() - 1
+    while i > 0 && before(heap[i], heap[(i - 1) / 2]) {
+        let parent = (i - 1) / 2
+        let t = heap[parent]
+        heap[parent] = heap[i]
+        heap[i] = t
+        i = parent
+    }
+}
+
+pub fn heap_pop(mut heap: Vec<Node>) -> Node {
+    let result = heap[0]
+    let last = heap.pop()??Node { score: 0, dist: 0, size: 0, x: 0, y: 0, z: 0 }
+    if heap.len() > 0 {
+        heap[0] = last
+        let i = 0u64
+        let running = true
+        while running {
+            let child = i * 2 + 1
+            if child >= heap.len() { running = false }
+            else {
+                if child + 1 < heap.len() && before(heap[child + 1], heap[child]) { child = child + 1 }
+                if before(heap[child], heap[i]) {
+                    let t = heap[i]
+                    heap[i] = heap[child]
+                    heap[child] = t
+                    i = child
+                } else { running = false }
+            }
+        }
+    }
+    result
+}
+
+pub fn axis_distance(p: i64, corner: i64, size: i64) -> i64 { high(0, high(corner - p, p - (corner + size - 1))) }
+
+pub fn cube(bots: Vec<Vec<i64>>, x: i64, y: i64, z: i64, size: i64) -> Node {
+    let count = 0i64
+    for b in bots { if axis_distance(b[0], x, size) + axis_distance(b[1], y, size) + axis_distance(b[2], z, size) <= b[3] { count = count + 1 } }
+    Node { score: -count, dist: axis_distance(0, x, size) + axis_distance(0, y, size) + axis_distance(0, z, size), size: size, x: x, y: y, z: z }
+}
+
+pub fn day23(s: str, part: u64) -> str {
+    let bots: Vec<Vec<i64>> = []; let strongest = 0u64
+    for row in lines(s) {
+        demand(row.starts_with("pos=<")); let f = text(row, 5, slen(row)).split(">, r="); demand(f.len() == 2)
+        let xyz = f[0].split(","); demand(xyz.len() == 3)
+        let b: Vec<i64> = [number(xyz[0]), number(xyz[1]), number(xyz[2]), natural(f[1])]
+        if bots.len() > 0 && b[3] > bots[strongest][3] { strongest = bots.len() }; bots.push(move b)
+    }
+    demand(bots.len() > 0)
+    if part == 1 { let count = 0i64; let b = bots[strongest].clone(); for q in bots { if abs(q[0] - b[0]) + abs(q[1] - b[1]) + abs(q[2] - b[2]) <= b[3] { count = count + 1 } }; return "$count" }
+    let lowcorner = ints(3, 9223372036854775807i64); let upper = ints(3, -9223372036854775807i64)
+    for b in bots { for axis in 0..3u64 { lowcorner[axis] = low(lowcorner[axis], b[axis] - b[3]); upper[axis] = high(upper[axis], b[axis] + b[3]) } }
+    let size = 1i64; let span = 0i64
+    for axis in 0..3u64 { span = high(span, upper[axis] - lowcorner[axis]) }
+    while size <= span { size = size * 2 }
+    let heap: Vec<Node> = []; heap_push(mut heap, cube(bots, lowcorner[0], lowcorner[1], lowcorner[2], size))
+    while heap.len() > 0 {
+        let n = heap_pop(mut heap)
+        if n.size == 1 { return "${n.dist}" }
+        let half = n.size / 2
+        for dx in 0..2u64 { for dy in 0..2u64 { for dz in 0..2u64 { heap_push(mut heap, cube(bots, n.x + dx.to_i64() * half, n.y + dy.to_i64() * half, n.z + dz.to_i64() * half, half)) } } }
+    }
+    demand(false)
+    ""
 }

@@ -1,7 +1,73 @@
 namespace aoc2024.day25.part01
 
-pub fn main() fails { std.Malformed, std.Overflow, std.sys.IoError } {
+pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2024.runPart(25, 1)?
+        let source = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(source)
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+pub fn answer(source: str) -> str {
+    let s = source.replace("\r", "")
+    "${d25.solve(s)}"
+}
+
+pub fn need(ok: bool) requires ok {}
+
+pub fn lines(s: str) -> Vec<str> { s.lines().filter { l => !l.trim().is_empty() } }
+
+pub fn ints(n: u64, v: i64) -> Vec<i64> {
+    let out: Vec<i64> = []
+    for _ in 0..n { out.push(v) }
+    out
+}
+
+pub struct Grid { cells: Vec<u8>, w: i64, h: i64 }
+
+pub fn grid(s: str) -> Grid {
+    let rows = s.lines()
+    need(!rows.is_empty() && !rows[0].is_empty())
+    let w = rows[0].len()
+    let cells: Vec<u8> = []
+    for row in rows {
+        need(row.len() == w)
+        for i in 0..w { need(row.byte(i) < 128); cells.push(row.byte(i)) }
+    }
+    Grid { cells: move cells, w: w.to_i64(), h: rows.len().to_i64() }
+}
+
+namespace aoc2024.day25.part01.d25
+pub fn solve(s: str) -> i64 {
+    let locks: Vec<Vec<i64>> = []
+    let keys: Vec<Vec<i64>> = []
+    for block in s.trim().split("\n\n") {
+        let g = aoc2024.day25.part01.grid(block)
+        aoc2024.day25.part01.need(g.w == 5 && g.h == 7)
+        for c in g.cells { aoc2024.day25.part01.need(c == 35 || c == 46) }
+        let lock = g.cells[0] == 35
+        let heights = aoc2024.day25.part01.ints(5, -1)
+        for x in 0..5 {
+            aoc2024.day25.part01.need(g.cells[x] == if lock { 35u8 } else { 46u8 })
+            aoc2024.day25.part01.need(g.cells[30 + x] == if lock { 46u8 } else { 35u8 })
+            let empty = false
+            for y in 0..7 {
+                let c = g.cells[(if lock { y } else { 6 - y }) * 5 + x]
+                if c == 46 { empty = true }
+                else { aoc2024.day25.part01.need(!empty); heights[x] = heights[x] + 1 }
+            }
+        }
+        if lock { locks.push(move heights) } else { keys.push(move heights) }
+    }
+    let count: i64 = 0
+    for lock in locks { for key in keys {
+        let fits = true
+        for i in 0..5 { fits = fits && lock[i] + key[i] <= 5 }
+        if fits { count = count + 1 }
+    } }
+    count
+}
+test "lock and key clearance includes touching profiles" {
+    assert solve("#####\n.....\n.....\n.....\n.....\n.....\n.....\n\n.....\n.....\n.....\n.....\n.....\n.....\n#####") == 1
+    assert solve("#####\n#####\n#####\n#####\n#####\n#####\n.....\n\n.....\n.....\n.....\n.....\n.....\n#####\n#####") == 0
 }

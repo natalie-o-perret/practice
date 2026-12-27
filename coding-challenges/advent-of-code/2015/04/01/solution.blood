@@ -1,7 +1,35 @@
 namespace aoc2015.day04.part01
 
-pub fn main() fails { std.Malformed, std.Overflow, std.sys.IoError } {
+pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2015.runPart(4, 1)?
+        let source = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(source)
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+pub fn answer(source: str) -> str {
+    "${d04.solve(source, 1)}"
+}
+
+namespace aoc2015.day04.part01.d04
+
+pub fn solve(source: str, part: u64) -> u64 {
+    let key = source.trim()
+    let bytes = std.bytes.Bytes.new()
+    loop (number: u64 = 1) {
+        bytes.clear()
+        bytes.push_str(key)
+        bytes.push_u64(number)
+        let digest = std.crypto.md5(bytes)
+        if digest[0] == 0 && digest[1] == 0 && (if part == 1 { digest[2] < 16 } else { digest[2] == 0 }) {
+            break number
+        }
+        continue(number + 1)
+    }
+}
+
+test "MD5 coin prefix" {
+    assert solve("abcdef674283", 1) == 9
+    assert solve("abcdef674283", 2) == 9
 }

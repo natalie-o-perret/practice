@@ -1,0 +1,44 @@
+namespace aoc2023
+
+pub fn solve(source: str, day: u64, part: u64) -> str {
+    assert day >= 1 && day <= 25 && part >= 1 && part <= 2 && (day != 25 || part == 1)
+    match day {
+        1u64 => if part == 1 { day01.part01.answer(source) } else { day01.part02.answer(source) },
+        2u64 => if part == 1 { day02.part01.answer(source) } else { day02.part02.answer(source) },
+        3u64 => if part == 1 { day03.part01.answer(source) } else { day03.part02.answer(source) },
+        4u64 => if part == 1 { day04.part01.answer(source) } else { day04.part02.answer(source) },
+        5u64 => if part == 1 { day05.part01.answer(source) } else { day05.part02.answer(source) },
+        6u64 => if part == 1 { day06.part01.answer(source) } else { day06.part02.answer(source) },
+        7u64 => if part == 1 { day07.part01.answer(source) } else { day07.part02.answer(source) },
+        8u64 => if part == 1 { day08.part01.answer(source) } else { day08.part02.answer(source) },
+        9u64 => if part == 1 { day09.part01.answer(source) } else { day09.part02.answer(source) },
+        10u64 => if part == 1 { day10.part01.answer(source) } else { day10.part02.answer(source) },
+        11u64 => if part == 1 { day11.part01.answer(source) } else { day11.part02.answer(source) },
+        12u64 => if part == 1 { day12.part01.answer(source) } else { day12.part02.answer(source) },
+        13u64 => if part == 1 { day13.part01.answer(source) } else { day13.part02.answer(source) },
+        14u64 => if part == 1 { day14.part01.answer(source) } else { day14.part02.answer(source) },
+        15u64 => if part == 1 { day15.part01.answer(source) } else { day15.part02.answer(source) },
+        16u64 => if part == 1 { day16.part01.answer(source) } else { day16.part02.answer(source) },
+        17u64 => if part == 1 { day17.part01.answer(source) } else { day17.part02.answer(source) },
+        18u64 => if part == 1 { day18.part01.answer(source) } else { day18.part02.answer(source) },
+        19u64 => if part == 1 { day19.part01.answer(source) } else { day19.part02.answer(source) },
+        20u64 => if part == 1 { day20.part01.answer(source) } else { day20.part02.answer(source) },
+        21u64 => if part == 1 { day21.part01.answer(source) } else { day21.part02.answer(source) },
+        22u64 => if part == 1 { day22.part01.answer(source) } else { day22.part02.answer(source) },
+        23u64 => if part == 1 { day23.part01.answer(source) } else { day23.part02.answer(source) },
+        24u64 => if part == 1 { day24.part01.answer(source) } else { day24.part02.answer(source) },
+        _ => day25.part01.answer(source),
+    }
+}
+
+pub fn main() fails { std.Malformed, std.Overflow, std.sys.IoError } {
+    provide { std.sys.Host } {
+        let args = std.os.args()
+        if args.len() != 3 { fail std.Malformed { at: 0 } }
+        let day = std.num.parse_u64(args[0])?
+        let part = std.num.parse_u64(args[1])?
+        let source = std.sys.Fs.read_text(args[2])?
+        let result = solve(source, day, part)
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
+    }
+}

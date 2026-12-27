@@ -2,6 +2,107 @@ namespace aoc2024.day21.part02
 
 pub fn main() fails { std.Malformed, std.Overflow, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2024.runPart(21, 2)?
+        let source = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(source)?
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+pub fn answer(source: str) -> str fails { std.Malformed, std.Overflow } {
+    let s = source.replace("\r", "")
+    "${d21.solve(s, 2)?}"
+}
+
+pub fn need(ok: bool) requires ok {}
+
+pub fn lines(s: str) -> Vec<str> { s.lines().filter { l => !l.trim().is_empty() } }
+
+pub fn natural(s: str) -> i64 fails { std.Malformed, std.Overflow } {
+    need(!s.is_empty())
+    for c in s.chars() { need(c >= 48 && c <= 57) }
+    std.num.parse_i64(s)?
+}
+
+pub fn ints(n: u64, v: i64) -> Vec<i64> {
+    let out: Vec<i64> = []
+    for _ in 0..n { out.push(v) }
+    out
+}
+
+pub fn flags(n: u64) -> Vec<bool> {
+    let out: Vec<bool> = []
+    for _ in 0..n { out.push(false) }
+    out
+}
+
+@derive(Copy, Eq, Hash)
+pub struct Point { x: i64, y: i64 }
+
+pub fn add(p: Point, q: Point) -> Point { Point { x: p.x + q.x, y: p.y + q.y } }
+
+namespace aoc2024.day21.part02.d21
+fn pad(numeric: bool) -> Vec<aoc2024.day21.part02.Point> {
+    if !numeric { return [aoc2024.day21.part02.Point { x: 2, y: 0 }, aoc2024.day21.part02.Point { x: 1, y: 0 }, aoc2024.day21.part02.Point { x: 1, y: 1 }, aoc2024.day21.part02.Point { x: 0, y: 1 }, aoc2024.day21.part02.Point { x: 2, y: 1 }] }
+    let p: Vec<aoc2024.day21.part02.Point> = []
+    for i in 0..9 { p.push(aoc2024.day21.part02.Point { x: (i % 3).to_i64(), y: (i / 3).to_i64() }) }
+    p.push(aoc2024.day21.part02.Point { x: 1, y: 3 }); p.push(aoc2024.day21.part02.Point { x: 2, y: 3 })
+    p
+}
+fn costs(numeric: bool, lower: Vec<i64>) -> Vec<i64> {
+    let p = pad(numeric)
+    let n = p.len()
+    let result = aoc2024.day21.part02.ints(n * n, 0)
+    let deltas: Vec<aoc2024.day21.part02.Point> = [aoc2024.day21.part02.Point { x: 0, y: -1 }, aoc2024.day21.part02.Point { x: 0, y: 1 }, aoc2024.day21.part02.Point { x: -1, y: 0 }, aoc2024.day21.part02.Point { x: 1, y: 0 }]
+    for source in 0..n {
+        let dist = aoc2024.day21.part02.ints(n * 5, 1000000000000000)
+        let used = aoc2024.day21.part02.flags(n * 5)
+        dist[source * 5] = 0
+        for _ in 0..n * 5 {
+            let state = n * 5
+            for i in 0..n * 5 { if !used[i] && (state == n * 5 || dist[i] < dist[state]) { state = i } }
+            used[state] = true
+            for command in 1..5 {
+                let q = aoc2024.day21.part02.add(p[state / 5], deltas[command - 1])
+                for next in 0..n {
+                    if p[next] == q {
+                        let j = next * 5 + command
+                        dist[j] = std.num.min(dist[j], dist[state] + lower[(state % 5) * 5 + command])
+                    }
+                }
+            }
+        }
+        for target in 0..n {
+            let best: i64 = 1000000000000000
+            for k in 0..5 { best = std.num.min(best, dist[target * 5 + k] + lower[k * 5]) }
+            result[source * n + target] = best
+        }
+    }
+    result
+}
+pub fn solve(s: str, part: u64) -> i64 fails { std.Malformed, std.Overflow } {
+    let lower = aoc2024.day21.part02.ints(25, 1)
+    for _ in 0..if part == 1 { 2u64 } else { 25u64 } { lower = costs(false, lower) }
+    let numeric = costs(true, lower)
+    let keys = "7894561230A"
+    let total: i64 = 0
+    for code in aoc2024.day21.part02.lines(s) {
+        aoc2024.day21.part02.need(code.len() >= 2 && code.ends_with("A"))
+        let value = aoc2024.day21.part02.natural(code[0..code.len() - 1])?
+        let last: u64 = 10
+        let length: i64 = 0
+        for i in 0..code.len() {
+            let next: u64 = 11
+            for j in 0..keys.len() { if keys.byte(j) == code.byte(i) { next = j } }
+            aoc2024.day21.part02.need(next < 11)
+            length = length + numeric[last * 11 + next]
+            last = next
+        }
+        total = total + value * length
+    }
+    total
+}
+test "nested keypads include alternate shortest routes" {
+    let s = "029A\n980A\n179A\n456A\n379A"
+    assert solve(s, 1)? == 126384
+    assert solve(s, 2)? == 154115708116294
 }

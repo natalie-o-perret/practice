@@ -1,7 +1,59 @@
 namespace aoc2017.day19.part02
 
-pub fn main() fails { std.Malformed, std.Overflow, std.sys.IoError } {
+pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2017.runPart(19, 2)?
+        let source = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(source)?
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+pub fn answer(source: str) -> str fails { std.Malformed } { day19(source, 2)? }
+
+fn require(ok: bool) fails { std.Malformed } { if !ok { fail std.Malformed { at: 0 } } }
+fn text(s: str, a: u64, b: u64) -> str { s[a..b].clone() }
+fn trim_endings(source: str) -> str {
+    let n = source.len()
+    while n > 0 && (source.byte(n - 1) == 10 || source.byte(n - 1) == 13) { n = n - 1 }
+    text(source, 0, n)
+}
+fn cell(rows: Vec<str>, x: i64, y: i64) -> u8 {
+    if y < 0 || y >= rows.len().to_i64() || x < 0 { return 32 }
+    let row = rows[y.to_u64()].clone()
+    if x >= row.len().to_i64() { 32 } else { row.byte(x.to_u64()) }
+}
+fn day19(s: str, part: u64) -> str fails { std.Malformed } {
+    let rows = trim_endings(s.replace("\r\n", "\n")).split("\n")
+    require(!rows.is_empty())?
+    let x: i64 = 0
+    let entrances: u64 = 0
+    for i in 0..rows[0].len() { if rows[0].byte(i) == 124 { entrances = entrances + 1; x = i.to_i64() } }
+    require(entrances == 1)?
+    let y: i64 = 0
+    let dx: i64 = 0
+    let dy: i64 = 1
+    let steps: i64 = 0
+    let letters = ""
+    let visited = Set.new<(i64, i64, i64, i64)>()
+    while cell(rows, x, y) != 32 {
+        let key = (x, y, dx, dy)
+        require(!visited.contains(key))?
+        visited.insert(key)
+        let c = cell(rows, x, y)
+        if (c >= 65 && c <= 90) || (c >= 97 && c <= 122) { letters.push(text(rows[y.to_u64()], x.to_u64(), x.to_u64() + 1)) }
+        else if c == 43 {
+            let a = cell(rows, x + dy, y + dx) != 32
+            let b = cell(rows, x - dy, y - dx) != 32
+            require(a != b)?
+            let old = dx
+            dx = if a { dy } else { -dy }; dy = if a { old } else { -old }
+        } else { require(c == 124 || c == 45)? }
+        x = x + dx; y = y + dy; steps = steps + 1
+    }
+    if part == 1 { letters } else { "$steps" }
+}
+
+test "19 path tracing preserves leading spaces" {
+    assert day19(" |\n A", 1)? == "A"
+    assert day19(" |\n A", 2)? == "2"
 }

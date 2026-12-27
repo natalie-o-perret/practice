@@ -1,7 +1,76 @@
 namespace aoc2022.day17.part01
 
+pub fn answer(source: str) -> str { day17(source, 1) }
+
 pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2022.runPart(17, 1)?
+        let source = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(source)
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
 }
+
+fn demand(ok: bool) { assert ok }
+fn low(a: i64, b: i64) -> i64 { if a < b { a } else { b } }
+fn high(a: i64, b: i64) -> i64 { if a > b { a } else { b } }
+fn byte(s: str, i: u64) -> i64 { s.byte(i).to_i64() }
+@derive(Copy, Eq, Hash)
+struct Point { x: i64, y: i64, z: i64 }
+fn point(x: i64, y: i64, z: i64) -> Point { Point { x, y, z } }
+fn shape(kind: u64) -> Vec<Point> {
+    if kind == 0 { [point(0,0,0),point(1,0,0),point(2,0,0),point(3,0,0)] }
+    else if kind == 1 { [point(1,0,0),point(0,1,0),point(1,1,0),point(2,1,0),point(1,2,0)] }
+    else if kind == 2 { [point(0,0,0),point(1,0,0),point(2,0,0),point(2,1,0),point(2,2,0)] }
+    else if kind == 3 { [point(0,0,0),point(0,1,0),point(0,2,0),point(0,3,0)] }
+    else { [point(0,0,0),point(1,0,0),point(0,1,0),point(1,1,0)] }
+}
+fn fits(occupied: Set<Point>, cells: Vec<Point>, x: i64, y: i64) -> bool {
+    for cell in cells { let q = point(x + cell.x, y + cell.y, 0); if q.x < 0 || q.x >= 7 || q.y <= 0 || occupied.contains(q) { return false } }
+    true
+}
+fn tower(s: str, count: i64) -> i64 {
+    let jets = s.trim(); demand(jets.len() > 0)
+    for i in 0..jets.len() { demand(byte(jets, i) == 60 || byte(jets, i) == 62) }
+    let occupied = Set.new<Point>()
+    let top: i64 = 0; let jet: u64 = 0; let rock: i64 = 0; let extra: i64 = 0
+    let seen = Map.new<str, Vec<i64>>()
+    let window: i64 = 64; let queries: Vec<i64> = []; let skipped = false
+    while rock < count {
+        let cells = shape((rock % 5).to_u64())
+        let x: i64 = 2; let y = top + 4; let lowest = y
+        while true {
+            lowest = low(lowest, y - 1)
+            let dx: i64 = if byte(jets, jet) == 60 { -1 } else { 1 }
+            jet = (jet + 1) % jets.len()
+            if fits(occupied, cells, x + dx, y) { x = x + dx }
+            if fits(occupied, cells, x, y - 1) { y = y - 1 }
+            else { for cell in cells { let q = point(x + cell.x, y + cell.y, 0); occupied.insert(q); top = high(top, q.y) }; break }
+        }
+        rock = rock + 1
+        if !skipped {
+            queries.push(lowest)
+            if top >= window {
+                let key = "${rock % 5},$jet:"
+                for yy in (top - window + 1).to_u64()..(top + 1).to_u64() {
+                    let bits: i64 = 0
+                    for xx in 0..7u64 { if occupied.contains(point(xx.to_i64(), yy.to_i64(), 0)) { bits = bits | (1i64 << xx.to_i64()) } }
+                    key.push("$bits,")
+                }
+                if seen.lookup(key) is .Some(previous) {
+                    let minquery: i64 = top
+                    for i in previous[2].to_u64()..queries.len() { minquery = low(minquery, queries[i]) }
+                    if minquery > previous[1] - window {
+                        let repeats = (count - rock) / (rock - previous[0])
+                        rock = rock + repeats * (rock - previous[0]); extra = extra + repeats * (top - previous[1]); skipped = true
+                    } else { window = window * 2; seen.clear(); queries.clear() }
+                } else { seen.insert(move key, [rock, top, queries.len().to_i64()]) }
+            }
+        }
+    }
+    top + extra
+}
+fn day17(s: str, part: u64) -> str { "${tower(s, if part == 1 { 2022 } else { 1000000000000 })}" }
+
+test "example 17 day 17 part 1" { assert answer(">>><<><>><<<>><>>><<<>>><<<><<<>><>><<>>\n") == "3068" }
+test "example 33 day 17 part 1" { assert answer("<\n") == "4448" }
+test "example 34 day 17 part 1" { assert answer(">\n") == "5256" }

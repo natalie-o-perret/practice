@@ -2,6 +2,124 @@ namespace aoc2018.day22.part01
 
 pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2018.runPart(22, 1)?
+        let source = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(source)
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+pub fn answer(source: str) -> str { day22(source, 1) }
+
+pub fn demand(ok: bool) { assert ok }
+
+pub fn byte(s: str, i: u64) -> u8 { s.byte(i) }
+
+pub fn slen(s: str) -> u64 { s.len() }
+
+pub fn text(s: str, a: u64, b: u64) -> str { s[a..b].clone() }
+
+pub fn number(s: str) -> i64 {
+    try { std.num.parse_i64(s)? } catch {
+        std.Malformed { .. } | std.Overflow { .. } => { demand(false); 0 },
+    }
+}
+
+pub fn natural(s: str) -> i64 {
+    demand(slen(s) > 0)
+    for i in 0..slen(s) { demand(byte(s, i) >= 48 && byte(s, i) <= 57) }
+    number(s)
+}
+
+pub fn lines(s: str) -> Vec<str> { s.lines().map { x => x.trim() }.filter { x => !x.is_empty() } }
+
+@derive(Copy, Eq)
+pub struct Node { score: i64, dist: i64, size: i64, x: i64, y: i64, z: i64 }
+
+pub fn before(a: Node, b: Node) -> bool {
+    if a.score != b.score { a.score < b.score }
+    else if a.dist != b.dist { a.dist < b.dist }
+    else { a.size < b.size }
+}
+
+pub fn heap_push(mut heap: Vec<Node>, n: Node) {
+    heap.push(n)
+    let i = heap.len() - 1
+    while i > 0 && before(heap[i], heap[(i - 1) / 2]) {
+        let parent = (i - 1) / 2
+        let t = heap[parent]
+        heap[parent] = heap[i]
+        heap[i] = t
+        i = parent
+    }
+}
+
+pub fn heap_pop(mut heap: Vec<Node>) -> Node {
+    let result = heap[0]
+    let last = heap.pop()??Node { score: 0, dist: 0, size: 0, x: 0, y: 0, z: 0 }
+    if heap.len() > 0 {
+        heap[0] = last
+        let i = 0u64
+        let running = true
+        while running {
+            let child = i * 2 + 1
+            if child >= heap.len() { running = false }
+            else {
+                if child + 1 < heap.len() && before(heap[child + 1], heap[child]) { child = child + 1 }
+                if before(heap[child], heap[i]) {
+                    let t = heap[i]
+                    heap[i] = heap[child]
+                    heap[child] = t
+                    i = child
+                } else { running = false }
+            }
+        }
+    }
+    result
+}
+
+pub fn erosion(mut cache: Map<str, i64>, x: i64, y: i64, depth: i64, tx: i64, ty: i64) -> i64 {
+    let pending: Vec<Vec<i64>> = [[x, y]]
+    while pending.len() > 0 {
+        let last = pending.len() - 1; let a = pending[last][0]; let b = pending[last][1]; let key = "$a,$b"
+        if cache.contains(key) { let _ignored = pending.pop()??[] }
+        else {
+            let geo = -1i64
+            if (a == 0 && b == 0) || (a == tx && b == ty) { geo = 0 }
+            else if b == 0 { geo = a * 16807 }
+            else if a == 0 { geo = b * 48271 }
+            else if !cache.contains("${a - 1},$b") { pending.push([a - 1, b]) }
+            else if !cache.contains("$a,${b - 1}") { pending.push([a, b - 1]) }
+            else { geo = cache.lookup("${a - 1},$b").unwrap_or(0) * cache.lookup("$a,${b - 1}").unwrap_or(0) }
+            if geo >= 0 { cache.insert(key, (geo + depth) % 20183); let _ignored = pending.pop()??[] }
+        }
+    }
+    cache.lookup("$x,$y").unwrap_or(0) % 3
+}
+
+pub fn day22(s: str, part: u64) -> str {
+    let rows = lines(s); demand(rows.len() == 2 && rows[0].starts_with("depth: ") && rows[1].starts_with("target: "))
+    let depth = natural(text(rows[0], 7, slen(rows[0]))); let f = text(rows[1], 8, slen(rows[1])).split(","); demand(f.len() == 2)
+    let tx = natural(f[0]); let ty = natural(f[1]); let cache: Map<str, i64> = Map.new(); let risk = 0i64
+    for y in 0..ty.to_u64() + 1 { for x in 0..tx.to_u64() + 1 { risk = risk + erosion(mut cache, x.to_i64(), y.to_i64(), depth, tx, ty) } }
+    if part == 1 { return "$risk" }
+    demand(depth % 3 != 1)
+    let distances: Map<str, i64> = Map.new(); distances.insert("0,0,1", 0)
+    let heap: Vec<Node> = []; heap_push(mut heap, Node { score: 0, dist: 0, size: 0, x: 0, y: 0, z: 1 })
+    while heap.len() > 0 {
+        let n = heap_pop(mut heap); let time = n.score; let x = n.x; let y = n.y; let tool = n.z
+        if time == distances.lookup("$x,$y,$tool").unwrap_or(-1) {
+            if x == tx && y == ty && tool == 1 { return "$time" }
+            let terrain = erosion(mut cache, x, y, depth, tx, ty)
+            let options: Vec<Vec<i64>> = [[x, y, 3 - terrain - tool, 7], [x - 1, y, tool, 1], [x + 1, y, tool, 1], [x, y - 1, tool, 1], [x, y + 1, tool, 1]]
+            for option in options {
+                let nx = option[0]; let ny = option[1]; let nt = option[2]; let cost = time + option[3]
+                if nx >= 0 && ny >= 0 && erosion(mut cache, nx, ny, depth, tx, ty) != nt {
+                    let key = "$nx,$ny,$nt"
+                    if cost < distances.lookup(key).unwrap_or(9223372036854775807i64) { distances.insert(key, cost); heap_push(mut heap, Node { score: cost, dist: 0, size: 0, x: nx, y: ny, z: nt }) }
+                }
+            }
+        }
+    }
+    demand(false)
+    ""
 }

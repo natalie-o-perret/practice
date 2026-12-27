@@ -2,6 +2,67 @@ namespace aoc2021.day20.part02
 
 pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2021.runPart(20, 2)?
+        let source = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(source)
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+pub fn answer(source: str) -> str {
+    demand(!source.trim().is_empty())
+    "${day20(source, 2)}"
+}
+
+fn demand(ok: bool) { assert ok }
+
+fn lines(s: str) -> Vec<str> { s.lines().map { row => row.trim() }.filter { row => !row.is_empty() } }
+
+fn ints(n: u64, value: i64) -> Vec<i64> {
+    let result: Vec<i64> = []
+    for i in 0..n { result.push(value) }
+    result
+}
+
+fn day20(s: str, part: u64) -> i64 {
+    let rows = lines(s)
+    demand(rows.len() >= 2 && rows[0].len() == 512)
+    let algorithm = rows[0].clone()
+    for i in 0..algorithm.len() { demand(algorithm.byte(i) == 35 || algorithm.byte(i) == 46) }
+    let w = rows[1].len()
+    let h = rows.len() - 1
+    let image = ints(w * h, 0)
+    for y in 0..h {
+        demand(rows[y + 1].len() == w)
+        for x in 0..w {
+            let c = rows[y + 1].byte(x)
+            demand(c == 35 || c == 46)
+            image[y * w + x] = if c == 35 { 1 } else { 0 }
+        }
+    }
+    let background: i64 = 0
+    for step in 0..(if part == 1 { 2u64 } else { 50u64 }) {
+        let next = ints((w + 2) * (h + 2), 0)
+        for y in 0..h + 2 { for x in 0..w + 2 {
+            let index: u64 = 0
+            for dy in 0..3 { for dx in 0..3 {
+                let xx = x.to_i64() + dx.to_i64() - 2
+                let yy = y.to_i64() + dy.to_i64() - 2
+                let bit = if xx >= 0 && yy >= 0 && xx < w.to_i64() && yy < h.to_i64() { image[yy.to_u64() * w + xx.to_u64()] } else { background }
+                index = index * 2 + bit.to_u64()
+            } }
+            next[y * (w + 2) + x] = if algorithm.byte(index) == 35 { 1 } else { 0 }
+        } }
+        background = if algorithm.byte(if background == 0 { 0 } else { 511 }) == 35 { 1 } else { 0 }
+        image = move next
+        w = w + 2
+        h = h + 2
+    }
+    demand(background == 0)
+    let total: i64 = 0
+    for n in image { total = total + n }
+    total
+}
+
+test "day 20 example 23" {
+    assert answer("................################................################................################................################................################................################................################................################................################................################................################................################................################................################................################................################\n\n#..\n.##\n#.#\n") == "5"
 }

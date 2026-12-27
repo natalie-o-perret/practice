@@ -2,6 +2,89 @@ namespace aoc2021.day21.part01
 
 pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2021.runPart(21, 1)?
+        let source = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(source)
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+pub fn answer(source: str) -> str {
+    demand(!source.trim().is_empty())
+    "${day21(source, 1)}"
+}
+
+fn demand(ok: bool) { assert ok }
+
+fn low(a: i64, b: i64) -> i64 { if a < b { a } else { b } }
+
+fn high(a: i64, b: i64) -> i64 { if a > b { a } else { b } }
+
+fn number(s: str) -> i64 {
+    try { std.num.parse_i64(s)? } catch {
+        std.Malformed { .. } | std.Overflow { .. } => { demand(false); 0 },
+    }
+}
+
+fn lines(s: str) -> Vec<str> { s.lines().map { row => row.trim() }.filter { row => !row.is_empty() } }
+
+fn ints(n: u64, value: i64) -> Vec<i64> {
+    let result: Vec<i64> = []
+    for i in 0..n { result.push(value) }
+    result
+}
+
+@derive(Copy)
+struct Wins { first: i64, second: i64 }
+
+fn universes(p: u64, q: u64, a: u64, b: u64, mut memo: Map<u64, Wins>) -> Wins {
+    if b >= 21 { return Wins { first: 0, second: 1 } }
+    let key = ((p * 11 + q) * 21 + a) * 21 + b
+    if memo.lookup(key) is .Some(w) { return w }
+    let frequencies: Vec<i64> = [1, 3, 6, 7, 6, 3, 1]
+    let first: i64 = 0
+    let second: i64 = 0
+    for i in 0..7 {
+        let position = (p + i + 2) % 10 + 1
+        let w = universes(q, position, b, a + position, mut memo)
+        first = first + w.second * frequencies[i]
+        second = second + w.first * frequencies[i]
+    }
+    let result = Wins { first, second }
+    memo.insert(key, result)
+    result
+}
+
+fn day21(s: str, part: u64) -> i64 {
+    let rows = lines(s)
+    demand(rows.len() == 2)
+    let positions = ints(2, 0)
+    for i in 0..2 {
+        let player = i + 1
+        let prefix = "Player $player starting position: "
+        demand(rows[i].starts_with(prefix))
+        positions[i] = number(rows[i][prefix.len()..rows[i].len()])
+        demand(positions[i] >= 1 && positions[i] <= 10)
+    }
+    if part == 2 {
+        let memo = Map.new<u64, Wins>()
+        let w = universes(positions[0].to_u64(), positions[1].to_u64(), 0, 0, mut memo)
+        return high(w.first, w.second)
+    }
+    let scores = ints(2, 0)
+    let die: i64 = 1
+    let rolls: i64 = 0
+    let turn: u64 = 0
+    while scores[0] < 1000 && scores[1] < 1000 {
+        let movement: i64 = 0
+        for i in 0..3 { movement = movement + die; die = die % 100 + 1 }
+        rolls = rolls + 3
+        positions[turn] = (positions[turn] + movement - 1) % 10 + 1
+        scores[turn] = scores[turn] + positions[turn]
+        turn = 1 - turn
+    }
+    low(scores[0], scores[1]) * rolls
+}
+
+test "day 21 example 24" {
+    assert answer("Player 1 starting position: 4\nPlayer 2 starting position: 8\n") == "739785"
 }

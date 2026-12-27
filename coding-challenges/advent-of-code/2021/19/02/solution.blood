@@ -2,6 +2,132 @@ namespace aoc2021.day19.part02
 
 pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2021.runPart(19, 2)?
+        let source = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(source)
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+pub fn answer(source: str) -> str {
+    demand(!source.trim().is_empty())
+    "${day19(source, 2)}"
+}
+
+fn demand(ok: bool) { assert ok }
+
+fn high(a: i64, b: i64) -> i64 { if a > b { a } else { b } }
+
+fn abs(a: i64) -> i64 { if a < 0 { -a } else { a } }
+
+fn number(s: str) -> i64 {
+    try { std.num.parse_i64(s)? } catch {
+        std.Malformed { .. } | std.Overflow { .. } => { demand(false); 0 },
+    }
+}
+
+fn lines(s: str) -> Vec<str> { s.lines().map { row => row.trim() }.filter { row => !row.is_empty() } }
+
+fn nums(s: str, sep: str) -> Vec<i64> {
+    let result: Vec<i64> = []
+    for f in s.trim().split(sep) { result.push(number(f.trim())) }
+    result
+}
+
+fn ints(n: u64, value: i64) -> Vec<i64> {
+    let result: Vec<i64> = []
+    for i in 0..n { result.push(value) }
+    result
+}
+
+@derive(Copy, Eq, Hash)
+struct Point { x: i64, y: i64, z: i64 }
+
+fn point(x: i64, y: i64) -> Point { Point { x, y, z: 0 } }
+
+fn add(a: Point, b: Point) -> Point { Point { x: a.x + b.x, y: a.y + b.y, z: a.z + b.z } }
+
+fn sub(a: Point, b: Point) -> Point { Point { x: a.x - b.x, y: a.y - b.y, z: a.z - b.z } }
+
+fn coordinate(p: Point, axis: u64) -> i64 { if axis == 0 { p.x } else { if axis == 1 { p.y } else { p.z } } }
+
+fn rotate(p: Point, a: u64, b: u64, sa: i64, sb: i64) -> Point {
+    let c = 3 - a - b
+    let inversions: u64 = (if a > b { 1 } else { 0 }) + (if a > c { 1 } else { 0 }) + (if b > c { 1 } else { 0 })
+    let parity: i64 = if inversions % 2 == 0 { 1 } else { -1 }
+    Point { x: coordinate(p, a) * sa, y: coordinate(p, b) * sb, z: coordinate(p, c) * parity * sa * sb }
+}
+
+fn day19(s: str, part: u64) -> i64 {
+    let scanners: Vec<Vec<Point>> = []
+    let identifiers = Set.new<i64>()
+    for row in lines(s) {
+        if row.starts_with("--- scanner ") && row.ends_with(" ---") {
+            let id = number(row[12..row.len() - 4])
+            demand(id >= 0 && identifiers.insert(id))
+            let empty: Vec<Point> = []
+            scanners.push(move empty)
+        } else {
+            demand(scanners.len() > 0)
+            let f = nums(row, ",")
+            demand(f.len() == 3)
+            let p = Point { x: f[0], y: f[1], z: f[2] }
+            let index = scanners.len() - 1
+            demand(!scanners[index].contains(p))
+            scanners[index].push(p)
+        }
+    }
+    demand(scanners.len() > 0)
+    for scanner in scanners { demand(scanner.len() > 0) }
+    let beacons = Set.new<Point>()
+    for p in scanners[0] { beacons.insert(p) }
+    let positions: Vec<Point> = [point(0, 0)]
+    let done = ints(scanners.len(), 0)
+    done[0] = 1
+    let remaining = scanners.len() - 1
+    while remaining > 0 {
+        let progress = false
+        for i in 1..scanners.len() {
+            if done[i] == 0 {
+                let found = false
+                let offset = point(0, 0)
+                let transformed: Vec<Point> = []
+                for a in 0..3 { for b in 0..3 {
+                    if a != b {
+                        for signs in 0..4 {
+                            if !found {
+                                let sa: i64 = if signs % 2 == 0 { -1 } else { 1 }
+                                let sb: i64 = if signs / 2 == 0 { -1 } else { 1 }
+                                let rotated: Vec<Point> = []
+                                for p in scanners[i] { rotated.push(rotate(p, a, b, sa, sb)) }
+                                let counts = Map.new<Point, i64>()
+                                for p in beacons.items_view() { for q in rotated {
+                                    let d = sub(p, q)
+                                    let n = (counts.lookup(d) ?? 0) + 1
+                                    counts.insert(d, n)
+                                    if n >= 12 { offset = d; found = true }
+                                } }
+                                if found { transformed = move rotated }
+                            }
+                        }
+                    }
+                } }
+                if found {
+                    for p in transformed { beacons.insert(add(p, offset)) }
+                    positions.push(offset)
+                    done[i] = 1
+                    remaining = remaining - 1
+                    progress = true
+                }
+            }
+        }
+        demand(progress)
+    }
+    if part == 1 { return beacons.len().to_i64() }
+    let best: i64 = 0
+    for a in positions { for b in positions { let d = sub(a, b); best = high(best, abs(d.x) + abs(d.y) + abs(d.z)) } }
+    best
+}
+
+test "day 19 example 22" {
+    assert answer("--- scanner 0 ---\n0,0,0\n1,1,1\n2,4,8\n3,9,4\n4,16,18\n5,8,10\n6,2,9\n7,15,21\n8,13,6\n9,13,16\n10,15,11\n11,2,20\n\n--- scanner 1 ---\n-100,50,-20\n-99,51,-19\n-98,54,-12\n-97,59,-16\n-96,66,-2\n-95,58,-10\n-94,52,-11\n-93,65,1\n-92,63,-14\n-91,63,-4\n-90,65,-9\n-89,52,0\n") == "170"
 }

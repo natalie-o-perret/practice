@@ -1,7 +1,111 @@
 namespace aoc2020.day21.part02
 
-pub fn main() fails { std.Malformed, std.Overflow, std.sys.IoError, aoc2020.Unsupported } {
+pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2020.runPart(21, 2)?
+        let input = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(input)?
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
+    }
+}
+
+pub fn answer(source: str) -> str fails { std.Malformed } {
+    day21(source, 2)?
+}
+
+pub fn day21(source: str, part: u64) -> str fails { std.Malformed } {
+    let foods: Vec<Vec<str>> = []
+    let allergens: Vec<str> = []
+    let ingredients: Vec<str> = []
+    let possible = Map.new<str, Vec<str>>()
+    for row in rows(source)? {
+        let f = row.split(" (contains ")
+        require(f.len() == 2 && f[1].ends_with(")"))?
+        let food = words(f[0])
+        let seen = Set.new<str>()
+        for name in food {
+            require(lower(name) && seen.insert(name.clone()))?
+            if !ingredients.contains(name) { ingredients.push(name.clone()) }
+        }
+        require(!food.is_empty())?
+        let tail = f[1][0..f[1].len()-1].clone()
+        let als = tail.split(", ")
+        let unique = Set.new<str>()
+        for name in als {
+            require(lower(name) && unique.insert(name.clone()))?
+            if !allergens.contains(name) { allergens.push(name.clone()); possible.insert(name.clone(), food.clone()) }
+            else {
+                let cs = possible.get(name) ?? []
+                cs.retain { ingredient => food.contains(ingredient) }
+                possible.insert(name.clone(), move cs)
+            }
+        }
+        foods.push(food.clone())
+    }
+    allergens.sort()
+    let candidates: Vec<Vec<u64>> = []
+    for allergen in allergens {
+        let cs: Vec<u64> = []
+        let ps = possible.get(allergen) ?? []
+        for i in 0..ingredients.len() { if ps.contains(ingredients[i]) { cs.push(i) } }
+        candidates.push(move cs)
+    }
+    let selected = assignment(candidates, ingredients.len())?
+    let dangerous: Vec<str> = []
+    for i in selected { dangerous.push(ingredients[i].clone()) }
+    if part == 2 { return std.text.join(dangerous, ",") }
+    let total: u64 = 0
+    for food in foods { for ingredient in food { if !dangerous.contains(ingredient) { total = total+1 } } }
+    "$total"
+}
+
+pub fn require(ok: bool) fails { std.Malformed } {
+    if !ok { fail std.Malformed { at: 0 } }
+}
+
+pub fn lower(s: str) -> bool {
+    if s.is_empty() { return false }
+    for c in s.chars() { if c < 97 || c > 122 { return false } }
+    true
+}
+
+pub fn rows(source: str) -> Vec<str> fails { std.Malformed } {
+    let result = source.trim().lines().map { line => line.trim() }
+    require(!result.is_empty())?
+    for row in result { require(!row.is_empty())? }
+    result
+}
+
+pub fn words(source: str) -> Vec<str> {
+    source.replace("\n", " ").replace("\t", " ").split(" ").filter { s => !s.is_empty() }
+}
+
+pub fn assignment(candidates: Vec<Vec<u64>>, count: u64) -> Vec<u64> fails { std.Malformed } {
+    let selected = Vec.filled(candidates.len(), count)
+    let used = Vec.filled(count, false)
+    let solutions: Vec<Vec<u64>> = []
+    assign_search(candidates, mut selected, mut used, count, mut solutions)
+    require(solutions.len() == 1)?
+    solutions[0].clone()
+}
+
+fn assign_search(candidates: Vec<Vec<u64>>, mut selected: Vec<u64>, mut used: Vec<bool>, count: u64, mut solutions: Vec<Vec<u64>>) {
+    if solutions.len() > 1 { return }
+    let best = selected.len()
+    let least = count + 1
+    for i in 0..selected.len() {
+        if selected[i] != count { continue }
+        let available: u64 = 0
+        for j in candidates[i] { if !used[j] { available = available + 1 } }
+        if available < least { least = available; best = i }
+    }
+    if best == selected.len() { solutions.push(selected.clone()); return }
+    for j in candidates[best] {
+        if used[j] { continue }
+        selected[best] = j
+        used[j] = true
+        assign_search(candidates, mut selected, mut used, count, mut solutions)
+        used[j] = false
+        selected[best] = count
+        if solutions.len() > 1 { return }
     }
 }

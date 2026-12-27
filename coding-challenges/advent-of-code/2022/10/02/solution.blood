@@ -1,7 +1,51 @@
 namespace aoc2022.day10.part02
 
+pub fn answer(source: str) -> str { day10(source, 2) }
+
 pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2022.runPart(10, 2)?
+        let source = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(source)
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
 }
+
+fn demand(ok: bool) { assert ok }
+fn abs(a: i64) -> i64 { if a < 0 { -a } else { a } }
+fn number(s: str) -> i64 {
+    try { std.num.parse_i64(s)? } catch {
+        std.Malformed { .. } | std.Overflow { .. } => { demand(false); 0 },
+    }
+}
+fn rows(s: str) -> Vec<str> {
+    let out: Vec<str> = []
+    for row in s.lines() { if !row.trim().is_empty() { out.push(row.trim()) } }
+    out
+}
+fn words(s: str) -> Vec<str> {
+    let out: Vec<str> = []
+    for word in s.replace("\t", " ").split(" ") { if !word.is_empty() { out.push(word.clone()) } }
+    out
+}
+fn day10(s: str, part: u64) -> str {
+    let x: i64 = 1; let cycle: i64 = 0; let signal: i64 = 0
+    let pixels = ""
+    let lines = rows(s)
+    for line in lines {
+        let f = words(line)
+        demand((f.len() == 1 && f[0] == "noop") || (f.len() == 2 && f[0] == "addx"))
+        let ticks: u64 = if f[0] == "noop" { 1 } else { 2 }
+        for j in 0..ticks {
+            if cycle > 0 && cycle % 40 == 0 { pixels.push("\n") }
+            pixels.push(if abs(cycle % 40 - x) <= 1 { "#" } else { "." })
+            cycle = cycle + 1
+            if cycle <= 220 && (cycle - 20) % 40 == 0 { signal = signal + cycle * x }
+        }
+        if ticks == 2 { x = x + number(f[1]) }
+    }
+    if part == 1 { "$signal" } else { pixels }
+}
+
+test "example 10 day 10 part 2" { assert answer("addx 2\nnoop\naddx -1\nnoop\n") == "#####." }
+test "example 27 day 10 part 2" { assert answer("noop\nnoop\nnoop\nnoop\nnoop\nnoop\nnoop\nnoop\nnoop\nnoop\nnoop\nnoop\nnoop\nnoop\nnoop\nnoop\nnoop\nnoop\nnoop\nnoop\nnoop\nnoop\nnoop\nnoop\nnoop\nnoop\nnoop\nnoop\nnoop\nnoop\nnoop\nnoop\nnoop\nnoop\nnoop\nnoop\nnoop\nnoop\nnoop\nnoop\nnoop\nnoop\nnoop\nnoop\nnoop\nnoop\nnoop\nnoop\nnoop\nnoop\nnoop\nnoop\nnoop\nnoop\nnoop\nnoop\nnoop\nnoop\nnoop\nnoop\nnoop\nnoop\nnoop\nnoop\nnoop\nnoop\nnoop\nnoop\nnoop\nnoop\nnoop\nnoop\nnoop\nnoop\nnoop\nnoop\nnoop\nnoop\nnoop\nnoop\n") == "###.....................................\n###....................................." }
+test "edge 7 day 10" { assert answer("noop") == "#" }

@@ -1,0 +1,248 @@
+namespace aoc2024
+
+test "day 01 local answers and carriage returns" {
+    let source = "1 3\n2 2\n3 3\n"
+    assert day01.part01.answer(source)? == "2"
+    assert day01.part01.answer(source.replace("\n", "\r\n"))? == "2"
+    assert solve(source, 1, 1)? == "2"
+    assert day01.part02.answer(source)? == "8"
+    assert day01.part02.answer(source.replace("\n", "\r\n"))? == "8"
+    assert solve(source, 1, 2)? == "8"
+}
+
+test "day 02 local answers and carriage returns" {
+    let source = "1 2 3\n3 2 1\n1 5 6\n1 2 7 3\n1 1\n"
+    assert day02.part01.answer(source)? == "2"
+    assert day02.part01.answer(source.replace("\n", "\r\n"))? == "2"
+    assert solve(source, 2, 1)? == "2"
+    assert day02.part02.answer(source)? == "5"
+    assert day02.part02.answer(source.replace("\n", "\r\n"))? == "5"
+    assert solve(source, 2, 2)? == "5"
+}
+
+test "day 03 local answers and carriage returns" {
+    let source = "mul(2,3)don't()mul(5,4)do()mul(3,7)mul(1000,2)"
+    assert day03.part01.answer(source) == "47"
+    assert day03.part01.answer(source.replace("\n", "\r\n")) == "47"
+    assert solve(source, 3, 1)? == "47"
+    assert day03.part02.answer(source) == "27"
+    assert day03.part02.answer(source.replace("\n", "\r\n")) == "27"
+    assert solve(source, 3, 2)? == "27"
+}
+
+test "day 04 local answers and carriage returns" {
+    let source = "XMAS...\nMM.....\nA.A....\nS..S...\n....M.S\n.....A.\n....M.S\n"
+    assert day04.part01.answer(source) == "3"
+    assert day04.part01.answer(source.replace("\n", "\r\n")) == "3"
+    assert solve(source, 4, 1)? == "3"
+    assert day04.part02.answer(source) == "1"
+    assert day04.part02.answer(source.replace("\n", "\r\n")) == "1"
+    assert solve(source, 4, 2)? == "1"
+}
+
+test "day 05 local answers and carriage returns" {
+    let source = "1|2\n2|3\n\n1,2,3\n3,1,2\n2,3,1\n"
+    assert day05.part01.answer(source)? == "2"
+    assert day05.part01.answer(source.replace("\n", "\r\n"))? == "2"
+    assert solve(source, 5, 1)? == "2"
+    assert day05.part02.answer(source)? == "4"
+    assert day05.part02.answer(source.replace("\n", "\r\n"))? == "4"
+    assert solve(source, 5, 2)? == "4"
+}
+
+test "day 06 local answers and carriage returns" {
+    let source = "......\n.#..#.\n.....#\n.^.#..\n#.....\n...#..\n"
+    assert day06.part01.answer(source) == "8"
+    assert day06.part01.answer(source.replace("\n", "\r\n")) == "8"
+    assert solve(source, 6, 1)? == "8"
+    assert day06.part02.answer(source) == "2"
+    assert day06.part02.answer(source.replace("\n", "\r\n")) == "2"
+    assert solve(source, 6, 2)? == "2"
+}
+
+test "day 07 local answers and carriage returns" {
+    let source = "10: 5 5\n15: 1 5\n20: 2 3 4\n123: 1 2 3\n7: 9 9\n"
+    assert day07.part01.answer(source)? == "30"
+    assert day07.part01.answer(source.replace("\n", "\r\n"))? == "30"
+    assert solve(source, 7, 1)? == "30"
+    assert day07.part02.answer(source)? == "168"
+    assert day07.part02.answer(source.replace("\n", "\r\n"))? == "168"
+    assert solve(source, 7, 2)? == "168"
+}
+
+test "day 08 local answers and carriage returns" {
+    let source = "A....\n.....\n..A..\n.....\n....A\n"
+    assert day08.part01.answer(source) == "2"
+    assert day08.part01.answer(source.replace("\n", "\r\n")) == "2"
+    assert solve(source, 8, 1)? == "2"
+    assert day08.part02.answer(source) == "5"
+    assert day08.part02.answer(source.replace("\n", "\r\n")) == "5"
+    assert solve(source, 8, 2)? == "5"
+}
+
+test "day 09 local answers and carriage returns" {
+    let source = "2333133121414131402\n"
+    assert day09.part01.answer(source) == "1928"
+    assert day09.part01.answer(source.replace("\n", "\r\n")) == "1928"
+    assert solve(source, 9, 1)? == "1928"
+    assert day09.part02.answer(source) == "2858"
+    assert day09.part02.answer(source.replace("\n", "\r\n")) == "2858"
+    assert solve(source, 9, 2)? == "2858"
+}
+
+test "day 10 local answers and carriage returns" {
+    let source = "89010123\n78121874\n87430965\n96549874\n45678903\n32019012\n01329801\n10456732\n"
+    assert day10.part01.answer(source) == "36"
+    assert day10.part01.answer(source.replace("\n", "\r\n")) == "36"
+    assert solve(source, 10, 1)? == "36"
+    assert day10.part02.answer(source) == "81"
+    assert day10.part02.answer(source.replace("\n", "\r\n")) == "81"
+    assert solve(source, 10, 2)? == "81"
+}
+
+test "day 11 local answers and carriage returns" {
+    let source = "125 17\n"
+    assert day11.part01.answer(source) == "55312"
+    assert day11.part01.answer(source.replace("\n", "\r\n")) == "55312"
+    assert solve(source, 11, 1)? == "55312"
+    assert day11.part02.answer(source) == "65601038650482"
+    assert day11.part02.answer(source.replace("\n", "\r\n")) == "65601038650482"
+    assert solve(source, 11, 2)? == "65601038650482"
+}
+
+test "day 12 local answers and carriage returns" {
+    let source = "AAAA\nBBCD\nBBCC\nEEEC\n"
+    assert day12.part01.answer(source) == "140"
+    assert day12.part01.answer(source.replace("\n", "\r\n")) == "140"
+    assert solve(source, 12, 1)? == "140"
+    assert day12.part02.answer(source) == "80"
+    assert day12.part02.answer(source.replace("\n", "\r\n")) == "80"
+    assert solve(source, 12, 2)? == "80"
+}
+
+test "day 13 local answers and carriage returns" {
+    let source = "Button A: X+1, Y+0\nButton B: X+0, Y+1\nPrize: X=2, Y=3\n"
+    assert day13.part01.answer(source)? == "9"
+    assert day13.part01.answer(source.replace("\n", "\r\n"))? == "9"
+    assert solve(source, 13, 1)? == "9"
+    assert day13.part02.answer(source)? == "40000000000009"
+    assert day13.part02.answer(source.replace("\n", "\r\n"))? == "40000000000009"
+    assert solve(source, 13, 2)? == "40000000000009"
+}
+
+test "day 14 local answers and carriage returns" {
+    let source = "p=57,54 v=-1,-2\np=49,41 v=0,0\np=43,27 v=1,2\np=58,48 v=-1,-1\np=48,35 v=0,1\np=42,56 v=1,-2\np=57,42 v=-1,0\np=51,28 v=0,2\np=45,49 v=1,-1\np=57,36 v=-1,1\np=1,1 v=0,0\np=99,100 v=0,0\n"
+    assert day14.part01.answer(source)? == "48"
+    assert day14.part01.answer(source.replace("\n", "\r\n"))? == "48"
+    assert solve(source, 14, 1)? == "48"
+    assert day14.part02.answer(source)? == "7"
+    assert day14.part02.answer(source.replace("\n", "\r\n"))? == "7"
+    assert solve(source, 14, 2)? == "7"
+}
+
+test "day 15 local answers and carriage returns" {
+    let source = "#####\n#@O.#\n#####\n\n>>\n"
+    assert day15.part01.answer(source) == "103"
+    assert day15.part01.answer(source.replace("\n", "\r\n")) == "103"
+    assert solve(source, 15, 1)? == "103"
+    assert day15.part02.answer(source) == "105"
+    assert day15.part02.answer(source.replace("\n", "\r\n")) == "105"
+    assert solve(source, 15, 2)? == "105"
+}
+
+test "day 16 local answers and carriage returns" {
+    let source = "#######\n#.....#\n#S#.#E#\n#.....#\n#######\n"
+    assert day16.part01.answer(source) == "3006"
+    assert day16.part01.answer(source.replace("\n", "\r\n")) == "3006"
+    assert solve(source, 16, 1)? == "3006"
+    assert day16.part02.answer(source) == "12"
+    assert day16.part02.answer(source.replace("\n", "\r\n")) == "12"
+    assert solve(source, 16, 2)? == "12"
+}
+
+test "day 17 local answers and carriage returns" {
+    let source = "Register A: 2024\nRegister B: 0\nRegister C: 0\n\nProgram: 0,3,5,4,3,0\n"
+    assert day17.part01.answer(source)? == "5,7,3,0"
+    assert day17.part01.answer(source.replace("\n", "\r\n"))? == "5,7,3,0"
+    assert solve(source, 17, 1)? == "5,7,3,0"
+    assert day17.part02.answer(source)? == "117440"
+    assert day17.part02.answer(source.replace("\n", "\r\n"))? == "117440"
+    assert solve(source, 17, 2)? == "117440"
+}
+
+test "day 18 local answers and carriage returns" {
+    let source = "1,0\n0,1\n"
+    assert day18.part01.answer(source)? == "-1"
+    assert day18.part01.answer(source.replace("\n", "\r\n"))? == "-1"
+    assert solve(source, 18, 1)? == "-1"
+    assert day18.part02.answer(source)? == "0,1"
+    assert day18.part02.answer(source.replace("\n", "\r\n"))? == "0,1"
+    assert solve(source, 18, 2)? == "0,1"
+}
+
+test "day 19 local answers and carriage returns" {
+    let source = "a, aa\n\naaa\nb\n"
+    assert day19.part01.answer(source) == "1"
+    assert day19.part01.answer(source.replace("\n", "\r\n")) == "1"
+    assert solve(source, 19, 1)? == "1"
+    assert day19.part02.answer(source) == "3"
+    assert day19.part02.answer(source.replace("\n", "\r\n")) == "3"
+    assert solve(source, 19, 2)? == "3"
+}
+
+test "day 20 local answers and carriage returns" {
+    let source = "S......................................................\n######################################################.\nE......................................................\n"
+    assert day20.part01.answer(source) == "5"
+    assert day20.part01.answer(source.replace("\n", "\r\n")) == "5"
+    assert solve(source, 20, 1)? == "5"
+    assert day20.part02.answer(source) == "25"
+    assert day20.part02.answer(source.replace("\n", "\r\n")) == "25"
+    assert solve(source, 20, 2)? == "25"
+}
+
+test "day 21 local answers and carriage returns" {
+    let source = "029A\n980A\n179A\n456A\n379A\n"
+    assert day21.part01.answer(source)? == "126384"
+    assert day21.part01.answer(source.replace("\n", "\r\n"))? == "126384"
+    assert solve(source, 21, 1)? == "126384"
+    assert day21.part02.answer(source)? == "154115708116294"
+    assert day21.part02.answer(source.replace("\n", "\r\n"))? == "154115708116294"
+    assert solve(source, 21, 2)? == "154115708116294"
+}
+
+test "day 22 local answers and carriage returns" {
+    let source = "1\n2\n3\n2024\n"
+    assert day22.part01.answer(source)? == "37990510"
+    assert day22.part01.answer(source.replace("\n", "\r\n"))? == "37990510"
+    assert solve(source, 22, 1)? == "37990510"
+    assert day22.part02.answer(source)? == "23"
+    assert day22.part02.answer(source.replace("\n", "\r\n"))? == "23"
+    assert solve(source, 22, 2)? == "23"
+}
+
+test "day 23 local answers and carriage returns" {
+    let source = "ta-aa\naa-bb\nbb-ta\nbb-cc\ncc-dd\ndd-bb\n"
+    assert day23.part01.answer(source) == "1"
+    assert day23.part01.answer(source.replace("\n", "\r\n")) == "1"
+    assert solve(source, 23, 1)? == "1"
+    assert day23.part02.answer(source) == "aa,bb,ta"
+    assert day23.part02.answer(source.replace("\n", "\r\n")) == "aa,bb,ta"
+    assert solve(source, 23, 2)? == "aa,bb,ta"
+}
+
+test "day 24 local answers and carriage returns" {
+    let source = "x00: 1\nx01: 0\nx02: 1\nx03: 0\ny00: 0\ny01: 1\ny02: 1\ny03: 0\n\nx00 XOR y00 -> z01\nx00 AND y00 -> c01\nx01 XOR y01 -> g01\nx01 AND y01 -> p01\np01 XOR c01 -> z00\np01 AND c01 -> h01\ng01 OR h01 -> c02\nx02 XOR y02 -> g02\nx02 AND y02 -> p02\np02 XOR c02 -> z03\np02 AND c02 -> h02\ng02 OR h02 -> c03\nx03 XOR y03 -> p03\nx03 AND y03 -> g03\np03 XOR c03 -> z02\np03 AND c03 -> h03\ng03 OR h03 -> z04\n"
+    assert day24.part01.answer(source)? == "6"
+    assert day24.part01.answer(source.replace("\n", "\r\n"))? == "6"
+    assert solve(source, 24, 1)? == "6"
+    assert day24.part02.answer(source)? == "g01,g02,p01,p02,z00,z01,z02,z03"
+    assert day24.part02.answer(source.replace("\n", "\r\n"))? == "g01,g02,p01,p02,z00,z01,z02,z03"
+    assert solve(source, 24, 2)? == "g01,g02,p01,p02,z00,z01,z02,z03"
+}
+
+test "day 25 local answers and carriage returns" {
+    let source = "#####\n.#...\n.#...\n.#...\n.#...\n.#...\n.....\n\n#####\n#....\n#....\n#....\n#....\n#....\n.....\n\n.....\n.....\n.....\n.....\n.....\n#....\n#####\n\n.....\n.....\n.....\n.....\n.....\n.#...\n#####\n"
+    assert day25.part01.answer(source) == "2"
+    assert day25.part01.answer(source.replace("\n", "\r\n")) == "2"
+    assert solve(source, 25, 1)? == "2"
+}

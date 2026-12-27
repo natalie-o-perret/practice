@@ -2,6 +2,139 @@ namespace aoc2018.day24.part01
 
 pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2018.runPart(24, 1)?
+        let source = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(source)
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+pub fn answer(source: str) -> str { day24(source, 1) }
+
+pub fn demand(ok: bool) { assert ok }
+
+pub fn low(a: i64, b: i64) -> i64 { if a < b { a } else { b } }
+
+pub fn high(a: i64, b: i64) -> i64 { if a > b { a } else { b } }
+
+pub fn byte(s: str, i: u64) -> u8 { s.byte(i) }
+
+pub fn slen(s: str) -> u64 { s.len() }
+
+pub fn text(s: str, a: u64, b: u64) -> str { s[a..b].clone() }
+
+pub fn number(s: str) -> i64 {
+    try { std.num.parse_i64(s)? } catch {
+        std.Malformed { .. } | std.Overflow { .. } => { demand(false); 0 },
+    }
+}
+
+pub fn natural(s: str) -> i64 {
+    demand(slen(s) > 0)
+    for i in 0..slen(s) { demand(byte(s, i) >= 48 && byte(s, i) <= 57) }
+    number(s)
+}
+
+pub fn words(s: str) -> Vec<str> {
+    s.replace("\n", " ").replace("\r", " ").replace("\t", " ").split(" ").filter { x => !x.is_empty() }
+}
+
+pub fn lines(s: str) -> Vec<str> { s.lines().map { x => x.trim() }.filter { x => !x.is_empty() } }
+
+pub fn ints(n: u64, value: i64) -> Vec<i64> {
+    let out: Vec<i64> = []
+    for i in 0..n { out.push(value) }
+    out
+}
+
+pub struct Group { team: i64, units: i64, hp: i64, attack: i64, kind: str, initiative: i64, weak: Vec<str>, immune: Vec<str> }
+
+pub fn lower_word(s: str) -> bool {
+    if slen(s) == 0 { return false }
+    for i in 0..slen(s) { if byte(s, i) < 97 || byte(s, i) > 122 { return false } }
+    true
+}
+
+pub fn parse_armies(s: str) -> Vec<Group> {
+    let groups: Vec<Group> = []; let team = -1i64; let initiatives: Set<i64> = Set.new(); let teams: Set<i64> = Set.new()
+    for row in lines(s) {
+        if row == "Immune System:" { team = 0 }
+        else if row == "Infection:" { team = 1 }
+        else {
+            demand(team >= 0)
+            let sides = row.split(" with an attack that does "); demand(sides.len() == 2)
+            let head = sides[0].split(" hit points"); demand(head.len() == 2)
+            let counts = head[0].split(" units each with "); demand(counts.len() == 2)
+            let units = natural(counts[0]); let hp = natural(counts[1]); let tail = words(sides[1]); demand(tail.len() == 6 && tail[2] == "damage" && tail[3] == "at" && tail[4] == "initiative")
+            let attack = natural(tail[0]); let initiative = natural(tail[5])
+            demand(units > 0 && hp > 0 && attack > 0 && initiative > 0 && initiatives.insert(initiative))
+            let kind = tail[1].clone(); demand(lower_word(kind)); let weak: Vec<str> = []; let immune: Vec<str> = []
+            if slen(head[1]) > 0 {
+                demand(head[1].starts_with(" (") && head[1].ends_with(")"))
+                let traits = text(head[1], 2, slen(head[1]) - 1).split("; ")
+                for trait in traits {
+                    if trait.starts_with("weak to ") { for name in text(trait, 8, slen(trait)).split(", ") { weak.push(name.clone()) } }
+                    else { demand(trait.starts_with("immune to ")); for name in text(trait, 10, slen(trait)).split(", ") { immune.push(name.clone()) } }
+                }
+            }
+            for name in weak { demand(lower_word(name) && !immune.contains(name)) }
+            for name in immune { demand(lower_word(name)) }
+            teams.insert(team)
+            groups.push(Group { team: team, units: units, hp: hp, attack: attack, kind: kind, initiative: initiative, weak: weak, immune: immune })
+        }
+    }
+    demand(teams.len() == 2)
+    groups
+}
+
+pub fn army_power(g: Vec<Group>, units: Vec<i64>, i: u64, boost: i64) -> i64 { units[i] * (g[i].attack + if g[i].team == 0 { boost } else { 0i64 }) }
+
+pub fn army_damage(g: Vec<Group>, units: Vec<i64>, i: u64, j: u64, boost: i64) -> i64 {
+    if g[j].immune.contains(g[i].kind) { 0 } else { army_power(g, units, i, boost) * if g[j].weak.contains(g[i].kind) { 2i64 } else { 1i64 } }
+}
+
+pub fn army_fight(g: Vec<Group>, boost: i64) -> Vec<i64> {
+    let units: Vec<i64> = []; for group in g { units.push(group.units) }
+    loop {
+        let teams: Set<i64> = Set.new(); let total = 0i64; let winner = -1i64
+        for i in 0..g.len() { if units[i] > 0 { teams.insert(g[i].team); winner = g[i].team; total = total + units[i] } }
+        if teams.len() == 1 { return [winner, total] }
+        let chosen = ints(g.len(), 0); let processed = ints(g.len(), 0); let targets = ints(g.len(), -1)
+        for turn in 0..g.len() {
+            let actor = -1i64
+            for i in 0..g.len() { if units[i] > 0 && processed[i] == 0 { if actor < 0 || army_power(g, units, i, boost) > army_power(g, units, actor.to_u64(), boost) || (army_power(g, units, i, boost) == army_power(g, units, actor.to_u64(), boost) && g[i].initiative > g[actor.to_u64()].initiative) { actor = i.to_i64() } } }
+            if actor >= 0 {
+                let i = actor.to_u64(); processed[i] = 1; let target = -1i64
+                for j in 0..g.len() {
+                    if units[j] > 0 && chosen[j] == 0 && g[j].team != g[i].team && army_damage(g, units, i, j, boost) > 0 {
+                        if target < 0 { target = j.to_i64() }
+                        else {
+                            let k = target.to_u64(); let d = army_damage(g, units, i, j, boost); let old = army_damage(g, units, i, k, boost)
+                            if d > old || (d == old && (army_power(g, units, j, boost) > army_power(g, units, k, boost) || (army_power(g, units, j, boost) == army_power(g, units, k, boost) && g[j].initiative > g[k].initiative))) { target = j.to_i64() }
+                        }
+                    }
+                }
+                if target >= 0 { chosen[target.to_u64()] = 1; targets[i] = target }
+            }
+        }
+        let attacked = ints(g.len(), 0); let killed = 0i64
+        for turn in 0..g.len() {
+            let actor = -1i64
+            for i in 0..g.len() { if attacked[i] == 0 && (actor < 0 || g[i].initiative > g[actor.to_u64()].initiative) { actor = i.to_i64() } }
+            let i = actor.to_u64(); attacked[i] = 1
+            if targets[i] >= 0 { let j = targets[i].to_u64(); let loss = low(units[j], army_damage(g, units, i, j, boost) / g[j].hp); units[j] = units[j] - loss; killed = killed + loss }
+        }
+        if killed == 0 { return [-1, total] }
+    }
+}
+
+pub fn day24(s: str, part: u64) -> str {
+    let g = parse_armies(s)
+    if part == 1 { let result = army_fight(g, 0); demand(result[0] >= 0); return "${result[1]}" }
+    let maxunits = 0i64; let maxattack = 0i64; let maxhp = 0i64
+    for group in g { maxunits = high(maxunits, group.units); maxattack = high(maxattack, group.attack); if group.team == 1 { maxhp = high(maxhp, group.units * group.hp) } }
+    let bound = 1 + high(maxunits * maxattack, maxhp); let boost = 0i64
+    // Target selection is not monotonic in the boost, so test boosts in order.
+    while boost <= bound { let result = army_fight(g, boost); if result[0] == 0 { return "${result[1]}" }; boost = boost + 1 }
+    demand(false)
+    ""
 }

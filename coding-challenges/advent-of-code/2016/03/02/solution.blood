@@ -2,6 +2,48 @@ namespace aoc2016.day03.part02
 
 pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2016.runPart(3, 2)?
+        let input = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(input)
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+pub fn answer(source: str) -> str { day03(source, 2) }
+
+pub fn demand(ok: bool) requires ok {}
+pub fn number(s: str) -> i64 {
+    try { std.num.parse_i64(s)? } catch {
+        std.Malformed { .. } | std.Overflow { .. } => { demand(false); 0 },
+    }
+}
+pub fn natural(s: str) -> i64 {
+    demand(!s.is_empty())
+    for c in s.chars() { demand(c >= 48 && c <= 57) }
+    number(s)
+}
+pub fn words(s: str) -> Vec<str> { s.replace("\t", " ").split(" ").filter { x => !x.is_empty() } }
+pub fn lines(s: str) -> Vec<str> { s.lines().map { x => x.trim() }.filter { x => !x.is_empty() } }
+
+pub fn triangle(a: i64, b: i64, c: i64) -> i64 {
+    demand(a > 0 && b > 0 && c > 0)
+    if a + b > c && a + c > b && b + c > a { 1 } else { 0 }
+}
+pub fn day03(s: str, part: u64) -> str {
+    let rows = lines(s)
+    demand(!rows.is_empty() && (part == 1 || rows.len() % 3 == 0))
+    let a: Vec<i64> = []
+    for row in rows {
+        let w = words(row)
+        demand(w.len() == 3)
+        for v in w { a.push(natural(v)) }
+    }
+    let total: i64 = 0
+    if part == 1 {
+        for i in 0..a.len() / 3 { total = total + triangle(a[3*i], a[3*i+1], a[3*i+2]) }
+    } else {
+        for i in 0..a.len() / 9 {
+            for j in 0..3 { total = total + triangle(a[9*i+j], a[9*i+j+3], a[9*i+j+6]) }
+        }
+    }
+    "$total"
 }

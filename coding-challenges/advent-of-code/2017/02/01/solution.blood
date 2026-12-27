@@ -2,6 +2,50 @@ namespace aoc2017.day02.part01
 
 pub fn main() fails { std.Malformed, std.Overflow, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2017.runPart(2, 1)?
+        let source = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(source)?
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+pub fn answer(source: str) -> str fails { std.Malformed, std.Overflow } { "${day02(source, 1)?}" }
+
+fn require(ok: bool) fails { std.Malformed } { if !ok { fail std.Malformed { at: 0 } } }
+fn number(s: str) -> i64 fails { std.Malformed, std.Overflow } { std.num.parse_i64(s)? }
+fn words(s: str) -> Vec<str> {
+    s.replace("\t", " ").replace("\n", " ").replace("\r", " ").split(" ").filter { v => !v.is_empty() }
+}
+fn lines(s: str) -> Vec<str> { s.lines().map { v => v.trim() }.filter { v => !v.is_empty() } }
+fn nums(s: str) -> Vec<i64> fails { std.Malformed, std.Overflow } {
+    let out: Vec<i64> = []
+    for v in words(s) { out.push(number(v)?) }
+    out
+}
+
+fn day02(s: str, part: u64) -> i64 fails { std.Malformed, std.Overflow } {
+    let total: i64 = 0
+    let rows = lines(s)
+    require(!rows.is_empty())?
+    for row in rows {
+        let a = nums(row)?
+        require(!a.is_empty())?
+        a.sort()
+        require(a[0] > 0)?
+        if part == 1 { total = total + a[a.len() - 1] - a[0] }
+        else {
+            let found: u64 = 0
+            for i in 0..a.len() {
+                for j in i + 1..a.len() {
+                    if a[j] % a[i] == 0 { found = found + 1; total = total + a[j] / a[i] }
+                }
+            }
+            require(found == 1)?
+        }
+    }
+    total
+}
+
+test "02 spreadsheet divisible pair" {
+    assert day02("2 4\n3 9", 1)? == 8
+    assert day02("2 4\n3 9", 2)? == 5
 }

@@ -2,6 +2,78 @@ namespace aoc2021.day04.part01
 
 pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2021.runPart(4, 1)?
+        let source = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(source)
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+pub fn answer(source: str) -> str {
+    demand(!source.trim().is_empty())
+    "${day04(source, 1)}"
+}
+
+fn demand(ok: bool) { assert ok }
+
+fn number(s: str) -> i64 {
+    try { std.num.parse_i64(s)? } catch {
+        std.Malformed { .. } | std.Overflow { .. } => { demand(false); 0 },
+    }
+}
+
+fn lines(s: str) -> Vec<str> { s.lines().map { row => row.trim() }.filter { row => !row.is_empty() } }
+
+fn words(s: str) -> Vec<str> { s.replace("\t", " ").split(" ").filter { x => !x.is_empty() } }
+
+fn nums(s: str, sep: str) -> Vec<i64> {
+    let result: Vec<i64> = []
+    for f in s.trim().split(sep) { result.push(number(f.trim())) }
+    result
+}
+
+fn ints(n: u64, value: i64) -> Vec<i64> {
+    let result: Vec<i64> = []
+    for i in 0..n { result.push(value) }
+    result
+}
+
+fn day04(s: str, part: u64) -> i64 {
+    let rows = lines(s)
+    demand(rows.len() > 1 && (rows.len() - 1) % 5 == 0)
+    let draws = nums(rows[0], ",")
+    let boards: Vec<i64> = []
+    for i in 1..rows.len() { let f = words(rows[i]); demand(f.len() == 5); for x in f { let n = number(x); demand(n >= 0); boards.push(n) } }
+    let marked = ints(boards.len(), 0)
+    let won = ints(boards.len() / 25, 0)
+    let remaining = won.len()
+    for draw in draws {
+        demand(draw >= 0)
+        for b in 0..won.len() {
+            if won[b] == 0 {
+                for j in 0..25 { if boards[b * 25 + j] == draw { marked[b * 25 + j] = 1 } }
+                let win = false
+                for r in 0..5 {
+                    let row: i64 = 0
+                    let col: i64 = 0
+                    for c in 0..5 { row = row + marked[b * 25 + r * 5 + c]; col = col + marked[b * 25 + c * 5 + r] }
+                    if row == 5 || col == 5 { win = true }
+                }
+                if win {
+                    won[b] = 1
+                    remaining = remaining - 1
+                    if part == 1 || remaining == 0 {
+                        let sum: i64 = 0
+                        for j in 0..25 { if marked[b * 25 + j] == 0 { sum = sum + boards[b * 25 + j] } }
+                        return sum * draw
+                    }
+                }
+            }
+        }
+    }
+    demand(false)
+    0
+}
+
+test "day 4 example 3" {
+    assert answer("7,4,9,5,11,17,23,2,0,14,21,24,10,16,13,6,15,25,12,22,18,20,8,19,3,26,1\n\n22 13 17 11  0\n 8  2 23  4 24\n21  9 14 16  7\n 6 10  3 18  5\n 1 12 20 15 19\n\n 3 15  0  2 22\n 9 18 13 17  5\n19  8  7 25 23\n20 11 10 24  4\n14 21 16 12  6\n\n14 21 17 24  4\n10 16 15  9 19\n18  8 23 26 20\n22 11 13  6  5\n 2  0 12  3  7\n") == "4512"
 }

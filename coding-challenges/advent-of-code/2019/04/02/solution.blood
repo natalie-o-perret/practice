@@ -2,6 +2,52 @@ namespace aoc2019.day04.part02
 
 pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2019.runPart(4, 2)?
+        let source = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(source)
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+pub fn answer(source: str) -> str { "${day04(source, 2)}" }
+
+fn demand(ok: bool) { assert ok }
+
+fn number(s: str) -> i64 {
+    try { std.num.parse_i64(s.trim())? } catch {
+        std.Malformed { .. } => { demand(false); 0 },
+        std.Overflow { .. } => { demand(false); 0 },
+    }
+}
+
+fn split(s: str, sep: str) -> Vec<str> { s.split(sep) }
+
+fn byte(s: str, at: u64) -> i64 { s.byte(at).to_i64() }
+
+fn password(n: i64, part: u64) -> bool {
+    let s = "$n"
+    if s.len() != 6 { return false }
+    let adjacent = false
+    let count: i64 = 1
+    for i in 1..6u64 {
+        if byte(s, i) < byte(s, i - 1) { return false }
+        if byte(s, i) == byte(s, i - 1) { count = count + 1 }
+        else { adjacent = adjacent || (if part == 1 { count >= 2 } else { count == 2 }); count = 1 }
+    }
+    adjacent || (if part == 1 { count >= 2 } else { count == 2 })
+}
+
+fn day04(s: str, part: u64) -> i64 {
+    let bounds = split(s.trim(), "-")
+    demand(bounds.len() == 2)
+    let lo = number(bounds[0])
+    let hi = number(bounds[1])
+    demand(lo >= 100000 && hi <= 999999 && lo <= hi)
+    let n = lo
+    let total: i64 = 0
+    while n <= hi { if password(n, part) { total = total + 1 }; n = n + 1 }
+    total
+}
+
+test "local answer" {
+    assert answer("111110-111123\n") == "1"
 }

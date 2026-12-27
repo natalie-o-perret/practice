@@ -2,6 +2,62 @@ namespace aoc2018.day02.part02
 
 pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2018.runPart(2, 2)?
+        let source = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(source)
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+pub fn answer(source: str) -> str { day02(source, 2) }
+
+pub fn demand(ok: bool) { assert ok }
+
+pub fn byte(s: str, i: u64) -> u8 { s.byte(i) }
+
+pub fn slen(s: str) -> u64 { s.len() }
+
+pub fn text(s: str, a: u64, b: u64) -> str { s[a..b].clone() }
+
+pub fn append(mut s: str, tail: str) { s.push(tail) }
+
+pub fn words(s: str) -> Vec<str> {
+    s.replace("\n", " ").replace("\r", " ").replace("\t", " ").split(" ").filter { x => !x.is_empty() }
+}
+
+pub fn ints(n: u64, value: i64) -> Vec<i64> {
+    let out: Vec<i64> = []
+    for i in 0..n { out.push(value) }
+    out
+}
+
+pub fn day02(s: str, part: u64) -> str {
+    let ids = words(s)
+    let twos = 0i64
+    let threes = 0i64
+    for id in ids {
+        let counts = ints(26, 0)
+        for k in 0..slen(id) {
+            let c = byte(id, k)
+            demand(c >= 97 && c <= 122)
+            counts[(c - 97).to_u64()] = counts[(c - 97).to_u64()] + 1
+        }
+        if counts.contains(2) { twos = twos + 1 }
+        if counts.contains(3) { threes = threes + 1 }
+    }
+    if part == 1 { return "${twos * threes}" }
+    for i in 0..ids.len() {
+        for j in 0..i {
+            if slen(ids[i]) == slen(ids[j]) {
+                let differences = 0u64
+                let common = ""
+                for k in 0..slen(ids[i]) {
+                    if byte(ids[i], k) != byte(ids[j], k) { differences = differences + 1 }
+                    else { append(mut common, text(ids[i], k, k + 1)) }
+                }
+                if differences == 1 { return common }
+            }
+        }
+    }
+    demand(false)
+    ""
 }

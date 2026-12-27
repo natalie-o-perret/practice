@@ -2,6 +2,53 @@ namespace aoc2016.day01.part02
 
 pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2016.runPart(1, 2)?
+        let input = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(input)
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+pub fn answer(source: str) -> str { day01(source, 2) }
+
+pub fn demand(ok: bool) requires ok {}
+pub fn number(s: str) -> i64 {
+    try { std.num.parse_i64(s)? } catch {
+        std.Malformed { .. } | std.Overflow { .. } => { demand(false); 0 },
+    }
+}
+pub fn natural(s: str) -> i64 {
+    demand(!s.is_empty())
+    for c in s.chars() { demand(c >= 48 && c <= 57) }
+    number(s)
+}
+pub fn abs(a: i64) -> i64 { if a < 0 { -a } else { a } }
+pub fn text(s: str, a: u64, b: u64) -> str { s[a..b].clone() }
+pub fn ch(s: str, i: u64) -> str { text(s, i, i + 1) }
+
+pub fn day01(source: str, part: u64) -> str {
+    let s = source.trim()
+    let x: i64 = 0
+    let y: i64 = 0
+    let facing: u64 = 0
+    let seen = Set.new<str>()
+    seen.insert("0,0")
+    let found: i64 = -1
+    let tokens = s.split(",")
+    demand(!s.is_empty())
+    for token in tokens {
+        let t = token.trim()
+        demand(t.len() >= 2 && (ch(t, 0) == "R" || ch(t, 0) == "L"))
+        facing = (facing + if ch(t, 0) == "R" { 1 } else { 3 }) % 4
+        let n = natural(text(t, 1, t.len()))
+        for i in 0..n.to_u64() {
+            if facing == 0 { y = y + 1 }
+            if facing == 1 { x = x + 1 }
+            if facing == 2 { y = y - 1 }
+            if facing == 3 { x = x - 1 }
+            let k = "$x,$y"
+            if seen.contains(k) && found < 0 { found = abs(x) + abs(y) }
+            seen.insert(move k)
+        }
+    }
+    if part == 2 { demand(found >= 0); "$found" } else { "${abs(x) + abs(y)}" }
 }

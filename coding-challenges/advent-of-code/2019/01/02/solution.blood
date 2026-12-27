@@ -2,6 +2,46 @@ namespace aoc2019.day01.part02
 
 pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2019.runPart(1, 2)?
+        let source = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(source)
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+pub fn answer(source: str) -> str { "${day01(source, 2)}" }
+
+fn demand(ok: bool) { assert ok }
+
+fn number(s: str) -> i64 {
+    try { std.num.parse_i64(s.trim())? } catch {
+        std.Malformed { .. } => { demand(false); 0 },
+        std.Overflow { .. } => { demand(false); 0 },
+    }
+}
+
+fn high(a: i64, b: i64) -> i64 { if a > b { a } else { b } }
+
+fn lines(s: str) -> Vec<str> {
+    let out = Vec.new<str>()
+    let rows = s.lines()
+    for row in rows { if !row.trim().is_empty() { out.push(row.trim()) } }
+    out
+}
+
+fn day01(s: str, part: u64) -> i64 {
+    let total: i64 = 0
+    let rows = lines(s)
+    demand(rows.len() > 0)
+    for row in rows {
+        let mass = number(row)
+        demand(mass >= 0)
+        let fuel = high(0, mass / 3 - 2)
+        total = total + fuel
+        while part == 2 && fuel > 0 { fuel = high(0, fuel / 3 - 2); total = total + fuel }
+    }
+    total
+}
+
+test "local answer" {
+    assert answer("12\n14\n1969\n100756\n") == "51316"
 }

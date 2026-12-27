@@ -2,6 +2,68 @@ namespace aoc2016.day14.part02
 
 pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2016.runPart(14, 2)?
+        let result = answer(std.sys.Fs.read_text("../input.txt")?)
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
 }
+
+pub fn answer(source: str) -> str { day14(source, 2) }
+pub fn demand(ok: bool) requires ok {}
+pub fn text(s: str, a: u64, b: u64) -> str { s[a..b].clone() }
+pub fn ch(s: str, i: u64) -> str { text(s, i, i + 1) }
+pub fn ints(n: u64, v: i64) -> Vec<i64> {
+    let a: Vec<i64> = []
+    for i in 0..n { a.push(v) }
+    a
+}
+pub fn hexhash(s: str) -> str {
+    let digest = std.crypto.md5(std.bytes.of_str(s))
+    let hex = "0123456789abcdef"
+    let out = ""
+    for c in digest { out.push(ch(hex, (c / 16).to_u64())); out.push(ch(hex, (c % 16).to_u64())) }
+    out
+}
+
+pub fn hashinfo(s: str, index: u64, rounds: u64) -> Vec<i64> {
+    let hash = "$s$index"
+    for r in 0..rounds { hash = hexhash(hash) }
+    let triple: i64 = -1
+    let mask: i64 = 0
+    for i in 0..30 {
+        if hash.byte(i) == hash.byte(i+1) && hash.byte(i) == hash.byte(i+2) {
+            let c = hash.byte(i)
+            let v = if c <= 57 { (c-48).to_u64() } else { (c-87).to_u64() }
+            if triple < 0 { triple = v.to_i64() }
+            if i < 28 && c == hash.byte(i+3) && c == hash.byte(i+4) { mask = mask | (1i64 << v.to_i64()) }
+        }
+    }
+    [triple, mask]
+}
+pub fn pad(s: str, rounds: u64, needed: i64) -> i64 {
+    demand(!s.is_empty() && rounds > 0 && needed > 0)
+    let triples: Vec<i64> = []
+    let masks: Vec<i64> = []
+    let counts = ints(16, 0)
+    for i in 0..1001 {
+        let info = hashinfo(s, i, rounds)
+        triples.push(info[0]); masks.push(info[1])
+        if i > 0 { for c in 0..16 { if (info[1] & (1i64 << c.to_i64())) != 0 { counts[c] = counts[c]+1 } } }
+    }
+    let index: u64 = 0
+    let found: i64 = 0
+    while found < needed {
+        if triples[index] >= 0 && counts[triples[index].to_u64()] > 0 {
+            found = found + 1
+            if found == needed { return index.to_i64() }
+        }
+        let info = hashinfo(s, index+1001, rounds)
+        for c in 0..16 {
+            if (masks[index+1] & (1i64 << c.to_i64())) != 0 { counts[c] = counts[c]-1 }
+            if (info[1] & (1i64 << c.to_i64())) != 0 { counts[c] = counts[c]+1 }
+        }
+        triples.push(info[0]); masks.push(info[1])
+        index = index + 1
+    }
+    -1
+}
+pub fn day14(s: str, part: u64) -> str { "${pad(s.trim(), if part == 1 { 1 } else { 2017 }, 64)}" }

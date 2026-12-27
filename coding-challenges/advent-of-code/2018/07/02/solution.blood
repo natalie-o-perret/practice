@@ -2,6 +2,65 @@ namespace aoc2018.day07.part02
 
 pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2018.runPart(7, 2)?
+        let source = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(source)
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+pub fn answer(source: str) -> str { day07(source, 2) }
+
+pub fn demand(ok: bool) { assert ok }
+
+pub fn low(a: i64, b: i64) -> i64 { if a < b { a } else { b } }
+
+pub fn byte(s: str, i: u64) -> u8 { s.byte(i) }
+
+pub fn slen(s: str) -> u64 { s.len() }
+
+pub fn text(s: str, a: u64, b: u64) -> str { s[a..b].clone() }
+
+pub fn append(mut s: str, tail: str) { s.push(tail) }
+
+pub fn chr(c: i64) -> str {
+    let b: Vec<u8> = [c.to_u8()]
+    try { std.text.from_utf8(b)? } catch { std.Malformed { .. } => { demand(false); "" } }
+}
+
+pub fn lines(s: str) -> Vec<str> { s.lines().map { x => x.trim() }.filter { x => !x.is_empty() } }
+
+pub fn ints(n: u64, value: i64) -> Vec<i64> {
+    let out: Vec<i64> = []
+    for i in 0..n { out.push(value) }
+    out
+}
+
+pub fn day07(s: str, part: u64) -> str {
+    let edges = ints(26 * 26, 0); let exists = ints(26, 0); let done = ints(26, 0); let finish = ints(26, 0)
+    let count = 0i64
+    for row in lines(s) {
+        demand(slen(row) == 48 && text(row, 0, 5) == "Step " && text(row, 6, 36) == " must be finished before step " && text(row, 37, 48) == " can begin.")
+        let a = byte(row, 5); let b = byte(row, 36)
+        demand(a >= 65 && a <= 90 && b >= 65 && b <= 90)
+        edges[(a - 65).to_u64() * 26 + (b - 65).to_u64()] = 1
+        exists[(a - 65).to_u64()] = 1; exists[(b - 65).to_u64()] = 1
+    }
+    for v in exists { count = count + v }
+    let completed = 0i64; let time = 0i64; let order = ""
+    let workers = if part == 1 { 1i64 } else { 5i64 }
+    while completed < count {
+        let active = 0i64
+        for f in finish { if f > 0 { active = active + 1 } }
+        for i in 0..26u64 {
+            let ready = exists[i] == 1 && done[i] == 0 && finish[i] == 0
+            for j in 0..26u64 { if edges[j * 26 + i] == 1 && done[j] == 0 { ready = false } }
+            if ready && active < workers { finish[i] = time + i.to_i64() + 1 + if part == 1 { 0i64 } else { 60i64 }; active = active + 1 }
+        }
+        demand(active > 0)
+        let next = 9223372036854775807i64
+        for f in finish { if f > 0 { next = low(next, f) } }
+        time = next
+        for i in 0..26u64 { if finish[i] == time { finish[i] = 0; done[i] = 1; completed = completed + 1; append(mut order, chr(i.to_i64() + 65)) } }
+    }
+    if part == 1 { order } else { "$time" }
 }

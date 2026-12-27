@@ -2,6 +2,48 @@ namespace aoc2021.day07.part02
 
 pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2021.runPart(7, 2)?
+        let source = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(source)
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+pub fn answer(source: str) -> str {
+    demand(!source.trim().is_empty())
+    "${day07(source, 2)}"
+}
+
+fn demand(ok: bool) { assert ok }
+
+fn abs(a: i64) -> i64 { if a < 0 { -a } else { a } }
+
+fn number(s: str) -> i64 {
+    try { std.num.parse_i64(s)? } catch {
+        std.Malformed { .. } | std.Overflow { .. } => { demand(false); 0 },
+    }
+}
+
+fn nums(s: str, sep: str) -> Vec<i64> {
+    let result: Vec<i64> = []
+    for f in s.trim().split(sep) { result.push(number(f.trim())) }
+    result
+}
+
+fn fuel(a: Vec<i64>, at: i64, part: u64) -> i64 {
+    let total: i64 = 0
+    for n in a { let d = abs(n - at); total = total + if part == 1 { d } else { d * (d + 1) / 2 } }
+    total
+}
+
+fn day07(s: str, part: u64) -> i64 {
+    let a = nums(s, ",")
+    a.sort()
+    let lo = a[0]
+    let hi = a[a.len() - 1]
+    while lo < hi { let mid = lo + (hi - lo) / 2; if fuel(a, mid, part) <= fuel(a, mid + 1, part) { hi = mid } else { lo = mid + 1 } }
+    fuel(a, lo, part)
+}
+
+test "day 7 example 6" {
+    assert answer("16,1,2,0,4,2,7,1,2,14\n") == "168"
 }

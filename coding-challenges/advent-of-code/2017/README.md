@@ -2,7 +2,8 @@
 
 Blood and CleverLang cover all 49 computational parts: days 1-24 have two
 parts, day 25 has one. Each `DAY/PART/` has `solution.blood` and `solution.clvr`
-beside the other languages. Shared native solvers and tests live at year level.
+beside the other languages. Each Blood part contains its native solver, required
+helpers and day tests. CleverLang lives in `common.clvr`.
 
 ## Blood
 
@@ -23,8 +24,15 @@ From a part directory, for example `01/02/`:
 blood run --release aoc2017.day01.part02.main
 ```
 
-Part entries read `../input.txt`. Both entry styles print one `Blood: ` answer
-and reject invalid input. The shared CLI also rejects invalid arguments.
+Part entries read `../input.txt`. Each local `answer(source)` computes its fixed
+part without another source file. Both entry styles print one `Blood: ` answer
+and reject invalid input. The generic `blood_cli.blood` preserves the year CLI
+and `aoc2017.solve` interface, including invalid-argument rejection.
+Day tests live in both local part files, with cross-day validation in
+`test_blood.blood`: 50 native tests in total, including the duplicated day tests.
+For an isolated build, stage only one `solution.blood` alongside the year-root
+`package.blood` and `package.lock`, then build its namespace target. File-mode
+`blood run solution.blood` does not load the first-party dependency.
 Day 20 uses the locked first-party `uint` package for exact quadratic arithmetic.
 Other arithmetic and collision times use checked signed 64-bit integers.
 Day 23 optimises only the complete recognised factor loop and interprets other programs.

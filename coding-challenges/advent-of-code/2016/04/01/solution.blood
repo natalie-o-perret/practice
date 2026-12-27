@@ -2,6 +2,72 @@ namespace aoc2016.day04.part01
 
 pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2016.runPart(4, 1)?
+        let result = answer(std.sys.Fs.read_text("../input.txt")?)
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+pub fn answer(source: str) -> str { day04(source, 1) }
+pub fn demand(ok: bool) requires ok {}
+pub fn number(s: str) -> i64 {
+    try { std.num.parse_i64(s)? } catch {
+        std.Malformed { .. } | std.Overflow { .. } => { demand(false); 0 },
+    }
+}
+pub fn natural(s: str) -> i64 {
+    demand(!s.is_empty())
+    for c in s.chars() { demand(c >= 48 && c <= 57) }
+    number(s)
+}
+pub fn text(s: str, a: u64, b: u64) -> str { s[a..b].clone() }
+pub fn ch(s: str, i: u64) -> str { text(s, i, i + 1) }
+pub fn lines(s: str) -> Vec<str> { s.lines().map { x => x.trim() }.filter { x => !x.is_empty() } }
+pub fn ints(n: u64, v: i64) -> Vec<i64> {
+    let a: Vec<i64> = []
+    for i in 0..n { a.push(v) }
+    a
+}
+pub fn lower(s: str) {
+    demand(!s.is_empty())
+    for c in s.chars() { demand(c >= 97 && c <= 122) }
+}
+
+pub fn day04(s: str, part: u64) -> str {
+    let alphabet = "abcdefghijklmnopqrstuvwxyz"
+    let total: i64 = 0
+    let found: i64 = -1
+    let rows = lines(s)
+    demand(!rows.is_empty())
+    for row in rows {
+        let p = row.split("[")
+        demand(p.len() == 2 && p[1].len() == 6 && p[1].ends_with("]"))
+        lower(text(p[1], 0, 5))
+        let chunks = p[0].split("-")
+        demand(chunks.len() >= 2)
+        let sector = natural(chunks[chunks.len()-1])
+        let counts = ints(26, 0)
+        let decoded = ""
+        for i in 0..chunks.len()-1 {
+            lower(chunks[i])
+            if i > 0 { decoded.push(" ") }
+            for c in chunks[i].chars() {
+                let j = (c - 97).to_u64()
+                counts[j] = counts[j] + 1
+                decoded.push(ch(alphabet, (j + sector.to_u64() % 26) % 26))
+            }
+        }
+        let expected = ""
+        for n in 0..5 {
+            let best: u64 = 0
+            for j in 0..26 { if counts[j] > counts[best] { best = j } }
+            demand(counts[best] > 0)
+            expected.push(ch(alphabet, best))
+            counts[best] = -1
+        }
+        if expected == text(p[1], 0, 5) {
+            total = total + sector
+            if decoded == "northpole object storage" { found = sector }
+        }
+    }
+    if part == 1 { "$total" } else { demand(found >= 0); "$found" }
 }

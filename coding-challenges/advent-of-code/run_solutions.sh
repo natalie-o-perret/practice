@@ -42,16 +42,11 @@ run_solution() (
             year_dir=$(dirname -- "$(dirname -- "$PWD")")
             year=${year_dir##*/}
             entry="aoc${year}.day${day}.part${part}.main"
-            links=$(find "$year_dir" -type d \( -name .blood -o -name build \) -prune -o -type l -print -quit)
-            if [[ -n "$links" ]]; then
-                build_dir=$(mktemp -d)
-                trap 'rm -rf -- "$build_dir"' EXIT
-                bash "$aoc_runner_dir/stage_blood_package.sh" "$year_dir" \
-                    build --release "$entry" -o "$build_dir/solution" >&2
-                "$build_dir/solution"
-            else
-                blood run --release "$entry"
-            fi
+            build_dir=$(mktemp -d)
+            trap 'rm -rf -- "$build_dir"' EXIT
+            bash "$aoc_runner_dir/stage_blood_package.sh" "$PWD/solution.blood" \
+                build --release "$entry" -o "$build_dir/solution" >&2
+            "$build_dir/solution"
             ;;
         cleverlang)
             if [[ ! -f solution.clvr ]]; then

@@ -1,7 +1,33 @@
 namespace aoc2017.day01.part02
 
-pub fn main() fails { std.Malformed, std.Overflow, std.sys.IoError } {
+pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2017.runPart(1, 2)?
+        let source = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(source)?
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+pub fn answer(source: str) -> str fails { std.Malformed } { "${day01(source, 2)?}" }
+
+fn require(ok: bool) fails { std.Malformed } { if !ok { fail std.Malformed { at: 0 } } }
+
+fn day01(source: str, part: u64) -> i64 fails { std.Malformed } {
+    let s = source.trim()
+    let n = s.len()
+    require(n > 0 && (part == 1 || n % 2 == 0))?
+    let shift = if part == 1 { 1 } else { n / 2 }
+    let total: i64 = 0
+    for i in 0..n {
+        let c = s.byte(i)
+        require(c >= 48 && c <= 57)?
+        if c == s.byte((i + shift) % n) { total = total + c.to_i64() - 48 }
+    }
+    total
+}
+
+test "01 circular captcha" {
+    assert day01("1122", 1)? == 3
+    assert day01("1212", 2)? == 6
+    assert day01("7", 1)? == 7
 }

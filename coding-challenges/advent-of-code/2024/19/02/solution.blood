@@ -1,7 +1,49 @@
 namespace aoc2024.day19.part02
 
-pub fn main() fails { std.Malformed, std.Overflow, std.sys.IoError } {
+pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2024.runPart(19, 2)?
+        let source = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(source)
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+pub fn answer(source: str) -> str {
+    let s = source.replace("\r", "")
+    "${d19.solve(s, 2)}"
+}
+
+pub fn need(ok: bool) requires ok {}
+
+pub fn lines(s: str) -> Vec<str> { s.lines().filter { l => !l.trim().is_empty() } }
+
+pub fn ints(n: u64, v: i64) -> Vec<i64> {
+    let out: Vec<i64> = []
+    for _ in 0..n { out.push(v) }
+    out
+}
+
+namespace aoc2024.day19.part02.d19
+pub fn solve(s: str, part: u64) -> i64 {
+    let sections = s.trim().split("\n\n")
+    aoc2024.day19.part02.need(sections.len() == 2)
+    let towels = sections[0].split(", ")
+    let seen = Set.new<str>()
+    for t in towels { aoc2024.day19.part02.need(!t.is_empty() && seen.insert(t.clone())) }
+    let total: i64 = 0
+    for design in aoc2024.day19.part02.lines(sections[1]) {
+        let dp = aoc2024.day19.part02.ints(design.len() + 1, 0)
+        dp[0] = 1
+        for i in 1..=design.len() {
+            for t in towels {
+                if i >= t.len() && design.is_char_boundary(i - t.len()) && design.is_char_boundary(i) && design[i - t.len()..i] == t { dp[i] = dp[i] + dp[i - t.len()] }
+            }
+        }
+        total = total + if part == 1 { if dp[design.len()] > 0 { 1 } else { 0 } } else { dp[design.len()] }
+    }
+    total
+}
+test "towel compositions rather than greedy matching" {
+    assert solve("a, aa\n\naaa\nb", 1) == 1
+    assert solve("a, aa\n\naaa\nb", 2) == 3
 }

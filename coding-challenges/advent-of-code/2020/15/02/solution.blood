@@ -1,7 +1,55 @@
 namespace aoc2020.day15.part02
 
-pub fn main() fails { std.Malformed, std.Overflow, std.sys.IoError, aoc2020.Unsupported } {
+pub fn main() fails { std.Malformed, std.Overflow, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2020.runPart(15, 2)?
+        let input = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(input)?
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+pub fn answer(source: str) -> str fails { std.Malformed, std.Overflow } {
+    "${memory_game(source, 30000000)?}"
+}
+
+pub fn memory_game(source: str, turns: u64) -> u64 fails { std.Malformed, std.Overflow } {
+    let start = csv(source.trim())?
+    require(turns > 0 && turns < (1u64 << 31))?
+    for n in start { require(n < (1i64 << 31))? }
+    if turns <= start.len() { return start[turns-1].to_u64() }
+    let last = Vec.filled(turns, 0u32)
+    let overflow = Map.new<u64, u64>()
+    for i in 0..start.len()-1 {
+        let n = start[i].to_u64()
+        if n < turns { last[n] = (i+1).to_u32() } else { overflow.insert(n, i+1) }
+    }
+    let n = start[start.len()-1].to_u64()
+    for turn in start.len()..turns {
+        let previous: u64 = 0
+        if n < turns { previous = last[n].to_u64(); last[n] = turn.to_u32() }
+        else { previous = overflow.get(n) ?? 0; overflow.insert(n, turn) }
+        n = if previous == 0 { 0 } else { turn-previous }
+    }
+    n
+}
+
+pub fn require(ok: bool) fails { std.Malformed } {
+    if !ok { fail std.Malformed { at: 0 } }
+}
+
+pub fn digits(s: str) -> bool {
+    if s.is_empty() { return false }
+    for c in s.chars() { if c < 48 || c > 57 { return false } }
+    true
+}
+
+pub fn natural(s: str) -> i64 fails { std.Malformed, std.Overflow } {
+    require(digits(s))?
+    std.num.parse_i64(s)?
+}
+
+pub fn csv(source: str) -> Vec<i64> fails { std.Malformed, std.Overflow } {
+    let out: Vec<i64> = []
+    for field in source.split(",") { out.push(natural(field)?) }
+    out
 }

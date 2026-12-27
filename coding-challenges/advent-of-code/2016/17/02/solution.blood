@@ -2,6 +2,47 @@ namespace aoc2016.day17.part02
 
 pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2016.runPart(17, 2)?
+        let result = answer(std.sys.Fs.read_text("../input.txt")?)
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+pub fn answer(source: str) -> str { day17(source, 2) }
+pub fn demand(ok: bool) requires ok {}
+pub fn text(s: str, a: u64, b: u64) -> str { s[a..b].clone() }
+pub fn ch(s: str, i: u64) -> str { text(s, i, i + 1) }
+pub fn hexhash(s: str) -> str {
+    let digest = std.crypto.md5(std.bytes.of_str(s))
+    let hex = "0123456789abcdef"
+    let out = ""
+    for c in digest { out.push(ch(hex, (c / 16).to_u64())); out.push(ch(hex, (c % 16).to_u64())) }
+    out
+}
+
+pub fn day17(source: str, part: u64) -> str {
+    let s = source.trim()
+    demand(!s.is_empty())
+    for c in s.chars() { demand(c > 32 && c < 127) }
+    let xs: Vec<i64> = [0]; let ys: Vec<i64> = [0]; let paths: Vec<str> = [""]
+    let head: u64 = 0
+    let best: i64 = -1
+    while head < paths.len() {
+        let x = xs[head]; let y = ys[head]; let path = paths[head].clone()
+        head = head+1
+        if x == 3 && y == 3 {
+            if part == 1 { return path }
+            best = path.len().to_i64()
+        } else {
+            let digest = hexhash("$s$path")
+            for dir in 0..4 {
+                let nx = x + if dir == 2 { -1 } else if dir == 3 { 1 } else { 0 }
+                let ny = y + if dir == 0 { -1 } else if dir == 1 { 1 } else { 0 }
+                if digest.byte(dir) >= 98 && nx >= 0 && nx < 4 && ny >= 0 && ny < 4 {
+                    xs.push(nx); ys.push(ny); paths.push("$path${ch("UDLR",dir)}")
+                }
+            }
+        }
+    }
+    demand(best >= 0)
+    "$best"
 }

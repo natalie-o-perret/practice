@@ -1,7 +1,103 @@
 namespace aoc2022.day21.part02
 
+pub fn answer(source: str) -> str { day21(source, 2) }
+
 pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2022.runPart(21, 2)?
+        let source = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(source)
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
 }
+
+fn demand(ok: bool) { assert ok }
+fn number(s: str) -> i64 {
+    try { std.num.parse_i64(s)? } catch {
+        std.Malformed { .. } | std.Overflow { .. } => { demand(false); 0 },
+    }
+}
+fn rows(s: str) -> Vec<str> {
+    let out: Vec<str> = []
+    for row in s.lines() { if !row.trim().is_empty() { out.push(row.trim()) } }
+    out
+}
+fn split(s: str, sep: str) -> Vec<str> { s.split(sep) }
+fn words(s: str) -> Vec<str> {
+    let out: Vec<str> = []
+    for word in s.replace("\t", " ").split(" ") { if !word.is_empty() { out.push(word.clone()) } }
+    out
+}
+fn get(m: Map<str, i64>, key: str, fallback: i64) -> i64 { m.lookup(key) ?? fallback }
+struct Rat { raw: rational.Rational }
+fn rat(n: i64) -> Rat { Rat { raw: rational.Rational.from_i64(n) } }
+fn radd(a: Rat,b: Rat) -> Rat { Rat { raw: a.raw.add(b.raw) } }
+fn rsub(a: Rat,b: Rat) -> Rat { Rat { raw: a.raw.sub(b.raw) } }
+fn rmul(a: Rat,b: Rat) -> Rat { Rat { raw: a.raw.mul(b.raw) } }
+fn rdiv(a: Rat,b: Rat) -> Rat { demand(!b.raw.is_zero()); try { Rat { raw: a.raw.div(b.raw)? } } catch { std.DivByZero { .. } => { demand(false); rat(0) } } }
+fn requal(a: Rat,b: Rat) -> bool { a.raw == b.raw }
+fn ranswer(a: Rat) -> str { demand(a.raw.is_int()); a.raw.num().to_str() }
+fn expression(m: Map<str,Vec<str>>, name: str) -> Vec<str> { let .Some(f) = m.lookup(name) else { demand(false); return [] }; f }
+fn depends(m: Map<str,Vec<str>>, name: str, mut marks: Map<str,i64>) -> bool {
+    let mark = get(marks,name,-2)
+    demand(mark != -1)
+    if mark >= 0 { return mark == 1 }
+    marks.insert(name.clone(),-1)
+    let f = expression(m,name)
+    let left = if f.len() == 3 { depends(m,f[0],mut marks) } else { false }
+    let right = if f.len() == 3 { depends(m,f[2],mut marks) } else { false }
+    let result = name == "humn" || left || right
+    marks.insert(name.clone(),if result { 1 } else { 0 })
+    result
+}
+fn evaluate(m: Map<str,Vec<str>>, name: str, human: Rat, replace: bool, mut cache: Map<str,Rat>) -> Rat {
+    if replace && name == "humn" { return human.clone() }
+    if cache.lookup(name) is .Some(value) { return value }
+    let f = expression(m,name)
+    let answer = rat(0)
+    if f.len() == 1 { answer = rat(number(f[0])) }
+    else {
+        let a = evaluate(m,f[0],human,replace,mut cache); let b = evaluate(m,f[2],human,replace,mut cache)
+        answer = if f[1] == "+" { radd(a,b) } else if f[1] == "-" { rsub(a,b) } else if f[1] == "*" { rmul(a,b) } else { rdiv(a,b) }
+    }
+    cache.insert(name.clone(),answer.clone())
+    answer
+}
+fn day21(s: str, part: u64) -> str {
+    let m = Map.new<str,Vec<str>>()
+    let lines = rows(s)
+    for line in lines {
+        let pair = split(line,": "); demand(pair.len() == 2 && !pair[0].is_empty() && !m.contains(pair[0]))
+        let f = words(pair[1]); demand(f.len() == 1 || (f.len() == 3 && (f[1] == "+" || f[1] == "-" || f[1] == "*" || f[1] == "/")))
+        if f.len() == 1 { let _ = number(f[0]) }
+        m.insert(pair[0].clone(),move f)
+    }
+    let marks = Map.new<str,i64>(); depends(m,"root",mut marks)
+    let cache = Map.new<str,Rat>()
+    if part == 1 { return ranswer(evaluate(m,"root",rat(0),false,mut cache)) }
+    let root = expression(m,"root"); demand(root.len() == 3)
+    let left = depends(m,root[0],mut marks); let right = depends(m,root[2],mut marks)
+    demand(left != right)
+    let node = if left { root[0].clone() } else { root[2].clone() }
+    let target = evaluate(m,if left { root[2] } else { root[0] },rat(0),false,mut cache)
+    while node != "humn" {
+        let f = expression(m,node); demand(f.len() == 3)
+        let dl = depends(m,f[0],mut marks); let dr = depends(m,f[2],mut marks); demand(dl != dr)
+        let known = evaluate(m,if dl { f[2] } else { f[0] },rat(0),false,mut cache)
+        if dl {
+            target = if f[1] == "+" { rsub(target,known) } else if f[1] == "-" { radd(target,known) } else if f[1] == "*" { rdiv(target,known) } else { rmul(target,known) }
+            node = f[0].clone()
+        } else {
+            target = if f[1] == "+" { rsub(target,known) } else if f[1] == "-" { rsub(known,target) } else if f[1] == "*" { rdiv(target,known) } else { rdiv(known,target) }
+            node = f[2].clone()
+        }
+    }
+    cache.clear()
+    let a = evaluate(m,root[0],target,true,mut cache); let b = evaluate(m,root[2],target,true,mut cache)
+    demand(requal(a,b))
+    ranswer(target)
+}
+
+test "example 21 day 21 part 2" { assert answer("root: pppw + sjmn\ndbpl: 5\ncczh: sllz + lgvd\nzczc: 2\nptdq: humn - dvpt\ndvpt: 3\nlfqf: 4\nhumn: 5\nljgn: 2\nsjmn: drzm * dbpl\nsllz: 4\npppw: cczh / lfqf\nlgvd: ljgn * ptdq\ndrzm: hmdt - zczc\nhmdt: 32\n") == "301" }
+test "edge 21 day 21" { assert answer("root: a + b\na: ten / humn\nb: 2\nten: 10\nhumn: 1") == "5" }
+test "edge 22 day 21" { assert answer("root: a + b\na: humn / three\nb: 2\nthree: 3\nhumn: 0") == "6" }
+test "edge 23 day 21" { assert answer("root: a + b\na: ten - humn\nb: 2\nten: 10\nhumn: 0") == "8" }

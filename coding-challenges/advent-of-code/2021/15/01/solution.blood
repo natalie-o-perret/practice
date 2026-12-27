@@ -2,6 +2,110 @@ namespace aoc2021.day15.part01
 
 pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2021.runPart(15, 1)?
+        let source = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(source)
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+pub fn answer(source: str) -> str {
+    demand(!source.trim().is_empty())
+    "${day15(source, 1)}"
+}
+
+fn demand(ok: bool) { assert ok }
+
+fn lines(s: str) -> Vec<str> { s.lines().map { row => row.trim() }.filter { row => !row.is_empty() } }
+
+fn ints(n: u64, value: i64) -> Vec<i64> {
+    let result: Vec<i64> = []
+    for i in 0..n { result.push(value) }
+    result
+}
+
+fn grid(s: str) -> Vec<Vec<i64>> {
+    let out: Vec<Vec<i64>> = []
+    let width: u64 = 0
+    for row in lines(s) {
+        if width == 0 { width = row.len() }
+        demand(row.len() == width)
+        let cells: Vec<i64> = []
+        for i in 0..width { let c = row.byte(i); demand(c >= 48 && c <= 57); cells.push((c - 48).to_i64()) }
+        out.push(move cells)
+    }
+    demand(out.len() > 0)
+    out
+}
+
+@derive(Copy)
+struct Item { cost: i64, key: u64 }
+
+fn push(mut q: Vec<Item>, cost: i64, key: u64) {
+    q.push(Item { cost, key })
+    let i = q.len() - 1
+    while i > 0 {
+        let p = (i - 1) / 2
+        if q[p].cost <= q[i].cost { break }
+        q.swap(i, p)
+        i = p
+    }
+}
+
+fn pop(mut q: Vec<Item>) -> Item {
+    let result = q[0]
+    q.swap(0, q.len() - 1)
+    q.truncate(q.len() - 1)
+    let i: u64 = 0
+    while 2 * i + 1 < q.len() {
+        let child = 2 * i + 1
+        if child + 1 < q.len() && q[child + 1].cost < q[child].cost { child = child + 1 }
+        if q[i].cost <= q[child].cost { break }
+        q.swap(i, child)
+        i = child
+    }
+    result
+}
+
+fn neighbours(i: u64, width: u64, height: u64) -> Vec<u64> {
+    let out: Vec<u64> = []
+    if i % width > 0 { out.push(i - 1) }; if i % width + 1 < width { out.push(i + 1) }
+    if i >= width { out.push(i - width) }; if i / width + 1 < height { out.push(i + width) }
+    out
+}
+
+fn day15(s: str, part: u64) -> i64 {
+    let rows = grid(s)
+    let ow = rows[0].len()
+    let oh = rows.len()
+    for row in rows { for n in row { demand(n > 0) } }
+    let factor: u64 = if part == 1 { 1 } else { 5 }
+    let w = ow * factor
+    let h = oh * factor
+    let distances = ints(w * h, 9223372036854775807)
+    distances[0] = 0
+    let queue: Vec<Item> = []
+    push(mut queue, 0, 0)
+    while queue.len() > 0 {
+        let item = pop(mut queue)
+        if distances[item.key] == item.cost {
+            if item.key == w * h - 1 { return item.cost }
+            let ns = neighbours(item.key, w, h)
+            for j in ns {
+                let x = j % w
+                let y = j / w
+                let risk = (rows[y % oh][x % ow] + (x / ow + y / oh).to_i64() - 1) % 9 + 1
+                let candidate = item.cost + risk
+                if candidate < distances[j] {
+                    distances[j] = candidate
+                    push(mut queue, candidate, j)
+                }
+            }
+        }
+    }
+    demand(false)
+    0
+}
+
+test "day 15 example 14" {
+    assert answer("1163751742\n1381373672\n2136511328\n3694931569\n7463417111\n1319128137\n1359912421\n3125421639\n1293138521\n2311944581\n") == "40"
 }

@@ -1,0 +1,12 @@
+namespace aoc2022
+
+test "dispatch selects fixed parts across days" {
+    assert solve("A Y\nB X\nC Z\n", 2, 1) == day02.part01.answer("A Y\nB X\nC Z\n")
+    assert solve("A Y\nB X\nC Z\n", 2, 2) == day02.part02.answer("A Y\nB X\nC Z\n")
+    assert solve("=\n-\n", 25, 1) == day25.part01.answer("=\n-\n")
+}
+
+test "dispatch preserves multiline answers" {
+    let source = "noop\n".repeat(80)
+    assert solve(source, 10, 2) == day10.part02.answer(source)
+}

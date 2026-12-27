@@ -2,6 +2,142 @@ namespace aoc2021.day12.part02
 
 pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2021.runPart(12, 2)?
+        let source = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(source)
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+pub fn answer(source: str) -> str {
+    demand(!source.trim().is_empty())
+    "${day12(source, 2)}"
+}
+
+fn demand(ok: bool) { assert ok }
+
+fn lines(s: str) -> Vec<str> { s.lines().map { row => row.trim() }.filter { row => !row.is_empty() } }
+
+fn ints(n: u64, value: i64) -> Vec<i64> {
+    let result: Vec<i64> = []
+    for i in 0..n { result.push(value) }
+    result
+}
+
+@derive(Copy)
+struct Item { cost: i64, key: u64 }
+
+@derive(Copy, Eq, Hash)
+struct Walk { cave: u64, mask: u64, used: bool }
+
+fn cave_id(mut names: Vec<str>, name: str) -> u64 {
+    demand(name.len() > 0)
+    let lower = name.byte(0) >= 97
+    for i in 0..name.len() {
+        let c = name.byte(i)
+        demand(if lower { c >= 97 && c <= 122 } else { c >= 65 && c <= 90 })
+    }
+    for i in 0..names.len() { if names[i] == name { return i } }
+    names.push(name.clone())
+    names.len() - 1
+}
+
+fn day12(s: str, part: u64) -> i64 {
+    let names: Vec<str> = []
+    let edges: Vec<Item> = []
+    for row in lines(s) {
+        let f = row.split("-")
+        demand(f.len() == 2)
+        let a = cave_id(mut names, f[0])
+        let b = cave_id(mut names, f[1])
+        edges.push(Item { cost: a.to_i64(), key: b })
+        edges.push(Item { cost: b.to_i64(), key: a })
+    }
+    let count = names.len()
+    let start = cave_id(mut names, "start")
+    let end = cave_id(mut names, "end")
+    demand(names.len() == count)
+    let flags: Vec<u64> = []
+    let next: u64 = 1
+    for name in names {
+        let bit: u64 = 0
+        if name.byte(0) >= 97 {
+            demand(next < (1u64 << 63))
+            bit = next
+            next = next * 2
+        }
+        flags.push(bit)
+    }
+    let states: Vec<Walk> = [Walk { cave: start, mask: flags[start], used: part == 1 }]
+    let indexes = Map.new<Walk, u64>()
+    indexes.insert(states[0], 0)
+    let graph: Vec<Vec<u64>> = []
+    let at: u64 = 0
+    while at < states.len() {
+        let state = states[at]
+        let following: Vec<u64> = []
+        if state.cave != end {
+            for edge in edges {
+                if edge.cost.to_u64() == state.cave && edge.key != start {
+                    let bit = flags[edge.key]
+                    let visited = (state.mask & bit) != 0
+                    if !visited || !state.used {
+                        let dest = Walk { cave: edge.key, mask: state.mask | bit, used: state.used || visited }
+                        let index = indexes.lookup(dest) ?? states.len()
+                        if index == states.len() {
+                            indexes.insert(dest, index)
+                            states.push(dest)
+                        }
+                        if !following.contains(index) { following.push(index) }
+                    }
+                }
+            }
+        }
+        graph.push(move following)
+        at = at + 1
+    }
+    let relevant = ints(states.len(), 0)
+    for i in 0..states.len() { if states[i].cave == end { relevant[i] = 1 } }
+    let changed = true
+    while changed {
+        changed = false
+        for i in 0..states.len() {
+            if relevant[i] == 0 {
+                for j in graph[i] {
+                    if relevant[j] != 0 { relevant[i] = 1; changed = true }
+                }
+            }
+        }
+    }
+    let degree = ints(states.len(), 0)
+    let counts = ints(states.len(), 0)
+    counts[0] = 1
+    let expected: u64 = 0
+    for i in 0..states.len() {
+        if relevant[i] != 0 {
+            expected = expected + 1
+            for j in graph[i] { if relevant[j] != 0 { degree[j] = degree[j] + 1 } }
+        }
+    }
+    let queue: Vec<u64> = []
+    for i in 0..states.len() { if relevant[i] != 0 && degree[i] == 0 { queue.push(i) } }
+    at = 0
+    let total: i64 = 0
+    while at < queue.len() {
+        let i = queue[at]
+        if states[i].cave == end { total = total + counts[i] }
+        for j in graph[i] {
+            if relevant[j] != 0 {
+                counts[j] = counts[j] + counts[i]
+                degree[j] = degree[j] - 1
+                if degree[j] == 0 { queue.push(j) }
+            }
+        }
+        at = at + 1
+    }
+    demand(at == expected)
+    total
+}
+
+test "day 12 example 11" {
+    assert answer("start-A\nstart-b\nA-c\nA-b\nb-d\nA-end\nb-end\n") == "36"
 }

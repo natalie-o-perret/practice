@@ -2,10 +2,11 @@
 
 Blood and CleverLang each cover all 49 computational parts. Day 25 has only
 part 1. Each part's `solution.blood` and `solution.clvr` sits beside the other
-languages. Shared native code and manifests live here at the year root.
+languages. Each Blood file contains its native solver and required helpers.
+CleverLang shares `common.clvr`, with manifests at the year root.
 
-Blood part entries provide concrete filesystem and stdout layers. The shared
-`aoc2022.runPart` helper reads the input, solves the fixed part and prints it.
+Blood part entries provide concrete filesystem and stdout layers. Each local
+`answer(source)` computes its fixed part without calling another solver file.
 The manifest leaves `entry` unset so the package can expose multiple native
 mains. Use `aoc2022.main` explicitly for the shared CLI.
 
@@ -29,8 +30,13 @@ blood test
 blood lint
 ```
 
-The shared CLI accepts `DAY PART INPUT_PATH`. Multiline CRT output is preserved.
+The compatibility CLI in `blood_cli.blood` accepts `DAY PART INPUT_PATH` and
+only dispatches to the local answer functions. Multiline CRT output is preserved.
 Invalid arguments and malformed inputs exit nonzero.
+
+Each part also builds in a fresh directory containing only its `solution.blood`,
+the year-root `package.blood` and `package.lock`. Use the explicit namespace main
+shown above, not file mode, so Blood loads the pinned first-party dependency.
 
 Monkey worry levels use standard-library big integers. Monkey expressions use
 the pinned first-party `rational` package for exact fractions. Other puzzle
@@ -41,9 +47,10 @@ probe reached below its matching window. Cube edges are derived from the input
 net, not from a fixed layout. Sensor searches use the puzzle's row 2000000 and
 bound 4000000.
 
-Native tests cover every part, the shared examples, and edge cases including
-self-targeting monkeys, duplicate packets and values, alternate cube nets,
-negative balanced-base numbers, and exact arithmetic above 64 bits.
+Native tests live beside each local solver, with dispatch checks in
+`test_blood.blood`. They cover every part, the shared examples, self-targeting
+monkeys, duplicate packets and values, alternate cube nets, negative
+balanced-base numbers, and exact arithmetic above 64 bits.
 
 ## CleverLang
 

@@ -2,6 +2,106 @@ namespace aoc2021.day17.part01
 
 pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2021.runPart(17, 1)?
+        let source = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(source)
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+pub fn answer(source: str) -> str {
+    demand(!source.trim().is_empty())
+    "${day17(source, 1)}"
+}
+
+fn demand(ok: bool) { assert ok }
+
+fn low(a: i64, b: i64) -> i64 { if a < b { a } else { b } }
+
+fn high(a: i64, b: i64) -> i64 { if a > b { a } else { b } }
+
+fn abs(a: i64) -> i64 { if a < 0 { -a } else { a } }
+
+fn sign(a: i64) -> i64 { if a < 0 { -1 } else { if a > 0 { 1 } else { 0 } } }
+
+fn number(s: str) -> i64 {
+    try { std.num.parse_i64(s)? } catch {
+        std.Malformed { .. } | std.Overflow { .. } => { demand(false); 0 },
+    }
+}
+
+fn nums(s: str, sep: str) -> Vec<i64> {
+    let result: Vec<i64> = []
+    for f in s.trim().split(sep) { result.push(number(f.trim())) }
+    result
+}
+
+@derive(Copy, Eq, Hash)
+struct Point { x: i64, y: i64, z: i64 }
+
+fn point(x: i64, y: i64) -> Point { Point { x, y, z: 0 } }
+
+fn floor_div(a: i64, b: i64) -> i64 {
+    let q = a / b
+    if a < 0 && a % b != 0 { q - 1 } else { q }
+}
+
+fn day17(source: str, part: u64) -> i64 {
+    let s = source.trim()
+    demand(s.starts_with("target area: x="))
+    let tail = s[15..s.len()].clone()
+    let f = tail.split(", y=")
+    demand(f.len() == 2)
+    let xx = nums(f[0], "..")
+    let yy = nums(f[1], "..")
+    demand(xx.len() == 2 && yy.len() == 2 && xx[0] <= xx[1] && yy[0] <= yy[1])
+    let hits = Set.new<Point>()
+    let best: i64 = 0
+    for v in 0..(high(xx[1], 0) - low(xx[0], 0) + 1).to_u64() {
+        let initial = low(xx[0], 0) + v.to_i64()
+        let vx = initial
+        let x: i64 = 0
+        let time: i64 = 0
+        while true {
+            time = time + 1
+            x = x + vx
+            vx = vx - sign(vx)
+            if x >= xx[0] && x <= xx[1] {
+                demand(!(vx == 0 && yy[0] <= 0 && yy[1] >= 0))
+                let limit = if vx == 0 { 2 * high(abs(yy[0]), abs(yy[1])) } else { time }
+                let t = time
+                while t <= limit {
+                    let offset = t * (t - 1) / 2
+                    let lo = -floor_div(-yy[0] - offset, t)
+                    let hi = floor_div(yy[1] + offset, t)
+                    if lo <= hi {
+                        for k in 0..(hi - lo + 1).to_u64() {
+                            let vy = lo + k.to_i64()
+                            hits.insert(point(initial, vy))
+                            best = high(best, if vy > 0 { vy * (vy + 1) / 2 } else { 0 })
+                        }
+                    }
+                    t = t + 1
+                }
+            }
+            if vx == 0 || (vx > 0 && x > xx[1]) || (vx < 0 && x < xx[0]) { break }
+        }
+    }
+    demand(hits.len() > 0)
+    if part == 1 { best } else { hits.len().to_i64() }
+}
+
+test "day 17 example 17" {
+    assert answer("target area: x=20..30, y=-10..-5\n") == "45"
+}
+
+test "day 17 example 18" {
+    assert answer("target area: x=-30..-20, y=-10..-5\n") == "45"
+}
+
+test "day 17 example 19" {
+    assert answer("target area: x=1..1, y=1..1\n") == "1"
+}
+
+test "day 17 example 20" {
+    assert answer("target area: x=2..2, y=0..0\n") == "0"
 }

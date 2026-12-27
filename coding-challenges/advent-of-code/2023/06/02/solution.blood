@@ -1,7 +1,82 @@
 namespace aoc2023.day06.part02
 
+pub fn demand(ok: bool) { assert ok }
+
+pub fn high(a: i64, b: i64) -> i64 { if (a > b) { a } else { b }}
+
+pub fn text(s: str, a: u64, b: u64) -> str { s[a..b].clone() }
+
+pub fn byte(s: str, i: u64) -> u8 { s.byte(i) }
+
+pub fn split(s: str, sep: str) -> Vec<str> { s.split(sep) }
+
+pub fn lines(s: str) -> Vec<str> {
+  let rows = split(s.trim(), "\n")
+  let out = Vec.new<str>()
+  for row in rows { demand(row.len() > 0); out.push(row.trim()) }
+  out
+}
+
+pub fn number(s: str) -> i64 { std.num.parse_i64(s) ?? { assert false; 0i64 } }
+
+pub fn natural(s: str) -> i64 {
+  demand(s.len() > 0)
+  let b = s.chars()
+  for c in b { demand(c >= 48u8 && c <= 57u8) }
+  number(s)
+}
+
+pub fn numbers(s: str) -> Vec<i64> {
+  let out = Vec.new<i64>()
+  let i = 0u64
+  while (i < s.len()) {
+    let c = byte(s, i)
+    if ((c >= 48u8 && c <= 57u8) || c == 45u8) {
+      let start = i
+      i = i + 1
+      while (i < s.len() && byte(s, i) >= 48u8 && byte(s, i) <= 57u8) { i = i + 1 }
+      out.push(number(text(s, start, i)))
+    } else { i = i + 1 }
+  }
+  out
+}
+
+pub fn race(time: i64, distance: i64) -> i64 {
+  demand(time >= 0 && distance >= 0)
+  let lo = 0i64; let hi = time / 2 + 1
+  while (lo < hi) {
+    let mid = lo + (hi - lo) / 2
+    if (mid > 0 && time - mid > distance / mid) { hi = mid } else { lo = mid + 1 }
+  }
+  high(0, time - 2 * lo + 1)
+}
+
+pub fn day06(s: str, part: u64) -> i64 {
+  let rows = lines(s); demand(rows.len() == 2)
+  let times = numbers(rows[0]); let distances = numbers(rows[1])
+  if (part == 2) {
+    let a = split(rows[0], ":"); let b = split(rows[1], ":"); demand(a.len() == 2 && b.len() == 2)
+    times = Vec.new<i64>(); distances = Vec.new<i64>()
+    times.push(natural(a[1].replace(" ", "").replace("\t", "")))
+    distances.push(natural(b[1].replace(" ", "").replace("\t", "")))
+  }
+  demand(times.len() > 0 && times.len() == distances.len()); let total = 1i64
+  for i in 0u64..times.len() { total = total * race(times[i], distances[i]) }; total
+}
+
+pub fn answer(source: str) -> str {
+    let s = source.replace("\r\n", "\n")
+    "${day06(s, 2)}"
+}
+
 pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2023.runPart(6, 2)?
+        let input = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(input)
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+test "day06 strict race boundaries" {
+    assert race(7, 12) == 0 && race(7, 11) == 2 && race(71530, 940200) == 71503
 }

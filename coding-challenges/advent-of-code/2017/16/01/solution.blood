@@ -2,6 +2,69 @@ namespace aoc2017.day16.part01
 
 pub fn main() fails { std.Malformed, std.Overflow, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2017.runPart(16, 1)?
+        let source = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(source)?
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+pub fn answer(source: str) -> str fails { std.Malformed, std.Overflow } { dance(source, 16, 1)? }
+
+fn require(ok: bool) fails { std.Malformed } { if !ok { fail std.Malformed { at: 0 } } }
+fn text(s: str, a: u64, b: u64) -> str { s[a..b].clone() }
+fn number(s: str) -> i64 fails { std.Malformed, std.Overflow } { std.num.parse_i64(s)? }
+fn natural(s: str) -> i64 fails { std.Malformed, std.Overflow } {
+    require(!s.is_empty())?
+    for c in s.chars() { require(c >= 48 && c <= 57)? }
+    number(s)?
+}
+fn permute(p: Vec<i64>, index: u64, rounds: u64) -> u64 fails { std.Malformed } {
+    let cycle: Vec<u64> = [index]
+    let at = p[index].to_u64()
+    while at != index { require(cycle.len() < p.len())?; cycle.push(at); at = p[at].to_u64() }
+    cycle[rounds % cycle.len()]
+}
+fn dance(s: str, size: u64, rounds: u64) -> str fails { std.Malformed, std.Overflow } {
+    require(size > 0 && size <= 26)?
+    let positions: Vec<i64> = []
+    let labels: Vec<i64> = []
+    for i in 0..size { positions.push(i.to_i64()); labels.push(i.to_i64()) }
+    for m in s.trim().split(",") {
+        require(m.len() >= 2)?
+        let op = m.byte(0)
+        let rest = text(m, 1, m.len())
+        if op == 115 {
+            let shift = natural(rest)?.to_u64() % size
+            let old = positions.clone()
+            for i in 0..size { positions[i] = old[(i + size - shift) % size] }
+        } else {
+            let f = rest.split("/")
+            require(f.len() == 2)?
+            if op == 120 {
+                let a = natural(f[0])?.to_u64()
+                let b = natural(f[1])?.to_u64()
+                require(a < size && b < size)?
+                let old = positions[a]; positions[a] = positions[b]; positions[b] = old
+            } else {
+                require(op == 112 && f[0].len() == 1 && f[1].len() == 1)?
+                let a = f[0].byte(0).to_i64() - 97
+                let b = f[1].byte(0).to_i64() - 97
+                require(a >= 0 && b >= 0 && a < size.to_i64() && b < size.to_i64())?
+                for i in 0..size { if labels[i] == a { labels[i] = b } else if labels[i] == b { labels[i] = a } }
+            }
+        }
+    }
+    let letters = "abcdefghijklmnopqrstuvwxyz"
+    let answer = ""
+    for i in 0..size {
+        let n = permute(labels, permute(positions, i, rounds)?, rounds)?
+        answer.push(text(letters, n, n + 1))
+    }
+    answer
+}
+
+test "16 permutation powers" {
+    assert dance("s1,x3/4,pe/b", 5, 1)? == "baedc"
+    assert dance("s1,x3/4,pe/b", 5, 2)? == "ceadb"
+    assert dance("s0", 5, 1000000000)? == "abcde"
 }

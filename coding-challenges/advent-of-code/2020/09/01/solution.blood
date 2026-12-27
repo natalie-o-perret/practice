@@ -1,7 +1,72 @@
 namespace aoc2020.day09.part01
 
-pub fn main() fails { std.Malformed, std.Overflow, std.sys.IoError, aoc2020.Unsupported } {
+pub fn main() fails { std.Malformed, std.Overflow, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2020.runPart(9, 1)?
+        let input = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(input)?
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+pub fn answer(source: str) -> str fails { std.Malformed, std.Overflow } {
+    "${xmas(source, 1, 25)?}"
+}
+
+pub fn xmas(source: str, part: u64, preamble: u64) -> i64 fails { std.Malformed, std.Overflow } {
+    let ns = numbers(source)?
+    require(preamble >= 2 && ns.len() > preamble)?
+    for n in ns { require(n > 0)? }
+    let invalid: Option<i64> = .None
+    for i in preamble..ns.len() {
+        let valid = false
+        let seen = Set.new<i64>()
+        for j in i-preamble..i {
+            if seen.contains(ns[i]-ns[j]) { valid = true }
+            seen.insert(ns[j])
+        }
+        if !valid { invalid = .Some(ns[i]); break }
+    }
+    let .Some(target) = invalid else { fail std.Malformed { at: 0 } }
+    if part == 1 { return target }
+    let start: u64 = 0
+    let sum: i64 = 0
+    for end in 0..ns.len() {
+        sum = sum + ns[end]
+        while sum > target && start < end { sum = sum - ns[start]; start = start + 1 }
+        if sum == target && end > start {
+            let lo = ns[start]
+            let hi = ns[start]
+            for i in start..=end { lo = std.num.min(lo, ns[i]); hi = std.num.max(hi, ns[i]) }
+            return lo + hi
+        }
+    }
+    fail std.Malformed { at: 0 }
+}
+
+pub fn require(ok: bool) fails { std.Malformed } {
+    if !ok { fail std.Malformed { at: 0 } }
+}
+
+pub fn digits(s: str) -> bool {
+    if s.is_empty() { return false }
+    for c in s.chars() { if c < 48 || c > 57 { return false } }
+    true
+}
+
+pub fn natural(s: str) -> i64 fails { std.Malformed, std.Overflow } {
+    require(digits(s))?
+    std.num.parse_i64(s)?
+}
+
+pub fn rows(source: str) -> Vec<str> fails { std.Malformed } {
+    let result = source.trim().lines().map { line => line.trim() }
+    require(!result.is_empty())?
+    for row in result { require(!row.is_empty())? }
+    result
+}
+
+pub fn numbers(source: str) -> Vec<i64> fails { std.Malformed, std.Overflow } {
+    let out: Vec<i64> = []
+    for row in rows(source)? { out.push(natural(row)?) }
+    out
 }

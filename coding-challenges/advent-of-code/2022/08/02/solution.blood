@@ -1,7 +1,57 @@
 namespace aoc2022.day08.part02
 
+pub fn answer(source: str) -> str { day08(source, 2) }
+
 pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2022.runPart(8, 2)?
+        let source = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(source)
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
 }
+
+fn demand(ok: bool) { assert ok }
+fn high(a: i64, b: i64) -> i64 { if a > b { a } else { b } }
+fn byte(s: str, i: u64) -> i64 { s.byte(i).to_i64() }
+fn rows(s: str) -> Vec<str> {
+    let out: Vec<str> = []
+    for row in s.lines() { if !row.trim().is_empty() { out.push(row.trim()) } }
+    out
+}
+@derive(Copy, Eq, Hash)
+struct Point { x: i64, y: i64, z: i64 }
+fn point(x: i64, y: i64, z: i64) -> Point { Point { x, y, z } }
+fn delta(d: u64) -> Point {
+    if d == 0 { point(1, 0, 0) } else if d == 1 { point(0, 1, 0) }
+    else if d == 2 { point(-1, 0, 0) } else if d == 3 { point(0, -1, 0) }
+    else if d == 4 { point(0, 0, 1) } else { point(0, 0, -1) }
+}
+fn day08(s: str, part: u64) -> str {
+    let grid = rows(s)
+    demand(grid.len() > 0)
+    let w = grid[0].len().to_i64(); let h = grid.len().to_i64()
+    demand(w > 0)
+    for row in grid { demand(row.len().to_i64() == w); for i in 0..row.len() { demand(byte(row, i) >= 48 && byte(row, i) <= 57) } }
+    let visible: i64 = 0; let best: i64 = 0
+    for yy in 0..grid.len() { for xx in 0..grid[0].len() {
+        let seen = false; let score: i64 = 1
+        for d in 0..4u64 {
+            let step = delta(d)
+            let x = xx.to_i64() + step.x; let y = yy.to_i64() + step.y
+            let distance: i64 = 0
+            while x >= 0 && x < w && y >= 0 && y < h {
+                distance = distance + 1
+                if byte(grid[y.to_u64()], x.to_u64()) >= byte(grid[yy], xx) { break }
+                x = x + step.x; y = y + step.y
+            }
+            if x < 0 || x >= w || y < 0 || y >= h { seen = true }
+            score = score * distance
+        }
+        if seen { visible = visible + 1 }
+        best = high(best, score)
+    } }
+    if part == 1 { "$visible" } else { "$best" }
+}
+
+test "example 8 day 8 part 2" { assert answer("30373\n25512\n65332\n33549\n35390\n") == "8" }
+test "edge 5 day 8" { assert answer("9") == "0" }

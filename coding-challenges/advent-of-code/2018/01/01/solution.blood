@@ -2,6 +2,54 @@ namespace aoc2018.day01.part01
 
 pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2018.runPart(1, 1)?
+        let source = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(source)
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+pub fn answer(source: str) -> str { day01(source, 1) }
+
+pub fn demand(ok: bool) { assert ok }
+
+pub fn number(s: str) -> i64 {
+    try { std.num.parse_i64(s)? } catch {
+        std.Malformed { .. } | std.Overflow { .. } => { demand(false); 0 },
+    }
+}
+
+pub fn words(s: str) -> Vec<str> {
+    s.replace("\n", " ").replace("\r", " ").replace("\t", " ").split(" ").filter { x => !x.is_empty() }
+}
+
+pub fn day01(s: str, part: u64) -> str {
+    let values: Vec<i64> = []
+    for t in words(s) { values.push(number(t)) }
+    demand(values.len() > 0)
+    let prefixes: Vec<i64> = []
+    let total = 0i64
+    for v in values { prefixes.push(total); total = total + v }
+    if part == 1 { return "$total" }
+    if total == 0 {
+        let seen: Set<i64> = Set.new()
+        seen.insert(0)
+        let n = 0i64
+        for v in values { n = n + v; if !seen.insert(n) { return "$n" } }
+    }
+    let best = -1i64
+    let result = 0i64
+    for i in 0..prefixes.len() {
+        for j in 0..prefixes.len() {
+            if total != 0 && (prefixes[i] - prefixes[j]) % total == 0 {
+                let cycles = (prefixes[i] - prefixes[j]) / total
+                let time = cycles * values.len().to_i64() + j.to_i64()
+                if cycles >= 0 && time > i.to_i64() && (best < 0 || time < best) {
+                    best = time
+                    result = prefixes[i]
+                }
+            }
+        }
+    }
+    demand(best >= 0)
+    "$result"
 }

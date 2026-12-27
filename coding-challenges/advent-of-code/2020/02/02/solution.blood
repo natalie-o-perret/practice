@@ -1,7 +1,70 @@
 namespace aoc2020.day02.part02
 
-pub fn main() fails { std.Malformed, std.Overflow, std.sys.IoError, aoc2020.Unsupported } {
+pub fn main() fails { std.Malformed, std.Overflow, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2020.runPart(2, 2)?
+        let input = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(input)?
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+pub fn answer(source: str) -> str fails { std.Malformed, std.Overflow } {
+    "${day02(source, 2)?}"
+}
+
+pub fn day02(source: str, part: u64) -> u64 fails { std.Malformed, std.Overflow } {
+    let total: u64 = 0
+    for line in rows(source)? {
+        let f = words(line)
+        require(f.len() == 3 && f[1].len() == 2 && f[1].ends_with(":"))?
+        let bounds = f[0].split("-")
+        require(bounds.len() == 2)?
+        let lo = natural(bounds[0])?.to_u64()
+        let hi = natural(bounds[1])?.to_u64()
+        let password = f[2]
+        require(lo > 0 && lo <= hi && lower(f[1][0..1]) && lower(password))?
+        let valid = false
+        if part == 1 {
+            let count: u64 = 0
+            for i in 0..password.len() { if password.byte(i) == f[1].byte(0) { count = count + 1 } }
+            valid = lo <= count && count <= hi
+        } else {
+            require(hi <= password.len())?
+            valid = (password.byte(lo-1) == f[1].byte(0)) != (password.byte(hi-1) == f[1].byte(0))
+        }
+        if valid { total = total + 1 }
+    }
+    total
+}
+
+pub fn require(ok: bool) fails { std.Malformed } {
+    if !ok { fail std.Malformed { at: 0 } }
+}
+
+pub fn digits(s: str) -> bool {
+    if s.is_empty() { return false }
+    for c in s.chars() { if c < 48 || c > 57 { return false } }
+    true
+}
+
+pub fn lower(s: str) -> bool {
+    if s.is_empty() { return false }
+    for c in s.chars() { if c < 97 || c > 122 { return false } }
+    true
+}
+
+pub fn natural(s: str) -> i64 fails { std.Malformed, std.Overflow } {
+    require(digits(s))?
+    std.num.parse_i64(s)?
+}
+
+pub fn rows(source: str) -> Vec<str> fails { std.Malformed } {
+    let result = source.trim().lines().map { line => line.trim() }
+    require(!result.is_empty())?
+    for row in result { require(!row.is_empty())? }
+    result
+}
+
+pub fn words(source: str) -> Vec<str> {
+    source.replace("\n", " ").replace("\t", " ").split(" ").filter { s => !s.is_empty() }
 }

@@ -2,6 +2,40 @@ namespace aoc2016.day06.part02
 
 pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2016.runPart(6, 2)?
+        let result = answer(std.sys.Fs.read_text("../input.txt")?)
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+pub fn answer(source: str) -> str { day06(source, 2) }
+pub fn demand(ok: bool) requires ok {}
+pub fn text(s: str, a: u64, b: u64) -> str { s[a..b].clone() }
+pub fn ch(s: str, i: u64) -> str { text(s, i, i + 1) }
+pub fn lines(s: str) -> Vec<str> { s.lines().map { x => x.trim() }.filter { x => !x.is_empty() } }
+pub fn ints(n: u64, v: i64) -> Vec<i64> {
+    let a: Vec<i64> = []
+    for i in 0..n { a.push(v) }
+    a
+}
+pub fn lower(s: str) {
+    demand(!s.is_empty())
+    for c in s.chars() { demand(c >= 97 && c <= 122) }
+}
+
+pub fn day06(s: str, part: u64) -> str {
+    let rows = lines(s)
+    demand(!rows.is_empty())
+    let width = rows[0].len()
+    for row in rows { demand(row.len() == width); lower(row) }
+    let answer = ""
+    for x in 0..width {
+        let count = ints(26, 0)
+        for row in rows { let j = (row.byte(x) - 97).to_u64(); count[j] = count[j] + 1 }
+        let best: u64 = 0
+        for j in 0..26 {
+            if count[j] > 0 && (count[best] == 0 || (if part == 1 { count[j] > count[best] } else { count[j] < count[best] })) { best = j }
+        }
+        answer.push(ch("abcdefghijklmnopqrstuvwxyz", best))
+    }
+    answer
 }

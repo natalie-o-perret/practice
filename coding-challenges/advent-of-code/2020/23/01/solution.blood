@@ -1,7 +1,57 @@
 namespace aoc2020.day23.part01
 
-pub fn main() fails { std.Malformed, std.Overflow, std.sys.IoError, aoc2020.Unsupported } {
+pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2020.runPart(23, 1)?
+        let input = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(input)?
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+pub fn answer(source: str) -> str fails { std.Malformed } {
+    day23(source, 1)?
+}
+
+pub fn cups(source: str, total: u64, moves: u64) -> Vec<u64> fails { std.Malformed } {
+    let s = source.trim()
+    require(s.len() >= 4 && s.len() <= 9 && total >= s.len())?
+    let labels: Vec<u64> = []
+    let seen = Set.new<u64>()
+    for c in s.chars() {
+        require(c >= 49 && c <= 57)?
+        let n = (c-48).to_u64()
+        require(n <= s.len() && seen.insert(n))?
+        labels.push(n)
+    }
+    let links = Vec.filled(total+1, 0u64)
+    let previous = labels[0]
+    for i in 1..labels.len() { links[previous] = labels[i]; previous = labels[i] }
+    for n in labels.len()+1..=total { links[previous] = n; previous = n }
+    links[previous] = labels[0]
+    let current = labels[0]
+    for _ in 0..moves {
+        let a = links[current]
+        let b = links[a]
+        let c = links[b]
+        let destination = if current == 1 { total } else { current-1 }
+        while destination == a || destination == b || destination == c { destination = if destination == 1 { total } else { destination-1 } }
+        links[current] = links[c]
+        links[c] = links[destination]
+        links[destination] = a
+        current = links[current]
+    }
+    links
+}
+
+pub fn day23(source: str, part: u64) -> str fails { std.Malformed } {
+    let links = cups(source, if part == 1 { source.trim().len() } else { 1000000 }, if part == 1 { 100 } else { 10000000 })?
+    if part == 2 { return "${links[1]*links[links[1]]}" }
+    let result = ""
+    let label = links[1]
+    while label != 1 { result.push("$label"); label = links[label] }
+    result
+}
+
+pub fn require(ok: bool) fails { std.Malformed } {
+    if !ok { fail std.Malformed { at: 0 } }
 }

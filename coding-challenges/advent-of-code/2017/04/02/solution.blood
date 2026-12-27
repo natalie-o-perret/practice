@@ -1,7 +1,37 @@
 namespace aoc2017.day04.part02
 
-pub fn main() fails { std.Malformed, std.Overflow, std.sys.IoError } {
+pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2017.runPart(4, 2)?
+        let source = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(source)
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+pub fn answer(source: str) -> str { "${day04(source, 2)}" }
+
+fn words(s: str) -> Vec<str> {
+    s.replace("\t", " ").replace("\n", " ").replace("\r", " ").split(" ").filter { v => !v.is_empty() }
+}
+fn day04(s: str, part: u64) -> i64 {
+    let total: i64 = 0
+    for row in s.lines() {
+        let seen = Set.new<Vec<u64>>()
+        let valid = true
+        for v in words(row) {
+            let key: Vec<u64> = []
+            for c in v.chars() { key.push(c.to_u64()) }
+            if part == 2 { key.sort() }
+            if seen.contains(key) { valid = false }
+            seen.insert(move key)
+        }
+        if valid { total = total + 1 }
+    }
+    total
+}
+
+test "04 passphrase anagrams" {
+    assert day04("abc bca\nfoo bar\nx x\nabc cab bca", 2) == 1
+    assert day04("ab ba\nab a", 1) == 2
+    assert day04("éa aé", 2) == 0
 }

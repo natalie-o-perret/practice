@@ -1,7 +1,95 @@
 namespace aoc2023.day12.part01
 
+pub fn demand(ok: bool) { assert ok }
+
+pub fn high(a: i64, b: i64) -> i64 { if (a > b) { a } else { b }}
+
+pub fn text(s: str, a: u64, b: u64) -> str { s[a..b].clone() }
+
+pub fn byte(s: str, i: u64) -> u8 { s.byte(i) }
+
+pub fn split(s: str, sep: str) -> Vec<str> { s.split(sep) }
+
+pub fn lines(s: str) -> Vec<str> {
+  let rows = split(s.trim(), "\n")
+  let out = Vec.new<str>()
+  for row in rows { demand(row.len() > 0); out.push(row.trim()) }
+  out
+}
+
+pub fn words(s: str) -> Vec<str> {
+  let out = split(s.replace("\t", " "), " ")
+  out = out.filter { v => v.len() > 0 }
+  out
+}
+
+pub fn number(s: str) -> i64 { std.num.parse_i64(s) ?? { assert false; 0i64 } }
+
+pub fn numbers(s: str) -> Vec<i64> {
+  let out = Vec.new<i64>()
+  let i = 0u64
+  while (i < s.len()) {
+    let c = byte(s, i)
+    if ((c >= 48u8 && c <= 57u8) || c == 45u8) {
+      let start = i
+      i = i + 1
+      while (i < s.len() && byte(s, i) >= 48u8 && byte(s, i) <= 57u8) { i = i + 1 }
+      out.push(number(text(s, start, i)))
+    } else { i = i + 1 }
+  }
+  out
+}
+
+pub fn ints(n: u64, value: i64) -> Vec<i64> { Vec.filled(n, value) }
+
+pub fn spring(pattern: str, groups: Vec<i64>) -> i64 {
+  let maximum = 0i64; for n in groups { demand(n > 0); maximum = high(maximum, n) }
+  let stride = (maximum + 1).to_u64(); let size = (groups.len() + 1) * stride
+  let dp = ints(size, 0); dp[0] = 1
+  let padded = "$pattern."
+  for i in 0u64..padded.len() {
+    let c = byte(padded, i); demand(c == 46u8 || c == 35u8 || c == 63u8)
+    let next = ints(size, 0)
+    for g in 0u64..groups.len() + 1 { for r in 0u64..stride {
+      let value = dp[g * stride + r]
+      if (value > 0) {
+        if (c != 35u8) {
+          if (r == 0) { next[g * stride] = next[g * stride] + value }
+          else if (g < groups.len() && r.to_i64() == groups[g]) { next[(g + 1) * stride] = next[(g + 1) * stride] + value }
+        }
+        if (c != 46u8 && g < groups.len() && r.to_i64() < groups[g]) { next[g * stride + r + 1] = next[g * stride + r + 1] + value }
+      }
+    } }
+    dp = next
+  }
+  dp[groups.len() * stride]
+}
+
+pub fn day12(s: str, part: u64) -> i64 {
+  let rows = lines(s); let total = 0i64
+  for row in rows {
+    let fields = words(row); demand(fields.len() == 2)
+    let raw = numbers(fields[1]); demand(raw.len() > 0)
+    let pattern = ""; let groups = Vec.new<i64>()
+    for i in 0u64..(if (part == 1) { 1u64 } else { 5u64 }) { if (i > 0) { pattern = "$pattern?" }; pattern = "$pattern${fields[0]}"; for n in raw { groups.push(n) } }
+    total = total + spring(pattern, groups)
+  }; total
+}
+
+pub fn answer(source: str) -> str {
+    let s = source.replace("\r\n", "\n")
+    "${day12(s, 1)}"
+}
+
 pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2023.runPart(12, 1)?
+        let input = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(input)
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+test "day12 spring runs" {
+    let groups = ints(1, 2)
+    assert spring("???", groups) == 2
 }

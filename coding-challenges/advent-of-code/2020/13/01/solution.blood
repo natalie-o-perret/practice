@@ -1,7 +1,97 @@
 namespace aoc2020.day13.part01
 
-pub fn main() fails { std.Malformed, std.Overflow, std.sys.IoError, aoc2020.Unsupported } {
+pub fn main() fails { std.Malformed, std.Overflow, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2020.runPart(13, 1)?
+        let input = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(input)?
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+pub fn answer(source: str) -> str fails { std.Malformed, std.Overflow } {
+    "${day13(source, 1)?}"
+}
+
+fn gcd(a: i64, b: i64) -> i64 {
+    let x = a
+    let y = b
+    while y != 0 { let r = x%y; x = y; y = r }
+    x
+}
+
+fn inverse(a: i64, modulus: i64) -> i64 {
+    let r = a
+    let next = modulus
+    let x: i64 = 1
+    let nx: i64 = 0
+    while next != 0 {
+        let q = r/next
+        let nr = r-q*next
+        r = next
+        next = nr
+        let xx = x-q*nx
+        x = nx
+        nx = xx
+    }
+    modulo(x, modulus)
+}
+
+pub fn day13(source: str, part: u64) -> i64 fails { std.Malformed, std.Overflow } {
+    let rs = rows(source)?
+    require(rs.len() == 2)?
+    let earliest = natural(rs[0])?
+    let buses = rs[1].split(",")
+    let best: i64 = std.i64.MAX
+    let answer: i64 = 0
+    let time: i64 = 0
+    let period: i64 = 1
+    let count: u64 = 0
+    for i in 0..buses.len() {
+        if buses[i] == "x" { continue }
+        let bus = natural(buses[i])?
+        require(bus > 0)?
+        count = count+1
+        if part == 1 {
+            let wait = modulo(-earliest, bus)
+            if wait < best || (wait == best && wait*bus < answer) { best = wait; answer = wait*bus }
+        } else {
+            let g = gcd(period, bus)
+            let delta = -i.to_i64()-time
+            require(delta%g == 0)?
+            let modulus = bus/g
+            let step = if modulus == 1 { 0 } else { modulo((delta/g)*inverse(period/g, modulus), modulus) }
+            time = time+period*step
+            period = period*modulus
+            time = modulo(time, period)
+        }
+    }
+    require(count > 0)?
+    if part == 1 { answer } else { time }
+}
+
+pub fn require(ok: bool) fails { std.Malformed } {
+    if !ok { fail std.Malformed { at: 0 } }
+}
+
+pub fn digits(s: str) -> bool {
+    if s.is_empty() { return false }
+    for c in s.chars() { if c < 48 || c > 57 { return false } }
+    true
+}
+
+pub fn natural(s: str) -> i64 fails { std.Malformed, std.Overflow } {
+    require(digits(s))?
+    std.num.parse_i64(s)?
+}
+
+pub fn rows(source: str) -> Vec<str> fails { std.Malformed } {
+    let result = source.trim().lines().map { line => line.trim() }
+    require(!result.is_empty())?
+    for row in result { require(!row.is_empty())? }
+    result
+}
+
+pub fn modulo(n: i64, modulus: i64) -> i64 {
+    let r = n % modulus
+    if r < 0 { r + modulus } else { r }
 }

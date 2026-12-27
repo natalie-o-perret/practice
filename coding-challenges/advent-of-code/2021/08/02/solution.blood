@@ -2,6 +2,64 @@ namespace aoc2021.day08.part02
 
 pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2021.runPart(8, 2)?
+        let source = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(source)
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+pub fn answer(source: str) -> str {
+    demand(!source.trim().is_empty())
+    "${day08(source, 2)}"
+}
+
+fn demand(ok: bool) { assert ok }
+
+fn lines(s: str) -> Vec<str> { s.lines().map { row => row.trim() }.filter { row => !row.is_empty() } }
+
+fn words(s: str) -> Vec<str> { s.replace("\t", " ").split(" ").filter { x => !x.is_empty() } }
+
+fn segment(s: str) -> u64 {
+    let mask: u64 = 0
+    for i in 0..s.len() { let c = s.byte(i); demand(c >= 97 && c <= 103); let bit = 1u64 << (c - 97).to_u64(); demand((mask & bit) == 0); mask = mask | bit }
+    mask
+}
+
+fn bits(n: u64) -> u64 { let x = n; let count: u64 = 0; while x > 0 { count = count + x % 2; x = x / 2 }; count }
+
+fn day08(s: str, part: u64) -> i64 {
+    let total: i64 = 0
+    for row in lines(s) {
+        let halves = row.split(" | ")
+        demand(halves.len() == 2)
+        let patterns = words(halves[0])
+        let output = words(halves[1])
+        demand(patterns.len() == 10 && output.len() == 4)
+        let digit: Vec<u64> = []
+        for i in 0..10 { digit.push(0) }
+        let seen = Set.new<u64>()
+        for p in patterns {
+            let m = segment(p)
+            demand(seen.insert(m))
+            let n = bits(m)
+            if n == 2 { digit[1] = m }; if n == 3 { digit[7] = m }; if n == 4 { digit[4] = m }; if n == 7 { digit[8] = m }
+        }
+        demand(digit[1] > 0 && digit[4] > 0 && digit[7] > 0 && digit[8] > 0)
+        for p in patterns { let m = segment(p); if bits(m) == 6 { if (m & digit[4]) == digit[4] { digit[9] = m } else { if (m & digit[1]) == digit[1] { digit[0] = m } else { digit[6] = m } } } }
+        for p in patterns { let m = segment(p); if bits(m) == 5 { if (m & digit[1]) == digit[1] { digit[3] = m } else { if (m & digit[6]) == m { digit[5] = m } else { digit[2] = m } } } }
+        for m in digit { demand(m > 0) }
+        let value: i64 = 0
+        for p in output {
+            let m = segment(p)
+            let found = false
+            for d in 0..10 { if digit[d] == m { found = true; if part == 1 { if d == 1 || d == 4 || d == 7 || d == 8 { total = total + 1 } } else { value = value * 10 + d.to_i64() } } }
+            demand(found)
+        }
+        if part == 2 { total = total + value }
+    }
+    total
+}
+
+test "day 8 example 7" {
+    assert answer("be cfbegad cbdgef fgaecd cgeb fdcge agebfd fecdb fabcd edb | fdgacbe cefdb cefbgd gcbe\nedbfga begcd cbg gc gcadebf fbgde acbgfd abcde gfcbed gfec | fcgedb cgb dgebacf gc\nfgaebd cg bdaec gdafb agbcfd gdcbef bgcad gfac gcb cdgabef | cg cg fdcagb cbg\nfbegcd cbd adcefb dageb afcb bc aefdc ecdab fgdeca fcdbega | efabcd cedba gadfec cb\naecbfdg fbg gf bafeg dbefa fcge gcbea fcaegb dgceab fcbdga | gecf egdcabf bgf bfgea\nfgeab ca afcebg bdacfeg cfaedg gcfdb baec bfadeg bafgc acf | gebdcfa ecba ca fadegcb\ndbcfg fgd bdegcaf fgec aegbdf ecdfab fbedc dacgb gdcebf gf | cefg dcbef fcge gbcadfe\nbdfegc cbegaf gecbf dfcage bdacg ed bedf ced adcbefg gebcd | ed bcgafe cdgba cbgef\negadfb cdbfeg cegd fecab cgb gbdefca cg fgcdab egfdb bfceg | gbdfcae bgc cg cgb\ngcafb gcf dcaebfg ecagb gf abcdeg gaef cafbge fdbac fegbdc | fgae cfgab fg bagce\n") == "61229"
 }

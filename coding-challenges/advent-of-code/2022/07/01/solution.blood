@@ -1,7 +1,88 @@
 namespace aoc2022.day07.part01
 
+pub fn answer(source: str) -> str { day07(source, 1) }
+
 pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2022.runPart(7, 1)?
+        let source = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(source)
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
 }
+
+fn demand(ok: bool) { assert ok }
+fn low(a: i64, b: i64) -> i64 { if a < b { a } else { b } }
+fn high(a: i64, b: i64) -> i64 { if a > b { a } else { b } }
+fn number(s: str) -> i64 {
+    try { std.num.parse_i64(s)? } catch {
+        std.Malformed { .. } | std.Overflow { .. } => { demand(false); 0 },
+    }
+}
+fn natural(s: str) -> i64 {
+    demand(!s.is_empty())
+    for i in 0..s.len() { demand(s.byte(i) >= 48 && s.byte(i) <= 57) }
+    number(s)
+}
+fn rows(s: str) -> Vec<str> {
+    let out: Vec<str> = []
+    for row in s.lines() { if !row.trim().is_empty() { out.push(row.trim()) } }
+    out
+}
+fn words(s: str) -> Vec<str> {
+    let out: Vec<str> = []
+    for word in s.replace("\t", " ").split(" ") { if !word.is_empty() { out.push(word.clone()) } }
+    out
+}
+fn get(m: Map<str, i64>, key: str, fallback: i64) -> i64 { m.lookup(key) ?? fallback }
+fn day07(s: str, part: u64) -> str {
+    let path: Vec<str> = ["/"]
+    let dirs: Vec<str> = ["/"]
+    let files = Map.new<str, i64>()
+    let filenames: Vec<str> = []
+    let sizes = Map.new<str, i64>()
+    let lines = rows(s)
+    for line in lines {
+        let f = words(line)
+        demand(f.len() >= 2)
+        let current = path[path.len() - 1].clone()
+        if f[0] == "$" {
+            if f[1] == "cd" {
+                demand(f.len() == 3)
+                if f[2] == "/" { path = ["/"] }
+                else if f[2] == ".." { demand(path.len() > 1); path.truncate(path.len() - 1) }
+                else {
+                    demand(!f[2].contains("/"))
+                    let name = "$current${f[2]}/"
+                    if !dirs.contains(name) { dirs.push(name.clone()) }
+                    path.push(move name)
+                }
+            } else { demand(f.len() == 2 && f[1] == "ls") }
+        } else if f[0] == "dir" {
+            demand(f.len() == 2 && !f[1].contains("/"))
+            let name = "$current${f[1]}/"
+            if !dirs.contains(name) { dirs.push(move name) }
+        } else {
+            demand(f.len() == 2 && !f[1].contains("/"))
+            let name = "$current${f[1]}"
+            if !files.contains(name) { filenames.push(name.clone()) }
+            files.insert(move name, natural(f[0]))
+        }
+    }
+    for dir in dirs {
+        let size: i64 = 0
+        for name in filenames { if name.starts_with(dir) { size = size + get(files, name, 0) } }
+        sizes.insert(dir.clone(), size)
+    }
+    let required = high(0, get(sizes, "/", 0) - 40000000)
+    let total: i64 = 0
+    let best: i64 = 9223372036854775807
+    for dir in dirs {
+        let n = get(sizes, dir, 0)
+        if n <= 100000 { total = total + n }
+        if n >= required { best = low(best, n) }
+    }
+    if part == 1 { "$total" } else { "$best" }
+}
+
+test "example 7 day 7 part 1" { assert answer("$ cd /\n$ ls\ndir a\n14848514 b.txt\n8504156 c.dat\ndir d\n$ cd a\n$ ls\ndir e\n29116 f\n2557 g\n62596 h.lst\n$ cd e\n$ ls\n584 i\n$ cd /\n$ cd d\n$ ls\n4060174 j\n8033020 d.log\n5626152 d.ext\n7214296 k\n") == "95437" }
+test "edge 3 day 7" { assert answer("$ cd /\n$ ls\n1 f\n$ ls\n1 f\ndir empty\n") == "1" }

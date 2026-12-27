@@ -2,6 +2,112 @@ namespace aoc2019.day12.part01
 
 pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2019.runPart(12, 1)?
+        let source = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(source)
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+pub fn answer(source: str) -> str { "${day12(source, 1)}" }
+
+fn demand(ok: bool) { assert ok }
+
+fn number(s: str) -> i64 {
+    try { std.num.parse_i64(s.trim())? } catch {
+        std.Malformed { .. } => { demand(false); 0 },
+        std.Overflow { .. } => { demand(false); 0 },
+    }
+}
+
+fn abs(a: i64) -> i64 { if a < 0 { -a } else { a } }
+
+fn sign(a: i64) -> i64 { if a < 0 { -1 } else if a > 0 { 1 } else { 0 } }
+
+fn gcd(a: i64, b: i64) -> i64 {
+    let x = abs(a)
+    let y = abs(b)
+    while y != 0 { let t = x % y; x = y; y = t }
+    x
+}
+
+fn ints(n: u64, v: i64) -> Vec<i64> {
+    let out = Vec.new<i64>()
+    for i in 0..n { out.push(v) }
+    out
+}
+
+fn split(s: str, sep: str) -> Vec<str> { s.split(sep) }
+
+fn lines(s: str) -> Vec<str> {
+    let out = Vec.new<str>()
+    let rows = s.lines()
+    for row in rows { if !row.trim().is_empty() { out.push(row.trim()) } }
+    out
+}
+
+fn text(s: str, a: u64, b: u64) -> str { s[a..b].clone() }
+
+fn moons(s: str) -> Vec<i64> {
+    let out = Vec.new<i64>(); let rows = lines(s)
+    demand(rows.len() > 0)
+    for row in rows {
+        demand(row.starts_with("<x=") && row.ends_with(">"))
+        let f = split(text(row, 1, row.len() - 1), ", ")
+        demand(f.len() == 3 && f[0].starts_with("x=") && f[1].starts_with("y=") && f[2].starts_with("z="))
+        for field in f { out.push(number(text(field, 2, field.len()))) }
+    }
+    out
+}
+
+fn gravity(mut p: Vec<i64>, mut v: Vec<i64>) {
+    for i in 0..p.len() / 3 { for j in i + 1..p.len() / 3 { for axis in 0..3u64 {
+        let delta = sign(p[j * 3 + axis] - p[i * 3 + axis])
+        v[i * 3 + axis] = v[i * 3 + axis] + delta
+        v[j * 3 + axis] = v[j * 3 + axis] - delta
+    } } }
+    for i in 0..p.len() { p[i] = p[i] + v[i] }
+}
+
+fn energy(s: str, steps: u64) -> i64 {
+    let p = moons(s); let v = ints(p.len(), 0)
+    for t in 0..steps { gravity(mut p, mut v) }
+    let total: i64 = 0
+    for i in 0..p.len() / 3 {
+        let potential: i64 = 0; let kinetic: i64 = 0
+        for a in 0..3u64 { potential = potential + abs(p[i * 3 + a]); kinetic = kinetic + abs(v[i * 3 + a]) }
+        total = total + potential * kinetic
+    }
+    total
+}
+
+fn same_axis(p: Vec<i64>, v: Vec<i64>, initial: Vec<i64>, axis: u64) -> bool {
+    for i in 0..p.len() { if p[i] != initial[i * 3 + axis] || v[i] != 0 { return false } }
+    true
+}
+
+fn axis_period(initial: Vec<i64>, axis: u64) -> i64 {
+    let p = Vec.new<i64>(); let v = ints(initial.len() / 3, 0)
+    for i in 0..initial.len() / 3 { p.push(initial[i * 3 + axis]) }
+    let ticks: i64 = 0
+    while true {
+        for i in 0..p.len() { for j in i + 1..p.len() {
+            let delta = sign(p[j] - p[i]); v[i] = v[i] + delta; v[j] = v[j] - delta
+        } }
+        ticks = ticks + 1
+        for i in 0..p.len() { p[i] = p[i] + v[i] }
+        if same_axis(p, v, initial, axis) { return ticks }
+    }
+    0
+}
+
+fn day12(s: str, part: u64) -> i64 {
+    if part == 1 { return energy(s, 1000) }
+    let initial = moons(s); let periods = ints(3, 0)
+    for axis in 0..3u64 { periods[axis] = axis_period(initial, axis) }
+    let a = periods[0] / gcd(periods[0], periods[1]) * periods[1]
+    a / gcd(a, periods[2]) * periods[2]
+}
+
+test "local answer" {
+    assert answer("<x=-1, y=0, z=2>\n<x=2, y=-10, z=-7>\n<x=4, y=-8, z=8>\n<x=3, y=5, z=-1>") == "183"
 }

@@ -2,6 +2,173 @@ namespace aoc2019.day23.part01
 
 pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2019.runPart(23, 1)?
+        let source = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(source)
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+pub fn answer(source: str) -> str { "${day23(source, 1)}" }
+
+fn demand(ok: bool) { assert ok }
+
+fn number(s: str) -> i64 {
+    try { std.num.parse_i64(s.trim())? } catch {
+        std.Malformed { .. } => { demand(false); 0 },
+        std.Overflow { .. } => { demand(false); 0 },
+    }
+}
+
+fn ints(n: u64, v: i64) -> Vec<i64> {
+    let out = Vec.new<i64>()
+    for i in 0..n { out.push(v) }
+    out
+}
+
+fn split(s: str, sep: str) -> Vec<str> { s.split(sep) }
+
+fn program(s: str) -> Vec<i64> {
+    let out = Vec.new<i64>()
+    let fields = split(s.trim(), ",")
+    demand(fields.len() > 0)
+    for f in fields { demand(!f.trim().is_empty()); out.push(number(f)) }
+    out
+}
+// Registers precede the original code and sparse address/value pairs.
+
+fn machine(code: Vec<i64>) -> Vec<i64> {
+    let v = ints(5, 0)
+    v[4] = code.len().to_i64()
+    for n in code { v.push(n) }
+    v
+}
+
+fn readmem(v: Vec<i64>, address: i64) -> i64 {
+    demand(address >= 0)
+    if address < v[4] { return v[address.to_u64() + 5] }
+    let i = v[4].to_u64() + 5
+    while i < v.len() {
+        if v[i] == address { return v[i + 1] }
+        i = i + 2
+    }
+    0
+}
+
+fn write(mut v: Vec<i64>, address: i64, value: i64) {
+    demand(address >= 0)
+    if address < v[4] { v[address.to_u64() + 5] = value; return }
+    let i = v[4].to_u64() + 5
+    while i < v.len() {
+        if v[i] == address { v[i + 1] = value; return }
+        i = i + 2
+    }
+    v.push(address); v.push(value)
+}
+
+fn parameter(v: Vec<i64>, at: i64, mode: i64) -> i64 {
+    let a = readmem(v, v[0] + at)
+    demand(mode >= 0 && mode <= 2)
+    if mode == 1 { a } else { readmem(v, a + if mode == 2 { v[1] } else { 0 }) }
+}
+
+fn destination(v: Vec<i64>, at: i64, mode: i64) -> i64 {
+    demand(mode == 0 || mode == 2)
+    readmem(v, v[0] + at) + if mode == 2 { v[1] } else { 0 }
+}
+// Events: 0 halted, 1 needs input, 2 output, 3 instruction budget exhausted.
+
+fn resume(mut v: Vec<i64>, input: i64, supplied: bool, budget: i64) -> i64 {
+    let available = supplied
+    let ticks: i64 = 0
+    if v[2] == 1 { v[3] = 0; return 0 }
+    while ticks < budget {
+        ticks = ticks + 1
+        let instruction = readmem(v, v[0])
+        demand(instruction >= 0)
+        let op = instruction % 100
+        let m1 = instruction / 100 % 10
+        let m2 = instruction / 1000 % 10
+        let m3 = instruction / 10000 % 10
+        if op == 99 { v[2] = 1; v[3] = 0; return 0 }
+        if op == 3 {
+            if !available { v[3] = 1; return 0 }
+            let dst = destination(v, 1, m1)
+            write(mut v, dst, input)
+            available = false
+            v[0] = v[0] + 2
+        } else if op == 4 {
+            let out = parameter(v, 1, m1)
+            v[0] = v[0] + 2
+            v[3] = 2
+            return out
+        } else if op == 9 {
+            v[1] = v[1] + parameter(v, 1, m1)
+            v[0] = v[0] + 2
+        } else if op == 5 || op == 6 {
+            let a = parameter(v, 1, m1)
+            let b = parameter(v, 2, m2)
+            if (op == 5 && a != 0) || (op == 6 && a == 0) { demand(b >= 0); v[0] = b }
+            else { v[0] = v[0] + 3 }
+        } else {
+            demand(op == 1 || op == 2 || op == 7 || op == 8)
+            let a = parameter(v, 1, m1)
+            let b = parameter(v, 2, m2)
+            let dst = destination(v, 3, m3)
+            let c = if op == 1 { a + b } else if op == 2 { a * b }
+                else if (op == 7 && a < b) || (op == 8 && a == b) { 1i64 } else { 0i64 }
+            write(mut v, dst, c)
+            v[0] = v[0] + 4
+        }
+    }
+    v[3] = 3
+    0
+}
+
+fn day23(s: str, part: u64) -> i64 {
+    let code = program(s); let machines = Vec.new<Vec<i64>>(); let queues = Vec.new<Vec<i64>>()
+    let cursors = ints(50, 0); let packets = Vec.new<Vec<i64>>()
+    for i in 0..50u64 { machines.push(machine(code)); queues.push(ints(1, i.to_i64())); packets.push(ints(0, 0)) }
+    let natx: i64 = 0; let naty: i64 = 0; let has_nat = false; let previous: i64 = 0; let has_previous = false
+    while true {
+        let activity = false
+        for i in 0..50u64 {
+            let v = machines[i].clone(); let pending = false; let input: i64 = 0; let empty_sent = false; let active = true
+            while active {
+                let result = resume(mut v, input, pending, 10000000); pending = false
+                if v[3] == 0 { demand(false) }
+                if v[3] == 2 {
+                    activity = true; packets[i].push(result)
+                    if packets[i].len() == 3 {
+                        let address = packets[i][0]; let x = packets[i][1]; let y = packets[i][2]
+                        if address == 255 {
+                            if part == 1 { return y }
+                            natx = x; naty = y; has_nat = true
+                        } else {
+                            demand(address >= 0 && address < 50)
+                            queues[address.to_u64()].push(x); queues[address.to_u64()].push(y)
+                        }
+                        packets[i].clear()
+                    }
+                }
+                if v[3] == 1 {
+                    if cursors[i].to_u64() < queues[i].len() {
+                        input = queues[i][cursors[i].to_u64()]; cursors[i] = cursors[i] + 1; pending = true; activity = true
+                    } else if !empty_sent { input = -1; pending = true; empty_sent = true }
+                    else { active = false }
+                }
+            }
+            machines[i] = v
+        }
+        let idle = !activity
+        for i in 0..50u64 { if cursors[i].to_u64() < queues[i].len() || packets[i].len() != 0 { idle = false } }
+        if idle && has_nat {
+            if has_previous && previous == naty { return naty }
+            queues[0].push(natx); queues[0].push(naty); previous = naty; has_previous = true
+        }
+    }
+    0
+}
+
+test "local answer" {
+    assert answer("3,100,104,255,4,100,4,100,3,101,1008,101,-1,102,1005,102,8,3,103,104,255,1001,101,1,101,4,101,4,103,1105,1,8\n") == "0"
 }

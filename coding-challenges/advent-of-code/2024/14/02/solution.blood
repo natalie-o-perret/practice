@@ -2,6 +2,83 @@ namespace aoc2024.day14.part02
 
 pub fn main() fails { std.Malformed, std.Overflow, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2024.runPart(14, 2)?
+        let source = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(source)?
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+pub fn answer(source: str) -> str fails { std.Malformed, std.Overflow } {
+    let s = source.replace("\r", "")
+    "${d14.solve(s, 2)?}"
+}
+
+pub fn need(ok: bool) requires ok {}
+
+pub fn lines(s: str) -> Vec<str> { s.lines().filter { l => !l.trim().is_empty() } }
+
+pub fn words(s: str) -> Vec<str> {
+    s.replace("\n", " ").replace("\t", " ").split(" ").filter { w => !w.is_empty() }
+}
+
+pub fn nums(s: str, sep: str) -> Vec<i64> fails { std.Malformed, std.Overflow } {
+    s.split(sep).map { x => std.num.parse_i64(x.trim())? }
+}
+
+pub fn ints(n: u64, v: i64) -> Vec<i64> {
+    let out: Vec<i64> = []
+    for _ in 0..n { out.push(v) }
+    out
+}
+
+@derive(Copy, Eq, Hash)
+pub struct Point { x: i64, y: i64 }
+
+pub fn add(p: Point, q: Point) -> Point { Point { x: p.x + q.x, y: p.y + q.y } }
+
+pub fn direction(d: u64) -> Point {
+    match d { 0 => Point { x: 1, y: 0 }, 1 => Point { x: 0, y: 1 }, 2 => Point { x: -1, y: 0 }, _ => Point { x: 0, y: -1 } }
+}
+
+namespace aoc2024.day14.part02.d14
+fn modulo(n: i64, m: i64) -> i64 { (n % m + m) % m }
+pub fn solve(s: str, part: u64) -> i64 fails { std.Malformed, std.Overflow } {
+    let robots: Vec<(i64, i64, i64, i64)> = []
+    for row in aoc2024.day14.part02.lines(s) {
+        let f = aoc2024.day14.part02.words(row)
+        aoc2024.day14.part02.need(f.len() == 2 && f[0].starts_with("p=") && f[1].starts_with("v="))
+        let p = aoc2024.day14.part02.nums(f[0][2..f[0].len()], ",")?
+        let v = aoc2024.day14.part02.nums(f[1][2..f[1].len()], ",")?
+        aoc2024.day14.part02.need(p.len() == 2 && v.len() == 2)
+        robots.push((p[0], p[1], v[0], v[1]))
+    }
+    aoc2024.day14.part02.need(!robots.is_empty())
+    let quadrants = aoc2024.day14.part02.ints(4, 0)
+    if part == 1 {
+        for r in robots {
+            let x = modulo(r.0 + 100 * r.2, 101)
+            let y = modulo(r.1 + 100 * r.3, 103)
+            if x != 50 && y != 51 {
+                let q: u64 = (if x > 50 { 1 } else { 0 }) + (if y > 51 { 2 } else { 0 })
+                quadrants[q] = quadrants[q] + 1
+            }
+        }
+        return quadrants[0] * quadrants[1] * quadrants[2] * quadrants[3]
+    }
+    let best: i64 = -9223372036854775807
+    let best_count: u64 = 0
+    let answer: i64 = 0
+    for t in 0..10403 {
+        let occupied = Set.new<aoc2024.day14.part02.Point>()
+        for r in robots { occupied.insert(aoc2024.day14.part02.Point { x: modulo(r.0 + t.to_i64() * r.2, 101), y: modulo(r.1 + t.to_i64() * r.3, 103) }) }
+        let adjacent: i64 = 0
+        for p in occupied.items_view() { for d in 0..2 { if occupied.contains(aoc2024.day14.part02.add(p, aoc2024.day14.part02.direction(d))) { adjacent = adjacent + 1 } } }
+        let score = adjacent - 4 * (robots.len() - occupied.len()).to_i64()
+        if score > best || (score == best && occupied.len() > best_count) { best = score; best_count = occupied.len(); answer = t.to_i64() }
+    }
+    answer
+}
+test "robot alignment selects earliest best picture" {
+    assert solve("p=0,0 v=1,0\np=15,0 v=-1,0", 2)? == 7
+    assert solve("p=0,0 v=0,0", 2)? == 0
 }
