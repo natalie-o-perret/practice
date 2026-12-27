@@ -2,6 +2,47 @@ namespace aoc2015.day20.part02
 
 pub fn main() fails { std.Malformed, std.Overflow, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2015.runPart(20, 2)?
+        let source = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(source)?
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+pub fn answer(source: str) -> str fails { std.Malformed, std.Overflow } {
+    "${d20.solve(source, 2)?}"
+}
+
+pub fn natural(source: str) -> i64 fails { std.Malformed, std.Overflow } {
+    if source.is_empty() { fail std.Malformed { at: 0 } }
+    for c in source.chars() {
+        if c < 48 || c > 57 { fail std.Malformed { at: 0 } }
+    }
+    std.num.parse_i64(source)?
+}
+
+namespace aoc2015.day20.part02.d20
+
+pub fn solve(source: str, part: u64) -> u64 fails { std.Malformed, std.Overflow } {
+    let target = aoc2015.day20.part02.natural(source.trim())?.to_u64()
+    if target == 0 { fail std.Malformed { at: 0 } }
+    let factor: u64 = if part == 1 { 10 } else { 11 }
+    let limit = (target - 1) / factor + 1
+    let houses = Vec.filled<u64>(limit + 1, 0)
+    for elf in 1..=limit {
+        let last = if part == 1 { limit } else { std.num.min(limit, elf * 50) }
+        let house = elf
+        while house <= last {
+            houses[house] = houses[house] + elf * factor
+            house = house + elf
+        }
+    }
+    for house in 1..=limit { if houses[house] >= target { return house } }
+    fail std.Malformed { at: 0 }
+}
+
+test "present sieve and visit limit" {
+    assert solve("150", 1)? == 8
+    assert solve("150", 2)? == 8
+    assert solve("11", 1)? == 2
+    assert solve("11", 2)? == 1
 }

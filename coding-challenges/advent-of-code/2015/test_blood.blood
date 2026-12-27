@@ -1,6 +1,6 @@
 namespace aoc2015
 
-fn rejects(source: str, day: u64, part: u64) -> bool {
+priv fn rejects(source: str, day: u64, part: u64) -> bool {
     try {
         solve(source, day, part)?
         false
