@@ -11,6 +11,7 @@ from unittest.mock import patch
 
 from test_solutions import (
     answer_matches,
+    build_blood,
     build_cleverlang,
     copy_solutions,
     load_examples,
@@ -30,11 +31,20 @@ class LayoutTest(unittest.TestCase):
                 with self.subTest(part=wrapper.parent.relative_to(root), source=name):
                     self.assertTrue((wrapper.parent / name).is_file())
             self.assertFalse((wrapper.parent / "src/solution.gleam").exists())
+            source = (wrapper.parent / "solution.blood").read_text()
+            year = wrapper.parent.parent.parent.name
+            with self.subTest(part=wrapper.parent.relative_to(root)):
+                self.assertIn("pub fn answer(", source)
+                self.assertNotIn(f"aoc{year}.runPart(", source)
+                self.assertNotIn(f"aoc{year}.solve(", source)
         for year in range(2015, 2026):
             with self.subTest(year=year):
                 self.assertTrue((root / str(year) / "package.blood").is_file())
-                self.assertTrue((root / str(year) / "blood/app.blood").is_file())
-                self.assertFalse(list((root / str(year)).glob("blood_*.blood")))
+                self.assertTrue((root / str(year) / "blood_cli.blood").is_file())
+                self.assertFalse([
+                    path for path in (root / str(year) / "blood").glob("*.blood")
+                    if path.is_file()
+                ])
                 self.assertFalse((root / str(year) / "blood/package.blood").exists())
                 self.assertFalse((root / str(year) / "cleverlang/solution.clvr").exists())
 
@@ -46,6 +56,9 @@ class RunnerTest(unittest.TestCase):
         self.directory = Path(self.temporary.name)
         self.part = self.directory / "2015" / "01" / "01"
         self.part.mkdir(parents=True)
+        (self.part.parent.parent / "package.blood").write_text(
+            'Package { name: "aoc2015", src: "." }\n'
+        )
         self.tools = self.directory / "tools"
         self.tools.mkdir()
         self.log = self.directory / "calls"
@@ -75,6 +88,16 @@ class RunnerTest(unittest.TestCase):
             env=self.environment,
             capture_output=True,
             text=True,
+        )
+
+    def blood_compiler(self, binary_status=0):
+        self.tool("blood")
+        (self.tools / "blood").write_text(
+            f"#!{self.bash}\n"
+            'printf "%s\\n" "blood:$PWD:$*" >> "$CALL_LOG"\n'
+            'output=${!#}\n'
+            f"printf '%s\\n' {shlex.quote('#!' + self.bash)} 'exit {binary_status}' > \"$output\"\n"
+            'chmod +x "$output"\n'
         )
 
     def test_selected_languages_run_from_part_directory(self):
@@ -118,6 +141,7 @@ class RunnerTest(unittest.TestCase):
     def test_default_runs_all_ten_languages(self):
         for name in ("dotnet", "python3", "clojure", "cargo", "zig", "go", "gleam", "blood", "clever"):
             self.tool(name)
+        self.blood_compiler()
         (self.part / "Cargo.toml").touch()
         (self.part / "solution.gleam").touch()
         (self.part / "gleam.toml").write_text('name = "solution"\nversion = "1.0.0"\n')
@@ -168,14 +192,16 @@ class RunnerTest(unittest.TestCase):
         self.assertEqual(len(self.log.read_text().splitlines()), 1)
 
     def test_blood_runs_the_local_part_entry(self):
-        self.tool("blood")
+        self.blood_compiler()
         (self.part / "solution.blood").touch()
         result = self.run_wrapper("blood")
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(
-            self.log.read_text().splitlines(),
-            [f"blood:{self.part}:run --release aoc2015.day01.part01.main"],
+        calls = self.log.read_text().splitlines()
+        self.assertEqual(len(calls), 1)
+        self.assertIn(
+            ":build --release aoc2015.day01.part01.main -o ", calls[0]
         )
+        self.assertNotIn(str(self.part), calls[0].split(":build", 1)[0])
 
     def test_missing_blood_source_fails_without_falling_back(self):
         self.tool("blood")
@@ -185,19 +211,20 @@ class RunnerTest(unittest.TestCase):
         self.assertFalse(self.log.exists())
 
     def test_failed_blood_solver_stops_the_batch(self):
-        self.tool("blood", status=7)
+        self.blood_compiler(binary_status=7)
         self.tool("python3")
         (self.part / "solution.blood").touch()
         result = self.run_wrapper("blood", "python")
         self.assertEqual(result.returncode, 7)
         self.assertEqual(len(self.log.read_text().splitlines()), 1)
 
-    def test_blood_stages_only_native_sources_and_runs_from_the_part(self):
+    def test_blood_stages_only_its_local_solution_and_runs_from_the_part(self):
         year = self.part.parent.parent
         (year / "blood").mkdir()
-        (year / "package.blood").write_text('Package { name: "aoc2015", src: "." }\n')
+        (year / "blood/app.blood").touch()
         (year / "package.lock").write_text("locked dependencies\n")
-        (year / "blood/app.blood").write_text("namespace aoc2015\n")
+        (year / "blood_cli.blood").write_text("namespace aoc2015\n")
+        (year / "test_blood.blood").write_text("namespace aoc2015\n")
         (year / "shared.zig").write_text("leave this alone\n")
         (self.part / "puzzle.zig").symlink_to("../../shared.zig")
         (self.part / "solution.blood").touch()
@@ -224,8 +251,7 @@ class RunnerTest(unittest.TestCase):
         calls = self.log.read_text().splitlines()
         self.assertIn("build --release aoc2015.day01.part01.main -o ", calls[0])
         self.assertEqual(set(calls[1:-1]), {
-            "./package.blood", "./package.lock", "./blood/app.blood",
-            "./01/01/solution.blood", "./01/02/solution.blood",
+            "./package.blood", "./package.lock", "./01/01/solution.blood",
         })
         self.assertEqual(calls[-1], f"native:{self.part}:")
         self.assertEqual(source.read_text(), "original input\n")
@@ -236,11 +262,9 @@ class RunnerTest(unittest.TestCase):
 
     def test_failed_blood_staged_build_stops_the_batch_and_cleans_up(self):
         year = self.part.parent.parent
-        (year / "blood").mkdir()
-        (year / "package.blood").touch()
-        (year / "blood/app.blood").touch()
+        (year / "blood_cli.blood").touch()
         (self.part / "solution.blood").touch()
-        (self.part / "unrelated.zig").symlink_to("../../blood/app.blood")
+        (self.part / "unrelated.zig").symlink_to("../../blood_cli.blood")
         self.environment["TMPDIR"] = str(self.directory)
         self.tool("blood", status=7)
         self.tool("python3")
@@ -253,16 +277,14 @@ class RunnerTest(unittest.TestCase):
 
     def test_blood_package_staging_preserves_native_symlinks_for_validation(self):
         year = self.part.parent.parent
-        (year / "blood").mkdir()
-        (year / "package.blood").touch()
         (year / "original.blood").write_text("native source\n")
-        (year / "blood/app.blood").symlink_to("../original.blood")
+        (year / "blood_cli.blood").symlink_to("original.blood")
         (self.part / "solution.blood").touch()
         self.environment["TMPDIR"] = str(self.directory)
         self.tool("blood")
         (self.tools / "blood").write_text(
             f"#!{self.bash}\n"
-            'test -L blood/app.blood || exit 9\n'
+            'test -L blood_cli.blood || exit 9\n'
             'printf "%s\\n" "$*" > "$CALL_LOG"\n'
         )
         helper = Path(__file__).resolve().parent / "stage_blood_package.sh"
@@ -273,6 +295,33 @@ class RunnerTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(self.log.read_text(), "check\n")
         self.assertFalse(list(self.directory.glob("aoc-blood.*")))
+
+    def test_blood_year_staging_includes_cli_tests_and_local_solutions(self):
+        year = self.part.parent.parent
+        (year / "blood_cli.blood").touch()
+        (year / "test_blood.blood").touch()
+        (self.part / "solution.blood").touch()
+        other = self.part.parent / "02"
+        other.mkdir()
+        (other / "solution.blood").touch()
+        (self.part / "unrelated.zig").symlink_to("../../blood_cli.blood")
+        self.tool("blood")
+        (self.tools / "blood").write_text(
+            f"#!{self.bash}\n"
+            'find . -type f -print > "$CALL_LOG"\n'
+        )
+        alias = self.directory / "year alias"
+        alias.symlink_to(year, target_is_directory=True)
+        helper = Path(__file__).resolve().parent / "stage_blood_package.sh"
+        result = subprocess.run(
+            [self.bash, str(helper), str(alias), "check"],
+            cwd=self.directory, env=self.environment, capture_output=True, text=True,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(set(self.log.read_text().splitlines()), {
+            "./package.blood", "./blood_cli.blood", "./test_blood.blood",
+            "./01/01/solution.blood", "./01/02/solution.blood",
+        })
 
     def test_cleverlang_compiles_and_runs_with_input_then_cleans_up(self):
         source = self.part / "solution.clvr"
@@ -441,6 +490,66 @@ class RunnerTest(unittest.TestCase):
         )
         self.assertEqual(run.call_args_list[1].args[0], [str(binary), "--self-test"])
 
+    def test_blood_builder_compiles_only_the_selected_source(self):
+        source = self.directory / "2025/01/02/solution.blood"
+        source.parent.mkdir(parents=True)
+        source.touch()
+        binary = self.directory / "build/blood-01-02"
+        success = subprocess.CompletedProcess([], 0, "", "")
+        with patch("test_solutions.run_command", return_value=success) as run:
+            self.assertEqual(build_blood(source, binary, self.environment), binary)
+        command = run.call_args.args[0]
+        self.assertEqual(Path(command[1]).name, "stage_blood_package.sh")
+        self.assertEqual(command[2:], [
+            str(source), "build", "--release", "aoc2025.day01.part02.main",
+            "-o", str(binary),
+        ])
+        self.assertEqual(run.call_args.args[1], source.parent)
+        run.assert_called_once()
+
+    def test_blood_builder_rejects_missing_source_and_failed_builds(self):
+        source = self.directory / "2025/01/01/solution.blood"
+        binary = self.directory / "build/blood-01-01"
+        with self.assertRaisesRegex(SystemExit, "missing native source"):
+            build_blood(source, binary, self.environment)
+        source.parent.mkdir(parents=True)
+        source.touch()
+        failure = subprocess.CompletedProcess([], 7, "", "bad native build")
+        with patch("test_solutions.run_command", return_value=failure):
+            with self.assertRaisesRegex(SystemExit, "blood compile"):
+                build_blood(source, binary, self.environment)
+
+    def test_checker_builds_each_blood_part_once_without_year_sources(self):
+        source = self.directory / "checker"
+        examples = [
+            {"year": 2025, "day": 1, "input": "L50\n", "answers": [0, 0]},
+            {"year": 2025, "day": 1, "input": "R100\n", "answers": [0, 0]},
+        ]
+        for part in ("01", "02"):
+            (source / "2025/01" / part).mkdir(parents=True)
+        (source / "examples.json").write_text(json.dumps(examples))
+        binary = self.directory / "native"
+        success = subprocess.CompletedProcess([], 0, "Blood: 0\n", "")
+        with (
+            patch("test_solutions.ROOT", source),
+            patch("sys.argv", [
+                "test_solutions.py", "--year", "2025", "--language", "blood",
+                "--day", "1",
+            ]),
+            patch("test_solutions.build_blood", return_value=binary) as build,
+            patch("test_solutions.run_command", return_value=success) as run,
+            patch("builtins.print"),
+        ):
+            check_solutions()
+        self.assertEqual(build.call_count, 2)
+        self.assertEqual(
+            {call.args[1].name for call in build.call_args_list},
+            {"blood-01-01", "blood-01-02"},
+        )
+        self.assertTrue(all(call.args[0].name == "solution.blood" for call in build.call_args_list))
+        self.assertEqual(run.call_count, 4)
+        self.assertTrue(all(call.args[0] == [str(binary)] for call in run.call_args_list))
+
     def test_cleverlang_builder_rejects_missing_source_and_failures(self):
         with self.assertRaisesRegex(SystemExit, "missing native source"):
             build_cleverlang(self.directory, 2025, self.environment)
@@ -572,6 +681,33 @@ class RunnerTest(unittest.TestCase):
         self.assertFalse((copied.parent / "input.txt").exists())
         self.assertFalse((sandbox / "2024").exists())
         self.assertEqual(private_input.read_text(), "personal input")
+
+
+@unittest.skipUnless(shutil.which("blood"), "requires Blood")
+class BloodStandaloneTest(unittest.TestCase):
+    def test_real_parts_compile_and_run_without_other_solver_sources(self):
+        root = Path(__file__).resolve().parent
+        cases = [
+            (2019, 1, 1, "12\n14\n", 4),
+            (2025, 2, 2, "1-999999999999999999\n", "495990051040401571498681800"),
+        ]
+        with tempfile.TemporaryDirectory(prefix="aoc-blood-local-") as temporary:
+            directory = Path(temporary)
+            part_directory = directory / "part"
+            part_directory.mkdir()
+            input_path = directory / "input.txt"
+            for year, day, part, source, answer in cases:
+                with self.subTest(year=year, day=day, part=part):
+                    solution = root / str(year) / f"{day:02d}/{part:02d}/solution.blood"
+                    binary = directory / "solution"
+                    build_blood(solution, binary, os.environ.copy())
+                    input_path.write_text(source)
+                    result = run_command([str(binary)], part_directory, os.environ.copy())
+                    self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                    self.assertTrue(answer_matches(result.stdout, "Blood:", answer))
+                    input_path.unlink()
+                    result = run_command([str(binary)], part_directory, os.environ.copy())
+                    self.assertNotEqual(result.returncode, 0)
 
 
 @unittest.skipUnless(shutil.which("clever"), "requires CleverLang 0.4.2")

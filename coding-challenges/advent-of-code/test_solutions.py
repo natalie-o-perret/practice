@@ -111,6 +111,29 @@ def run_command(command, cwd, environment, input_text=None):
         return subprocess.CompletedProcess(command, process.returncode, stdout, stderr)
 
 
+def build_blood(source, binary, environment):
+    if not source.is_file():
+        raise SystemExit(f"FAIL blood: missing native source {source}")
+    binary.parent.mkdir(parents=True, exist_ok=True)
+    day, part = source.parent.parent.name, source.parent.name
+    year = source.parent.parent.parent.name
+    helper = Path(__file__).with_name("stage_blood_package.sh")
+    result = run_command(
+        [
+            "bash", str(helper), str(source), "build", "--release",
+            f"aoc{year}.day{day}.part{part}.main", "-o", str(binary),
+        ],
+        source.parent,
+        environment,
+    )
+    if result.returncode:
+        raise SystemExit(
+            f"FAIL blood compile {source} (exit {result.returncode})\n"
+            f"{result.stdout}{result.stderr}"
+        )
+    return binary
+
+
 def compile_cleverlang(source, binary, environment):
     if not source.is_file():
         raise SystemExit(f"FAIL cleverlang: missing native source {source}")
@@ -182,13 +205,28 @@ def main():
         sandbox = Path(temporary) / "advent-of-code"
         copy_solutions(ROOT, sandbox, {str(example["year"]) for example in examples})
         clever_binaries = {}
+        blood_binaries = {}
         clever_years = set()
         for example in examples:
             day = sandbox / str(example["year"]) / f"{example['day']:02d}"
             (day / "input.txt").write_text(example["input"])
             for part, answer in enumerate(example["answers"], start=1):
                 for language in args.language:
-                    if language == "cleverlang":
+                    if language == "blood":
+                        part_directory = day / f"{part:02d}"
+                        if part_directory not in blood_binaries:
+                            blood_binaries[part_directory] = build_blood(
+                                part_directory / "solution.blood",
+                                sandbox / str(example["year"]) / "build"
+                                / f"blood-{example['day']:02d}-{part:02d}",
+                                environment,
+                            )
+                        result = run_command(
+                            [str(blood_binaries[part_directory])],
+                            part_directory,
+                            environment,
+                        )
+                    elif language == "cleverlang":
                         year = example["year"]
                         if year not in clever_years:
                             build_cleverlang(sandbox, year, environment)

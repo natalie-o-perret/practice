@@ -51,7 +51,7 @@ For an isolated build, stage only one `solution.blood` with the year-root `packa
 Check CleverLang with `clever check common.clvr` and `clever fmt --check common.clvr */*/solution.clvr`.
 Build its shared CLI with `clever c common.clvr --exe --release -o build/cleverlang-solution`, then run `build/cleverlang-solution --self-test`.
 From a part directory, build `clever c solution.clvr --exe --release -o ../../build/cleverlang-part` and run `../../build/cleverlang-part < ../input.txt`.
-Create `build/` before compiling, and serialise heavyweight builds with `flock /tmp/opencode/aoc-native-build.lock` when checking alongside other years.
+Create `build/` before compiling.
 
 The Blood package has multiple entries, so select its shared CLI explicitly with `blood run --release aoc2016.main -- DAY PART INPUT_PATH`.
 To build that CLI, run `blood build --release aoc2016.main -o build/blood-solution`.

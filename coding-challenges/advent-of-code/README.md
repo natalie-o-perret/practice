@@ -42,8 +42,9 @@ F# scripts run with `DEBUG` defined so their `assert` checks actually execute.
 
 ### Blood port
 
-Each part has a local `solution.blood`. Its entry reads `../input.txt` and uses
-the year's shared `blood/` helpers and root `package.blood`.
+Each part's `solution.blood` contains its solver, validation and required helpers,
+just like the other standalone solutions. It reads `../input.txt` and prints the
+answer directly. Puzzle algorithms aren't gathered in shared year-level source files.
 Missing code or tools fail rather than falling back to another language.
 
 ```sh
@@ -53,14 +54,17 @@ python3 advent-of-code/test_solutions.py --year 2025 --language blood --slow
 
 From a year's root, run `blood check`, `blood test` and `blood lint`.
 The runner selects that part's `aocYEAR.dayDD.partPP.main` entry.
-The shared CLI remains available from the year root with
+The compatibility CLI in `blood_cli.blood` only dispatches to the local solutions.
+It remains available from the year root with
 `blood run --release aocYEAR.main -- DAY PART INPUT_PATH`.
 Some years pin first-party packages for wide integers or exact fractions.
 Puzzle algorithms remain in Blood.
 
-Blood 0.0.19 rejects unrelated source symlinks, including 2019's Zig/Gleam links.
-For those trees, the runner compiles a native-only temporary package and runs
-the binary from the original part folder. Inputs and unrelated sources aren't copied.
+The runner compiles only the selected `solution.blood`, with the year's dependency
+manifest and optional lockfile, in a temporary package. It runs the binary from
+the original part folder. No other solver sources or inputs are copied.
+This also avoids Blood 0.0.19's rejection of unrelated Zig/Gleam source symlinks.
+The example checker caches these isolated part builds across fixtures.
 From a year root, native-only checks are also available:
 
 ```sh

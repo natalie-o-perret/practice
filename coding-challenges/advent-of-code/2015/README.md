@@ -28,6 +28,7 @@ From this directory:
 blood check
 blood test
 blood lint
+mkdir -p build
 blood build --release aoc2015.main -o build/blood-solution
 blood run --release aoc2015.main -- DAY PART INPUT_PATH
 ```
@@ -43,7 +44,7 @@ Each part also builds in isolation with only its source and the year manifest.
 From the year directory, stage an isolated package and select its namespace:
 
 ```sh
-stage=$(mktemp -d "${TMPDIR:-/tmp/opencode}/aoc2015-part.XXXXXX")
+stage=$(mktemp -d "${TMPDIR:-/tmp}/aoc2015-part.XXXXXX")
 cp package.blood "$stage/"
 cp 01/02/solution.blood "$stage/"
 (cd "$stage" && blood build --release aoc2015.day01.part02.main -o part)
