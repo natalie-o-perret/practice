@@ -1,7 +1,93 @@
 namespace aoc2017.day21.part01
 
-pub fn main() fails { std.Malformed, std.Overflow, std.sys.IoError } {
+pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2017.runPart(21, 1)?
+        let source = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(source)?
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+pub fn answer(source: str) -> str fails { std.Malformed } { "${enhance(source, 5)?}" }
+
+fn require(ok: bool) fails { std.Malformed } { if !ok { fail std.Malformed { at: 0 } } }
+fn lines(s: str) -> Vec<str> { s.lines().map { v => v.trim() }.filter { v => !v.is_empty() } }
+fn pattern(s: str) -> (u64, i64) fails { std.Malformed } {
+    let rows = s.split("/")
+    let n = rows.len()
+    require(n >= 2 && n <= 4)?
+    let bits: i64 = 0
+    for y in 0..n {
+        require(rows[y].len() == n)?
+        for x in 0..n {
+            let c = rows[y].byte(x)
+            require(c == 35 || c == 46)?
+            if c == 35 { bits = bits | (1i64 << (y * n + x).to_i64()) }
+        }
+    }
+    (n, bits)
+}
+fn transform(bits: i64, n: u64, flip: bool) -> i64 {
+    let out: i64 = 0
+    for y in 0..n {
+        for x in 0..n {
+            if (bits & (1i64 << (y * n + x).to_i64())) != 0 {
+                let target = if flip { y * n + n - 1 - x } else { x * n + n - 1 - y }
+                out = out | (1i64 << target.to_i64())
+            }
+        }
+    }
+    out
+}
+fn enhance(source: str, rounds: u64) -> i64 fails { std.Malformed } {
+    let rules = Vec.filled(528, -1i64)
+    for row in lines(source) {
+        let f = row.split(" => ")
+        require(f.len() == 2)?
+        let (n, initial) = pattern(f[0])?
+        let (m, output) = pattern(f[1])?
+        require(n <= 3 && m == n + 1)?
+        let bits = initial
+        for r in 0u64..4 {
+            for flip in 0u64..2 {
+                let variant = if flip == 0 { bits } else { transform(bits, n, true) }
+                let key = variant.to_u64() + if n == 3 { 16 } else { 0 }
+                require(rules[key] == -1 || rules[key] == output)?
+                rules[key] = output
+            }
+            bits = transform(bits, n, false)
+        }
+    }
+    let grid = Vec.filled(9, 0i64)
+    let (_, initial) = pattern(".#./..#/###")?
+    for i in 0..9 { grid[i] = (initial >> i.to_i64()) & 1 }
+    let size: u64 = 3
+    for round in 0..rounds {
+        let block: u64 = if size % 2 == 0 { 2 } else { 3 }
+        let blocks = size / block
+        let next_size = blocks * (block + 1)
+        let next = Vec.filled(next_size * next_size, 0i64)
+        for by in 0..blocks {
+            for bx in 0..blocks {
+                let bits: i64 = 0
+                for y in 0..block {
+                    for x in 0..block { bits = bits | (grid[(by * block + y) * size + bx * block + x] << (y * block + x).to_i64()) }
+                }
+                let key = bits.to_u64() + if block == 3 { 16 } else { 0 }
+                let output = rules[key]
+                require(output >= 0)?
+                for y in 0..=block {
+                    for x in 0..=block { next[(by * (block + 1) + y) * next_size + bx * (block + 1) + x] = (output >> (y * (block + 1) + x).to_i64()) & 1 }
+                }
+            }
+        }
+        grid = move next; size = next_size
+    }
+    let total: i64 = 0
+    for v in grid { total = total + v }
+    total
+}
+
+test "21 fractal rotations and reflections" {
+    assert enhance("../.# => ##./#../...\n.#./..#/### => #..#/..../..../#..#", 2)? == 12
 }

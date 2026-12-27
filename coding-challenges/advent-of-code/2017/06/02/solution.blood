@@ -2,6 +2,50 @@ namespace aoc2017.day06.part02
 
 pub fn main() fails { std.Malformed, std.Overflow, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2017.runPart(6, 2)?
+        let source = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(source)?
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+pub fn answer(source: str) -> str fails { std.Malformed, std.Overflow } { "${day06(source, 2)?}" }
+
+fn require(ok: bool) fails { std.Malformed } { if !ok { fail std.Malformed { at: 0 } } }
+fn number(s: str) -> i64 fails { std.Malformed, std.Overflow } { std.num.parse_i64(s)? }
+fn words(s: str) -> Vec<str> {
+    s.replace("\t", " ").replace("\n", " ").replace("\r", " ").split(" ").filter { v => !v.is_empty() }
+}
+fn nums(s: str) -> Vec<i64> fails { std.Malformed, std.Overflow } {
+    let out: Vec<i64> = []
+    for v in words(s) { out.push(number(v)?) }
+    out
+}
+fn day06(s: str, part: u64) -> i64 fails { std.Malformed, std.Overflow } {
+    let a = nums(s)?
+    require(!a.is_empty())?
+    for v in a { require(v >= 0)? }
+    let seen = Map.new<str, i64>()
+    let steps: i64 = 0
+    loop {
+        let key = ""
+        let index: u64 = 0
+        for i in 0..a.len() {
+            key = "$key,${a[i]}"
+            if a[i] > a[index] { index = i }
+        }
+        if seen.lookup(key) is .Some(old) { return if part == 1 { steps } else { steps - old } }
+        seen.insert(move key, steps)
+        let blocks = a[index].to_u64()
+        a[index] = 0
+        for i in 0..a.len() { a[i] = a[i] + (blocks / a.len()).to_i64() }
+        for i in 1..=blocks % a.len() { let j = (index + i) % a.len(); a[j] = a[j] + 1 }
+        steps = steps + 1
+        continue
+    }
+}
+
+test "06 repeat state and loop length" {
+    assert day06("0", 2)? == 1
+    assert day06("0 2 7 0", 1)? == 5
+    assert day06("0 2 7 0", 2)? == 4
 }

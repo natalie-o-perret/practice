@@ -1,7 +1,94 @@
 namespace aoc2017.day14.part01
 
-pub fn main() fails { std.Malformed, std.Overflow, std.sys.IoError } {
+pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2017.runPart(14, 1)?
+        let source = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(source)?
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+pub fn answer(source: str) -> str fails { std.Malformed } { "${day14(source, 1)?}" }
+
+fn require(ok: bool) fails { std.Malformed } { if !ok { fail std.Malformed { at: 0 } } }
+fn text(s: str, a: u64, b: u64) -> str { s[a..b].clone() }
+fn knot(lengths: Vec<i64>, size: u64, rounds: u64) -> Vec<i64> fails { std.Malformed } {
+    require(size > 0)?
+    let a: Vec<i64> = []
+    for i in 0..size { a.push(i.to_i64()) }
+    let position: u64 = 0
+    let skip: u64 = 0
+    for round in 0..rounds {
+        for n in lengths {
+            require(n >= 0 && n <= size.to_i64())?
+            let length = n.to_u64()
+            for i in 0..length / 2 {
+                let x = (position + i) % size
+                let y = (position + length - 1 - i) % size
+                let old = a[x]; a[x] = a[y]; a[y] = old
+            }
+            position = (position + length + skip) % size
+            skip = (skip + 1) % size
+        }
+    }
+    a
+}
+fn digest(s: str) -> Vec<i64> fails { std.Malformed } {
+    let lengths: Vec<i64> = []
+    for i in 0..s.len() { lengths.push(s.byte(i).to_i64()) }
+    lengths.push(17); lengths.push(31); lengths.push(73); lengths.push(47); lengths.push(23)
+    let sparse = knot(lengths, 256, 64)?
+    let out: Vec<i64> = []
+    for i in 0..16 {
+        let n: i64 = 0
+        for j in 0..16 { n = n ^ sparse[i * 16 + j] }
+        out.push(n)
+    }
+    out
+}
+fn trim_endings(source: str) -> str {
+    let n = source.len()
+    while n > 0 && (source.byte(n - 1) == 10 || source.byte(n - 1) == 13) { n = n - 1 }
+    text(source, 0, n)
+}
+fn day14(source: str, part: u64) -> i64 fails { std.Malformed } {
+    let s = trim_endings(source)
+    require(!s.is_empty() && !s.contains("\n") && !s.contains("\r"))?
+    let grid = Vec.filled(16384, 0i64)
+    let used: i64 = 0
+    for y in 0u64..128 {
+        let hash = digest("$s-$y")?
+        for i in 0..16 {
+            for bit in 0..8 {
+                if (hash[i] & (128i64 >> bit.to_i64())) != 0 { grid[y * 128 + i * 8 + bit] = 1; used = used + 1 }
+            }
+        }
+    }
+    if part == 1 { return used }
+    let groups: i64 = 0
+    for start in 0..16384 {
+        if grid[start] == 1 {
+            groups = groups + 1
+            grid[start] = 0
+            let queue: Vec<u64> = [start]
+            let head: u64 = 0
+            while head < queue.len() {
+                let p = queue[head]; head = head + 1
+                for d in 0u64..4 {
+                    let next: u64 = 16384
+                    if d == 0 && p >= 128 { next = p - 128 }
+                    if d == 1 && p < 16256 { next = p + 128 }
+                    if d == 2 && p % 128 > 0 { next = p - 1 }
+                    if d == 3 && p % 128 < 127 { next = p + 1 }
+                    if next < 16384 && grid[next] == 1 { grid[next] = 0; queue.push(next) }
+                }
+            }
+        }
+    }
+    groups
+}
+
+test "14 disk regions" {
+    assert day14("flqrgnkx", 1)? == 8108
+    assert day14("flqrgnkx", 2)? == 1242
 }

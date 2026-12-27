@@ -2,6 +2,152 @@ namespace aoc2017.day20.part02
 
 pub fn main() fails { std.Malformed, std.Overflow, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2017.runPart(20, 2)?
+        let source = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(source)?
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+pub fn answer(source: str) -> str fails { std.Malformed, std.Overflow } { "${day20(source, 2)?}" }
+
+fn require(ok: bool) fails { std.Malformed } { if !ok { fail std.Malformed { at: 0 } } }
+fn high(a: i64, b: i64) -> i64 { if a > b { a } else { b } }
+fn text(s: str, a: u64, b: u64) -> str { s[a..b].clone() }
+fn number(s: str) -> i64 fails { std.Malformed, std.Overflow } { std.num.parse_i64(s)? }
+fn lines(s: str) -> Vec<str> { s.lines().map { v => v.trim() }.filter { v => !v.is_empty() } }
+
+// Signed magnitudes keep quadratic discriminants exact without floating point.
+@derive(Copy)
+struct Wide { negative: bool, magnitude: uint.U256 }
+
+fn wide(n: i64) -> Wide {
+    Wide {
+        negative: n < 0,
+        magnitude: uint.U256.from_u64(if n < 0 { (-(n + 1)).to_u64() + 1 } else { n.to_u64() }),
+    }
+}
+fn wide_neg(n: Wide) -> Wide { Wide { negative: !n.negative && !n.magnitude.is_zero(), magnitude: n.magnitude } }
+fn wide_add(a: Wide, b: Wide) -> Wide fails { std.Overflow } {
+    if a.negative == b.negative {
+        return Wide { negative: a.negative, magnitude: a.magnitude.checked_add(b.magnitude)? }
+    }
+    if a.magnitude >= b.magnitude {
+        Wide { negative: a.negative && a.magnitude != b.magnitude, magnitude: a.magnitude.checked_sub(b.magnitude)? }
+    } else {
+        Wide { negative: b.negative, magnitude: b.magnitude.checked_sub(a.magnitude)? }
+    }
+}
+fn wide_mul(a: Wide, b: Wide) -> Wide fails { std.Overflow } {
+    Wide { negative: a.negative != b.negative && !a.magnitude.is_zero() && !b.magnitude.is_zero(), magnitude: a.magnitude.checked_mul(b.magnitude)? }
+}
+fn add_root(mut out: Vec<i64>, numerator: Wide, denominator: Wide) fails { std.Overflow } {
+    if numerator.negative != denominator.negative && !numerator.magnitude.is_zero() { return }
+    let (q, r) = numerator.magnitude.div_rem(denominator.magnitude) ?? fail std.Overflow {}
+    if !r.is_zero() { return }
+    let n = q.to_u64_checked()?
+    if n > 9223372036854775807u64 { fail std.Overflow {} }
+    if !out.contains(n.to_i64()) { out.push(n.to_i64()) }
+}
+fn particles(s: str) -> Vec<Vec<i64>> fails { std.Malformed, std.Overflow } {
+    let out: Vec<Vec<i64>> = []
+    let prefixes = ["p=<", "v=<", "a=<"]
+    for row in lines(s) {
+        let f = row.replace(" ", "").replace("\t", "").split(">,")
+        require(f.len() == 3 && f[2].ends_with(">"))?
+        let p: Vec<i64> = []
+        for i in 0..3 {
+            require(f[i].starts_with(prefixes[i]))?
+            let end = f[i].len() - if i == 2 { 1 } else { 0 }
+            let values = text(f[i], 3, end).split(",")
+            require(values.len() == 3)?
+            for v in values { p.push(number(v)?) }
+        }
+        out.push(move p)
+    }
+    require(!out.is_empty())?
+    out
+}
+fn roots(a: i64, b: i64, c: i64) -> Vec<i64> fails { std.Overflow } {
+    let out: Vec<i64> = []
+    if a == 0 {
+        if b == 0 { if c == 0 { out.push(-1) } }
+        else { add_root(mut out, wide_neg(wide(c)), wide(b))? }
+        return out
+    }
+    let d = wide_add(wide_mul(wide(b), wide(b))?, wide_neg(wide_mul(wide(4), wide_mul(wide(a), wide(c))?)?))?
+    if d.negative { return out }
+    let root = d.magnitude.isqrt()
+    if root.checked_mul(root)? != d.magnitude { return out }
+    let r = Wide { negative: false, magnitude: root }
+    let den = wide_mul(wide(2), wide(a))?
+    add_root(mut out, wide_add(wide_neg(wide(b)), wide_neg(r))?, den)?
+    add_root(mut out, wide_add(wide_neg(wide(b)), r)?, den)?
+    out
+}
+@derive(Copy, Eq, Ord)
+struct Event { time: i64, left: u64, right: u64 }
+fn day20(s: str, part: u64) -> i64 fails { std.Malformed, std.Overflow } {
+    let ps = particles(s)?
+    if part == 1 {
+        let best: u64 = 0
+        let best_key = Vec.filled(3, 9223372036854775807i64)
+        for i in 0..ps.len() {
+            let p = ps[i].clone()
+            let key = Vec.filled(3, 0i64)
+            for axis in 0..3 {
+                let first = if p[axis + 6] != 0 { p[axis + 6] } else if p[axis + 3] != 0 { p[axis + 3] } else { p[axis] }
+                let sign: i64 = if first < 0 { -1 } else { 1 }
+                key[0] = key[0] + sign * p[axis + 6]
+                key[1] = key[1] + sign * (p[axis + 6] + 2 * p[axis + 3])
+                key[2] = key[2] + sign * 2 * p[axis]
+            }
+            if key[0] < best_key[0] || (key[0] == best_key[0] && (key[1] < best_key[1] || (key[1] == best_key[1] && key[2] < best_key[2]))) { best_key = move key; best = i }
+        }
+        return best.to_i64()
+    }
+    let events: Vec<Event> = []
+    for i in 0..ps.len() {
+        let left = ps[i].clone()
+        for j in 0..i {
+            let right = ps[j].clone()
+            let times: Vec<i64> = [-1]
+            for axis in 0..3 {
+                let p = left[axis] - right[axis]
+                let v = left[axis + 3] - right[axis + 3]
+                let a = left[axis + 6] - right[axis + 6]
+                let candidates = roots(a, a + 2 * v, 2 * p)?
+                if times.contains(-1) { times = candidates.clone() }
+                else if !candidates.contains(-1) {
+                    let common: Vec<i64> = []
+                    for t in times { if candidates.contains(t) { common.push(t) } }
+                    times = move common
+                }
+            }
+            for t in times { events.push(Event { time: high(0, t), left: i, right: j }) }
+        }
+    }
+    events.sort()
+    let alive = Vec.filled(ps.len(), 1i64)
+    let head: u64 = 0
+    while head < events.len() {
+        let t = events[head].time
+        let remove = Set.new<u64>()
+        while head < events.len() && events[head].time == t {
+            let event = events[head]
+            if alive[event.left] == 1 && alive[event.right] == 1 { remove.insert(event.left); remove.insert(event.right) }
+            head = head + 1
+        }
+        for i in remove.items_view() { alive[i] = 0 }
+    }
+    let count: i64 = 0
+    for v in alive { count = count + v }
+    count
+}
+
+test "20 exact collisions without simulation cutoff" {
+    assert roots(1, 1, -6)? == [2]
+    assert roots(2000000000, -2000000000, -4000000000)? == [2]
+    assert day20("p=<0,0,0>, v=<1,0,0>, a=<0,0,0>\np=<4000,0,0>, v=<-1,0,0>, a=<0,0,0>", 2)? == 0
+    assert day20("p=<0,0,0>, v=<0,0,0>, a=<0,0,0>\np=<2,0,0>, v=<0,0,0>, a=<-1,0,0>", 2)? == 2
+    assert day20("p=<0,0,0>, v=<0,0,0>, a=<0,0,0>\np=<0,0,0>, v=<0,0,0>, a=<0,0,0>", 2)? == 0
 }

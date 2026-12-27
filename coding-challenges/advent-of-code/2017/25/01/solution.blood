@@ -2,6 +2,76 @@ namespace aoc2017.day25.part01
 
 pub fn main() fails { std.Malformed, std.Overflow, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2017.runPart(25, 1)?
+        let source = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(source)?
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+pub fn answer(source: str) -> str fails { std.Malformed, std.Overflow } { "${day25(source)?}" }
+
+fn require(ok: bool) fails { std.Malformed } { if !ok { fail std.Malformed { at: 0 } } }
+fn text(s: str, a: u64, b: u64) -> str { s[a..b].clone() }
+fn number(s: str) -> i64 fails { std.Malformed, std.Overflow } { std.num.parse_i64(s)? }
+fn natural(s: str) -> i64 fails { std.Malformed, std.Overflow } {
+    require(!s.is_empty())?
+    for c in s.chars() { require(c >= 48 && c <= 57)? }
+    number(s)?
+}
+fn lines(s: str) -> Vec<str> { s.lines().map { v => v.trim() }.filter { v => !v.is_empty() } }
+fn state_name(s: str) fails { std.Malformed } {
+    require(!s.is_empty())?
+    for c in s.chars() { require(c >= 65 && c <= 90)? }
+}
+struct Rule { write: i64, direction: i64, next: str }
+fn day25(s: str) -> i64 fails { std.Malformed, std.Overflow } {
+    let rows = lines(s)
+    require(rows.len() >= 11 && (rows.len() - 2) % 9 == 0)?
+    require(rows[0].starts_with("Begin in state ") && rows[0].ends_with(".") && rows[1].starts_with("Perform a diagnostic checksum after ") && rows[1].ends_with(" steps."))?
+    let state = text(rows[0], 15, rows[0].len() - 1)
+    state_name(state)?
+    let steps = natural(text(rows[1], 36, rows[1].len() - 7))?.to_u64()
+    let rules = Map.new<str, Vec<Rule>>()
+    let names: Vec<str> = []
+    for i in 0..(rows.len() - 2) / 9 {
+        let at = 2 + i * 9
+        require(rows[at].starts_with("In state ") && rows[at].ends_with(":"))?
+        let name = text(rows[at], 9, rows[at].len() - 1)
+        state_name(name)?
+        require(!name.is_empty() && !rules.contains(name))?
+        let pair: Vec<Rule> = []
+        for v in 0u64..2 {
+            let j = at + 1 + v * 4
+            require(rows[j] == "If the current value is $v:")?
+            let write_line = rows[j + 1].clone()
+            let move_line = rows[j + 2].clone()
+            let next_line = rows[j + 3].clone()
+            require(write_line == "- Write the value 0." || write_line == "- Write the value 1.")?
+            require(move_line == "- Move one slot to the left." || move_line == "- Move one slot to the right.")?
+            require(next_line.starts_with("- Continue with state ") && next_line.ends_with("."))?
+            let next = text(next_line, 22, next_line.len() - 1)
+            state_name(next)?
+            pair.push(Rule { write: if write_line == "- Write the value 1." { 1 } else { 0 }, direction: if move_line == "- Move one slot to the left." { -1 } else { 1 }, next: move next })
+        }
+        names.push(name.clone())
+        rules.insert(move name, move pair)
+    }
+    require(rules.contains(state))?
+    for name in names {
+        let .Some(pair) = rules.lookup(name) else { fail std.Malformed { at: 0 } }
+        for rule in pair { require(rules.contains(rule.next))? }
+    }
+    let tape = Set.new<i64>()
+    let position: i64 = 0
+    for i in 0..steps {
+        let .Some(pair) = rules.lookup(state) else { fail std.Malformed { at: 0 } }
+        let rule = pair[if tape.contains(position) { 1 } else { 0 }].clone()
+        if rule.write == 1 { tape.insert(position) } else { tape.remove(position) }
+        state = rule.next.clone(); position = position + rule.direction
+    }
+    tape.len().to_i64()
+}
+
+test "25 parsed turing machine" {
+    assert day25("Begin in state A.\nPerform a diagnostic checksum after 2 steps.\n\nIn state A:\nIf the current value is 0:\n- Write the value 1.\n- Move one slot to the right.\n- Continue with state A.\nIf the current value is 1:\n- Write the value 0.\n- Move one slot to the left.\n- Continue with state A.")? == 2
 }

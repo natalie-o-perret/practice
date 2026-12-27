@@ -2,6 +2,69 @@ namespace aoc2017.day12.part02
 
 pub fn main() fails { std.Malformed, std.Overflow, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2017.runPart(12, 2)?
+        let source = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(source)?
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+pub fn answer(source: str) -> str fails { std.Malformed, std.Overflow } { "${day12(source, 2)?}" }
+
+fn require(ok: bool) fails { std.Malformed } { if !ok { fail std.Malformed { at: 0 } } }
+fn number(s: str) -> i64 fails { std.Malformed, std.Overflow } { std.num.parse_i64(s)? }
+fn natural(s: str) -> i64 fails { std.Malformed, std.Overflow } {
+    require(!s.is_empty())?
+    for c in s.chars() { require(c >= 48 && c <= 57)? }
+    number(s)?
+}
+fn lines(s: str) -> Vec<str> { s.lines().map { v => v.trim() }.filter { v => !v.is_empty() } }
+fn symbol(mut names: Vec<str>, s: str) -> u64 {
+    if (names.find_index { v => v == s }) is .Some(i) { return i }
+    let id = names.len()
+    names.push(s.clone())
+    id
+}
+fn index(names: Vec<str>, s: str) -> u64 fails { std.Malformed } {
+    let .Some(i) = names.find_index { v => v == s } else { fail std.Malformed { at: 0 } }
+    i
+}
+@derive(Copy, Eq, Hash)
+struct Point { x: i64, y: i64 }
+
+fn root(parent: Vec<i64>, node: u64) -> u64 {
+    let i = node
+    while parent[i] != i.to_i64() { i = parent[i].to_u64() }
+    i
+}
+fn day12(s: str, part: u64) -> i64 fails { std.Malformed, std.Overflow } {
+    let names: Vec<str> = []
+    let edges: Vec<Point> = []
+    for row in lines(s) {
+        let f = row.split(" <-> ")
+        require(f.len() == 2)?
+        let a = natural(f[0])?
+        let left = symbol(mut names, "$a")
+        for v in f[1].split(", ") {
+            let n = natural(v)?
+            edges.push(Point { x: left.to_i64(), y: symbol(mut names, "$n").to_i64() })
+        }
+    }
+    let zero = index(names, "0")?
+    let parent: Vec<i64> = []
+    for i in 0..names.len() { parent.push(i.to_i64()) }
+    for edge in edges { parent[root(parent, edge.x.to_u64())] = root(parent, edge.y.to_u64()).to_i64() }
+    let groups = Set.new<u64>()
+    let count: i64 = 0
+    let target = root(parent, zero)
+    for i in 0..names.len() {
+        let r = root(parent, i)
+        groups.insert(r)
+        if r == target { count = count + 1 }
+    }
+    if part == 1 { count } else { groups.len().to_i64() }
+}
+
+test "12 disconnected and self connected graph" {
+    assert day12("0 <-> 2\n2 <-> 0\n1 <-> 1", 1)? == 2
+    assert day12("0 <-> 2\n2 <-> 0\n1 <-> 1", 2)? == 2
 }

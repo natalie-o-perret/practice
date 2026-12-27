@@ -1,7 +1,32 @@
 namespace aoc2017.day11.part01
 
-pub fn main() fails { std.Malformed, std.Overflow, std.sys.IoError } {
+pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2017.runPart(11, 1)?
+        let source = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(source)?
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+pub fn answer(source: str) -> str fails { std.Malformed } { "${day11(source, 1)?}" }
+
+fn require(ok: bool) fails { std.Malformed } { if !ok { fail std.Malformed { at: 0 } } }
+fn high(a: i64, b: i64) -> i64 { if a > b { a } else { b } }
+fn abs(a: i64) -> i64 { if a < 0 { -a } else { a } }
+fn day11(s: str, part: u64) -> i64 fails { std.Malformed } {
+    let x: i64 = 0
+    let y: i64 = 0
+    let peak: i64 = 0
+    for step in s.trim().split(",") {
+        if step == "n" { y = y + 1 } else if step == "ne" { x = x + 1 }
+        else if step == "se" { x = x + 1; y = y - 1 } else if step == "s" { y = y - 1 }
+        else if step == "sw" { x = x - 1 } else { require(step == "nw")?; x = x - 1; y = y + 1 }
+        peak = high(peak, high(abs(x), high(abs(y), abs(x + y))))
+    }
+    if part == 1 { high(abs(x), high(abs(y), abs(x + y))) } else { peak }
+}
+
+test "11 hex distance and furthest point" {
+    assert day11("ne,ne,sw,sw", 1)? == 0
+    assert day11("ne,ne,sw,sw", 2)? == 2
 }

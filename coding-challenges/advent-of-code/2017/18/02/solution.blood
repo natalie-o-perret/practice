@@ -2,6 +2,110 @@ namespace aoc2017.day18.part02
 
 pub fn main() fails { std.Malformed, std.Overflow, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2017.runPart(18, 2)?
+        let source = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(source)?
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+pub fn answer(source: str) -> str fails { std.Malformed, std.Overflow } { "${day18(source, 2)?}" }
+
+fn require(ok: bool) fails { std.Malformed } { if !ok { fail std.Malformed { at: 0 } } }
+fn number(s: str) -> i64 fails { std.Malformed, std.Overflow } { std.num.parse_i64(s)? }
+fn words(s: str) -> Vec<str> {
+    s.replace("\t", " ").replace("\n", " ").replace("\r", " ").split(" ").filter { v => !v.is_empty() }
+}
+fn lines(s: str) -> Vec<str> { s.lines().map { v => v.trim() }.filter { v => !v.is_empty() } }
+@derive(Copy, Eq)
+struct Operand { reg: i64, n: i64 }
+struct Instruction { op: str, x: Operand, y: Operand }
+fn operand(s: str) -> Operand fails { std.Malformed, std.Overflow } {
+    if s.len() == 1 && s.byte(0) >= 97 && s.byte(0) <= 122 { return Operand { reg: s.byte(0).to_i64() - 97, n: 0 } }
+    Operand { reg: -1, n: number(s)? }
+}
+fn program(s: str) -> Vec<Instruction> fails { std.Malformed, std.Overflow } {
+    let out: Vec<Instruction> = []
+    for row in lines(s) {
+        let f = words(row)
+        require(f.len() >= 2)?
+        let op = f[0].clone()
+        let message = op == "snd" || op == "rcv"
+        require(f.len() == if message { 2 } else { 3 })?
+        require(message || op == "set" || op == "add" || op == "sub" || op == "mul" || op == "mod" || op == "jgz" || op == "jnz")?
+        let x = operand(f[1])?
+        let y = if message { Operand { reg: -1, n: 0 } } else { operand(f[2])? }
+        require(message || op == "jgz" || op == "jnz" || x.reg >= 0)?
+        out.push(Instruction { op: move op, x, y })
+    }
+    require(!out.is_empty())?
+    out
+}
+fn value(a: Operand, regs: Vec<i64>, base: u64) -> i64 {
+    if a.reg == -1 { a.n } else { regs[base + a.reg.to_u64()] }
+}
+fn advance(ins: Instruction, mut regs: Vec<i64>, base: u64, ip: i64) -> i64 fails { std.Malformed } {
+    let a = value(ins.x, regs, base)
+    let b = value(ins.y, regs, base)
+    let op = ins.op.clone()
+    if op == "jgz" || op == "jnz" {
+        if (op == "jgz" && a > 0) || (op == "jnz" && a != 0) { return ip + b }
+    } else {
+        let i = base + ins.x.reg.to_u64()
+        if op == "set" { regs[i] = b } else if op == "add" { regs[i] = a + b }
+        else if op == "sub" { regs[i] = a - b } else if op == "mul" { regs[i] = a * b }
+        else { require(op == "mod" && b != 0)?; regs[i] = a % b }
+    }
+    ip + 1
+}
+fn day18(s: str, part: u64) -> i64 fails { std.Malformed, std.Overflow } {
+    let code = program(s)?
+    let regs = Vec.filled(52, 0i64)
+    if part == 1 {
+        let ip: i64 = 0
+        let sound: i64 = 0
+        let sounded = false
+        while ip >= 0 && ip < code.len().to_i64() {
+            let ins = code[ip.to_u64()].clone()
+            if ins.op == "snd" { sound = value(ins.x, regs, 0); sounded = true; ip = ip + 1 }
+            else if ins.op == "rcv" {
+                if value(ins.x, regs, 0) != 0 { require(sounded)?; return sound }
+                ip = ip + 1
+            } else { ip = advance(ins, mut regs, 0, ip)? }
+        }
+        fail std.Malformed { at: 0 }
+    }
+    for ins in code { require(ins.op != "rcv" || ins.x.reg >= 0)? }
+    regs[41] = 1
+    let ips = Vec.filled(2, 0i64)
+    let heads = Vec.filled(2, 0u64)
+    let queues: Vec<Vec<i64>> = [[], []]
+    let sent: i64 = 0
+    loop {
+        let progress = false
+        for p in 0..2 {
+            let ip = ips[p]
+            if ip >= 0 && ip < code.len().to_i64() {
+                let ins = code[ip.to_u64()].clone()
+                let base = p * 26
+                if ins.op == "snd" {
+                    queues[1 - p].push(value(ins.x, regs, base))
+                    if p == 1 { sent = sent + 1 }
+                    ips[p] = ip + 1; progress = true
+                } else if ins.op == "rcv" {
+                    if heads[p] < queues[p].len() {
+                        regs[base + ins.x.reg.to_u64()] = queues[p][heads[p]]
+                        heads[p] = heads[p] + 1; ips[p] = ip + 1; progress = true
+                    }
+                } else { ips[p] = advance(ins, mut regs, base, ip)?; progress = true }
+            }
+        }
+        if !progress { return sent }
+        continue
+    }
+}
+
+test "18 sound recovery and duet deadlock" {
+    assert day18("snd 7\nrcv 1", 1)? == 7
+    assert day18("snd 1\nsnd 2\nsnd p\nrcv a\nrcv b\nrcv c\nrcv d", 2)? == 3
+    assert day18("rcv a", 2)? == 0
 }

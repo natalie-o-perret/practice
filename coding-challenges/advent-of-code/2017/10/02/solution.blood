@@ -2,6 +2,81 @@ namespace aoc2017.day10.part02
 
 pub fn main() fails { std.Malformed, std.Overflow, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2017.runPart(10, 2)?
+        let source = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(source)?
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+pub fn answer(source: str) -> str fails { std.Malformed, std.Overflow } { day10(source, 2)? }
+
+fn require(ok: bool) fails { std.Malformed } { if !ok { fail std.Malformed { at: 0 } } }
+fn text(s: str, a: u64, b: u64) -> str { s[a..b].clone() }
+fn number(s: str) -> i64 fails { std.Malformed, std.Overflow } { std.num.parse_i64(s)? }
+fn natural(s: str) -> i64 fails { std.Malformed, std.Overflow } {
+    require(!s.is_empty())?
+    for c in s.chars() { require(c >= 48 && c <= 57)? }
+    number(s)?
+}
+fn knot(lengths: Vec<i64>, size: u64, rounds: u64) -> Vec<i64> fails { std.Malformed } {
+    require(size > 0)?
+    let a: Vec<i64> = []
+    for i in 0..size { a.push(i.to_i64()) }
+    let position: u64 = 0
+    let skip: u64 = 0
+    for round in 0..rounds {
+        for n in lengths {
+            require(n >= 0 && n <= size.to_i64())?
+            let length = n.to_u64()
+            for i in 0..length / 2 {
+                let x = (position + i) % size
+                let y = (position + length - 1 - i) % size
+                let old = a[x]; a[x] = a[y]; a[y] = old
+            }
+            position = (position + length + skip) % size
+            skip = (skip + 1) % size
+        }
+    }
+    a
+}
+fn digest(s: str) -> Vec<i64> fails { std.Malformed } {
+    let lengths: Vec<i64> = []
+    for i in 0..s.len() { lengths.push(s.byte(i).to_i64()) }
+    lengths.push(17); lengths.push(31); lengths.push(73); lengths.push(47); lengths.push(23)
+    let sparse = knot(lengths, 256, 64)?
+    let out: Vec<i64> = []
+    for i in 0..16 {
+        let n: i64 = 0
+        for j in 0..16 { n = n ^ sparse[i * 16 + j] }
+        out.push(n)
+    }
+    out
+}
+fn trim_endings(source: str) -> str {
+    let n = source.len()
+    while n > 0 && (source.byte(n - 1) == 10 || source.byte(n - 1) == 13) { n = n - 1 }
+    text(source, 0, n)
+}
+fn day10(source: str, part: u64) -> str fails { std.Malformed, std.Overflow } {
+    let s = trim_endings(source)
+    if part == 1 {
+        let lengths: Vec<i64> = []
+        for v in s.split(",") { lengths.push(natural(v)?) }
+        let a = knot(lengths, 256, 1)?
+        return "${a[0] * a[1]}"
+    }
+    let hex = "0123456789abcdef"
+    let out = ""
+    for n in digest(s)? {
+        out.push(text(hex, (n / 16).to_u64(), (n / 16 + 1).to_u64()))
+        out.push(text(hex, (n % 16).to_u64(), (n % 16 + 1).to_u64()))
+    }
+    out
+}
+
+test "10 circular reversal and dense hash" {
+    let sparse = knot([3, 4, 1, 5], 5, 1)?
+    assert sparse[0] * sparse[1] == 12
+    assert day10("", 2)? == "a2582a3a0e66e6e86e3812dcb672a272"
+    assert day10("1,2,3\n", 2)? == "3efbe78a8d82f29979031a4aa0b16a9d"
 }
