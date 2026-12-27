@@ -2,6 +2,86 @@ namespace aoc2019.day14.part02
 
 pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2019.runPart(14, 2)?
+        let source = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(source)
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+pub fn answer(source: str) -> str { "${day14(source, 2)}" }
+
+fn demand(ok: bool) { assert ok }
+
+fn number(s: str) -> i64 {
+    try { std.num.parse_i64(s.trim())? } catch {
+        std.Malformed { .. } => { demand(false); 0 },
+        std.Overflow { .. } => { demand(false); 0 },
+    }
+}
+
+fn low(a: i64, b: i64) -> i64 { if a < b { a } else { b } }
+
+fn split(s: str, sep: str) -> Vec<str> { s.split(sep) }
+
+fn lines(s: str) -> Vec<str> {
+    let out = Vec.new<str>()
+    let rows = s.lines()
+    for row in rows { if !row.trim().is_empty() { out.push(row.trim()) } }
+    out
+}
+
+fn mg(m: Map<str, i64>, k: str, fallback: i64) -> i64 { m.lookup(k) ?? fallback }
+
+struct Ingredient { name: str, amount: i64 }
+
+fn ingredient(s: str) -> Ingredient {
+    let f = split(s.trim(), " ")
+    demand(f.len() == 2 && !f[1].is_empty())
+    let n = number(f[0]); demand(n > 0)
+    Ingredient { name: f[1].clone(), amount: n }
+}
+
+fn ore(name: str, amount: i64, recipes: Map<str, str>, mut stock: Map<str, i64>, mut active: Map<str, i64>) -> i64 {
+    if name == "ORE" { return amount }
+    let used = low(amount, mg(stock, name, 0)); let need = amount - used
+    stock.insert(name.clone(), mg(stock, name, 0) - used)
+    if need == 0 { return 0 }
+    demand(mg(active, name, 0) == 0 && recipes.contains(name))
+    active.insert(name.clone(), 1)
+    let fields = split(recipes.lookup(name) ?? "", " => ")
+    let output = ingredient(fields[1]); let batches = (need + output.amount - 1) / output.amount
+    let cost: i64 = 0; let inputs = split(fields[0], ", ")
+    for input in inputs {
+        let item = ingredient(input)
+        cost = cost + ore(item.name, item.amount * batches, recipes, mut stock, mut active)
+    }
+    active.insert(name.clone(), 0); stock.insert(name.clone(), mg(stock, name, 0) + batches * output.amount - need)
+    cost
+}
+
+fn fuel_ore(recipes: Map<str, str>, n: i64) -> i64 {
+    let stock = Map.new<str, i64>(); let active = Map.new<str, i64>()
+    ore("FUEL", n, recipes, mut stock, mut active)
+}
+
+fn day14(s: str, part: u64) -> i64 {
+    let recipes = Map.new<str, str>(); let rows = lines(s)
+    for row in rows {
+        let f = split(row, " => "); demand(f.len() == 2)
+        let product = ingredient(f[1]); demand(product.name != "ORE" && !recipes.contains(product.name))
+        recipes.insert(product.name.clone(), row.clone())
+    }
+    let one = fuel_ore(recipes, 1); demand(one > 0)
+    if part == 1 { return one }
+    let lo: i64 = 0; let hi: i64 = 1
+    while fuel_ore(recipes, hi) <= 1000000000000 { hi = hi * 2 }
+    while lo + 1 < hi {
+        let mid = lo + (hi - lo) / 2
+        if fuel_ore(recipes, mid) <= 1000000000000 { lo = mid } else { hi = mid }
+    }
+    lo
+}
+
+test "local answer" {
+    assert answer("3 ORE => 2 A\n3 A => 1 FUEL") == "222222222222"
 }

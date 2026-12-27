@@ -2,6 +2,75 @@ namespace aoc2019.day06.part01
 
 pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2019.runPart(6, 1)?
+        let source = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(source)
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+pub fn answer(source: str) -> str { "${day06(source, 1)}" }
+
+fn demand(ok: bool) { assert ok }
+
+fn split(s: str, sep: str) -> Vec<str> { s.split(sep) }
+
+fn lines(s: str) -> Vec<str> {
+    let out = Vec.new<str>()
+    let rows = s.lines()
+    for row in rows { if !row.trim().is_empty() { out.push(row.trim()) } }
+    out
+}
+
+fn mg(m: Map<str, i64>, k: str, fallback: i64) -> i64 { m.lookup(k) ?? fallback }
+
+fn day06(s: str, part: u64) -> i64 {
+    let parents = Map.new<str, str>()
+    let names = Vec.new<str>()
+    let rows = lines(s)
+    demand(rows.len() > 0)
+    for row in rows {
+        let f = split(row, ")")
+        demand(f.len() == 2 && !f[0].is_empty() && !f[1].is_empty())
+        demand(!parents.contains(f[1]))
+        parents.insert(f[1].clone(), f[0].clone())
+        names.push(f[1].clone())
+    }
+    let total: i64 = 0
+    if part == 1 {
+        for name in names {
+            let node = name.clone()
+            let seen = Map.new<str, i64>()
+            while parents.contains(node) {
+                demand(mg(seen, node, 0) == 0)
+                seen.insert(node.clone(), 1)
+                node = parents.lookup(node) ?? ""
+                total = total + 1
+            }
+        }
+        return total
+    }
+    demand(parents.contains("YOU") && parents.contains("SAN"))
+    let path = Map.new<str, i64>()
+    let node = parents.lookup("YOU") ?? ""
+    let distance: i64 = 0
+    while !node.is_empty() {
+        demand(mg(path, node, -1) == -1)
+        path.insert(node.clone(), distance)
+        distance = distance + 1
+        node = parents.lookup(node) ?? ""
+    }
+    node = parents.lookup("SAN") ?? ""
+    distance = 0
+    let seen = Map.new<str, i64>()
+    while !node.is_empty() {
+        if mg(path, node, -1) >= 0 { return distance + mg(path, node, 0) }
+        demand(mg(seen, node, 0) == 0); seen.insert(node.clone(), 1)
+        distance = distance + 1; node = parents.lookup(node) ?? ""
+    }
+    demand(false)
+    0
+}
+
+test "local answer" {
+    assert answer("COM)B\nB)C\nC)D\nD)E\nE)F\nB)G\nG)H\nD)I\nE)J\nJ)K\nK)L\nK)YOU\nI)SAN\n") == "54"
 }

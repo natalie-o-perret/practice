@@ -2,6 +2,135 @@ namespace aoc2019.day20.part02
 
 pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2019.runPart(20, 2)?
+        let source = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(source)
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+pub fn answer(source: str) -> str { "${day20(source, 2)}" }
+
+fn demand(ok: bool) { assert ok }
+
+fn ints(n: u64, v: i64) -> Vec<i64> {
+    let out = Vec.new<i64>()
+    for i in 0..n { out.push(v) }
+    out
+}
+
+fn split(s: str, sep: str) -> Vec<str> { s.split(sep) }
+
+fn byte(s: str, at: u64) -> i64 { s.byte(at).to_i64() }
+
+fn chr(n: i64) -> str {
+    let b = std.bytes.Bytes.new()
+    b.push_byte(n.to_u8())
+    try { b.to_str()? } catch { std.Malformed { .. } => { demand(false); "" } }
+}
+
+fn mg(m: Map<str, i64>, k: str, fallback: i64) -> i64 { m.lookup(k) ?? fallback }
+
+@derive(Copy, Eq, Hash)
+struct P { x: i64, y: i64 }
+
+fn point(x: i64, y: i64) -> P { P { x, y } }
+
+fn key(p: P) -> str { "${p.x},${p.y}" }
+
+fn step(p: P, d: i64) -> P {
+    if d == 0 { point(p.x, p.y - 1) }
+    else if d == 1 { point(p.x + 1, p.y) }
+    else if d == 2 { point(p.x, p.y + 1) }
+    else { point(p.x - 1, p.y) }
+}
+
+fn gridcell(grid: Vec<i64>, width: i64, p: P) -> i64 {
+    if p.x < 0 || p.y < 0 || p.x >= width || p.y >= grid.len().to_i64() / width { 35 }
+    else { grid[(p.y * width + p.x).to_u64()] }
+}
+
+fn day20(s: str, part: u64) -> i64 {
+    let rows = split(s.replace("\r", ""), "\n"); let width: u64 = 0
+    for row in rows { if row.len() > width { width = row.len() } }
+    demand(width > 0)
+    let grid = ints(width * rows.len(), 32)
+    let letters: i64 = 0
+    for y in 0..rows.len() { for x in 0..rows[y].len() {
+        let c = byte(rows[y], x); demand(c == 32 || c == 35 || c == 46 || (c >= 65 && c <= 90))
+        if c >= 65 && c <= 90 { letters = letters + 1 }
+        grid[y * width + x] = c
+    } }
+    let exterior = Map.new<str, i64>(); let spaces = Vec.new<P>()
+    for y in 0..rows.len() { for x in 0..width {
+        if (x == 0 || y == 0 || x + 1 == width || y + 1 == rows.len()) && grid[y * width + x] == 32 {
+            let p = point(x.to_i64(), y.to_i64()); exterior.insert(key(p), 1); spaces.push(p)
+        }
+    } }
+    let cursor: u64 = 0
+    while cursor < spaces.len() {
+        for d in 0..4u64 {
+            let p = step(spaces[cursor], d.to_i64())
+            if gridcell(grid, width.to_i64(), p) == 32 && mg(exterior, key(p), 0) == 0 { exterior.insert(key(p), 1); spaces.push(p) }
+        }
+        cursor = cursor + 1
+    }
+    let portals = Map.new<str, str>(); let locations = Map.new<str, P>(); let warps = Map.new<str, P>()
+    let outer = Map.new<str, i64>(); let used_letters = Map.new<str, i64>()
+    let start = point(-1, -1); let finish = start; let open: i64 = 0
+    for y in 0..rows.len() { for x in 0..width {
+        let p = point(x.to_i64(), y.to_i64())
+        if gridcell(grid, width.to_i64(), p) == 46 {
+            open = open + 1
+            for d in 0..4u64 {
+                let a = gridcell(grid, width.to_i64(), step(p, d.to_i64()))
+                let b = gridcell(grid, width.to_i64(), step(step(p, d.to_i64()), d.to_i64()))
+                if a >= 65 && a <= 90 && b >= 65 && b <= 90 {
+                    demand(!portals.contains(key(p)))
+                    let beyond = step(step(step(p, d.to_i64()), d.to_i64()), d.to_i64())
+                    let outside = beyond.x < 0 || beyond.y < 0 || beyond.x >= width.to_i64() || beyond.y >= rows.len().to_i64() || mg(exterior, key(beyond), 0) == 1
+                    outer.insert(key(p), if outside { 1 } else { 0 })
+                    used_letters.insert(key(step(p, d.to_i64())), 1); used_letters.insert(key(step(step(p, d.to_i64()), d.to_i64())), 1)
+                    let name = if d == 0 || d == 3 { "${chr(b)}${chr(a)}" } else { "${chr(a)}${chr(b)}" }
+                    if name == "AA" { demand(start.x == -1 && outside); start = p }
+                    else if name == "ZZ" { demand(finish.x == -1 && outside); finish = p }
+                    else {
+                        let q = locations.lookup(name) ?? point(-1, -1)
+                        if q.x >= 0 {
+                            demand(!warps.contains(key(q)) && mg(outer, key(q), 0) != mg(outer, key(p), 0))
+                            warps.insert(key(p), q); warps.insert(key(q), p)
+                        } else { locations.insert(name.clone(), p) }
+                    }
+                    portals.insert(key(p), name)
+                }
+            }
+        }
+    } }
+    demand(start.x >= 0 && finish.x >= 0 && warps.len() == locations.len() * 2 && used_letters.len().to_i64() == letters)
+    let queue = Vec.new<P>(); queue.push(start); let levels = ints(1, 0); let distances = ints(1, 0)
+    let visited = Map.new<str, i64>(); visited.insert("${key(start)},0", 1); let head: u64 = 0
+    while head < queue.len() {
+        let p = queue[head]; let level = levels[head]; let distance = distances[head]
+        if p == finish && level == 0 { return distance }
+        let next = Vec.new<P>(); let depths = Vec.new<i64>()
+        for d in 0..4u64 {
+            let q = step(p, d.to_i64())
+            let allowed = part == 1 || (if level == 0 { q == start || q == finish || mg(outer, key(q), 0) == 0 } else { q != start && q != finish })
+            if gridcell(grid, width.to_i64(), q) == 46 && allowed { next.push(q); depths.push(level) }
+        }
+        if warps.contains(key(p)) {
+            let depth = level + if part == 1 { 0 } else if mg(outer, key(p), 0) == 1 { -1 } else { 1 }
+            if depth >= 0 && depth <= open * open { next.push(warps.lookup(key(p)) ?? p); depths.push(depth) }
+        }
+        for i in 0..next.len() {
+            let k = "${key(next[i])},${depths[i]}"
+            if mg(visited, k, 0) == 0 { visited.insert(k, 1); queue.push(next[i]); levels.push(depths[i]); distances.push(distance + 1) }
+        }
+        head = head + 1
+    }
+    demand(false)
+    0
+}
+
+test "local answer" {
+    assert answer("         A\n         A\n  #######.#########\n  #######.........#\n  #######.#######.#\n  #######.#######.#\n  #######.#######.#\n  #####  B    ###.#\nBC...##  C    ###.#\n  ##.##       ###.#\n  ##...DE  F  ###.#\n  #####    G  ###.#\n  #########.#####.#\nDE..#######...###.#\n  #.#########.###.#\nFG..#########.....#\n  ###########.#####\n             Z\n             Z\n") == "26"
 }

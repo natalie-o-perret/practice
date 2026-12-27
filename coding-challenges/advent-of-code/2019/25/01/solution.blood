@@ -2,6 +2,261 @@ namespace aoc2019.day25.part01
 
 pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2019.runPart(25, 1)?
+        let source = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(source)
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+pub fn answer(source: str) -> str { day25(source) }
+
+fn demand(ok: bool) { assert ok }
+
+fn number(s: str) -> i64 {
+    try { std.num.parse_i64(s.trim())? } catch {
+        std.Malformed { .. } => { demand(false); 0 },
+        std.Overflow { .. } => { demand(false); 0 },
+    }
+}
+
+fn ints(n: u64, v: i64) -> Vec<i64> {
+    let out = Vec.new<i64>()
+    for i in 0..n { out.push(v) }
+    out
+}
+
+fn split(s: str, sep: str) -> Vec<str> { s.split(sep) }
+
+fn text(s: str, a: u64, b: u64) -> str { s[a..b].clone() }
+
+fn byte(s: str, at: u64) -> i64 { s.byte(at).to_i64() }
+
+fn chr(n: i64) -> str {
+    let b = std.bytes.Bytes.new()
+    b.push_byte(n.to_u8())
+    try { b.to_str()? } catch { std.Malformed { .. } => { demand(false); "" } }
+}
+
+fn mg(m: Map<str, i64>, k: str, fallback: i64) -> i64 { m.lookup(k) ?? fallback }
+
+fn program(s: str) -> Vec<i64> {
+    let out = Vec.new<i64>()
+    let fields = split(s.trim(), ",")
+    demand(fields.len() > 0)
+    for f in fields { demand(!f.trim().is_empty()); out.push(number(f)) }
+    out
+}
+// Registers precede the original code and sparse address/value pairs.
+
+fn machine(code: Vec<i64>) -> Vec<i64> {
+    let v = ints(5, 0)
+    v[4] = code.len().to_i64()
+    for n in code { v.push(n) }
+    v
+}
+
+fn readmem(v: Vec<i64>, address: i64) -> i64 {
+    demand(address >= 0)
+    if address < v[4] { return v[address.to_u64() + 5] }
+    let i = v[4].to_u64() + 5
+    while i < v.len() {
+        if v[i] == address { return v[i + 1] }
+        i = i + 2
+    }
+    0
+}
+
+fn write(mut v: Vec<i64>, address: i64, value: i64) {
+    demand(address >= 0)
+    if address < v[4] { v[address.to_u64() + 5] = value; return }
+    let i = v[4].to_u64() + 5
+    while i < v.len() {
+        if v[i] == address { v[i + 1] = value; return }
+        i = i + 2
+    }
+    v.push(address); v.push(value)
+}
+
+fn parameter(v: Vec<i64>, at: i64, mode: i64) -> i64 {
+    let a = readmem(v, v[0] + at)
+    demand(mode >= 0 && mode <= 2)
+    if mode == 1 { a } else { readmem(v, a + if mode == 2 { v[1] } else { 0 }) }
+}
+
+fn destination(v: Vec<i64>, at: i64, mode: i64) -> i64 {
+    demand(mode == 0 || mode == 2)
+    readmem(v, v[0] + at) + if mode == 2 { v[1] } else { 0 }
+}
+// Events: 0 halted, 1 needs input, 2 output, 3 instruction budget exhausted.
+
+fn resume(mut v: Vec<i64>, input: i64, supplied: bool, budget: i64) -> i64 {
+    let available = supplied
+    let ticks: i64 = 0
+    if v[2] == 1 { v[3] = 0; return 0 }
+    while ticks < budget {
+        ticks = ticks + 1
+        let instruction = readmem(v, v[0])
+        demand(instruction >= 0)
+        let op = instruction % 100
+        let m1 = instruction / 100 % 10
+        let m2 = instruction / 1000 % 10
+        let m3 = instruction / 10000 % 10
+        if op == 99 { v[2] = 1; v[3] = 0; return 0 }
+        if op == 3 {
+            if !available { v[3] = 1; return 0 }
+            let dst = destination(v, 1, m1)
+            write(mut v, dst, input)
+            available = false
+            v[0] = v[0] + 2
+        } else if op == 4 {
+            let out = parameter(v, 1, m1)
+            v[0] = v[0] + 2
+            v[3] = 2
+            return out
+        } else if op == 9 {
+            v[1] = v[1] + parameter(v, 1, m1)
+            v[0] = v[0] + 2
+        } else if op == 5 || op == 6 {
+            let a = parameter(v, 1, m1)
+            let b = parameter(v, 2, m2)
+            if (op == 5 && a != 0) || (op == 6 && a == 0) { demand(b >= 0); v[0] = b }
+            else { v[0] = v[0] + 3 }
+        } else {
+            demand(op == 1 || op == 2 || op == 7 || op == 8)
+            let a = parameter(v, 1, m1)
+            let b = parameter(v, 2, m2)
+            let dst = destination(v, 3, m3)
+            let c = if op == 1 { a + b } else if op == 2 { a * b }
+                else if (op == 7 && a < b) || (op == 8 && a == b) { 1i64 } else { 0i64 }
+            write(mut v, dst, c)
+            v[0] = v[0] + 4
+        }
+    }
+    v[3] = 3
+    0
+}
+
+fn ascii(s: str) -> Vec<i64> {
+    let out = Vec.new<i64>()
+    for i in 0..s.len() { out.push(byte(s, i)) }
+    out
+}
+
+fn exchange(mut v: Vec<i64>, command: str, send: bool) -> str {
+    let input = ascii("$command\n"); let cursor: u64 = 0; let out = ""
+    let pending = false; let value: i64 = 0
+    // shortcut: finite trials reject looping items, raise these limits for larger adventures.
+    while out.len() < 100000 {
+        let result = resume(mut v, value, pending, 1000000); pending = false
+        if v[3] == 2 { demand(result >= 0 && result < 128); out.push(chr(result)) }
+        else if v[3] == 1 && send && cursor < input.len() { value = input[cursor]; cursor = cursor + 1; pending = true }
+        else { return out }
+    }
+    v[3] = 3
+    out
+}
+
+fn section(s: str, heading: str) -> Vec<str> {
+    let rows = split(s, "\n"); let out = Vec.new<str>(); let collecting = false
+    for row in rows {
+        if collecting { if row.starts_with("- ") { out.push(text(row, 2, row.len())) } else { collecting = false } }
+        if row == heading { collecting = true }
+    }
+    out
+}
+
+fn room(s: str) -> str {
+    let name = ""; let rows = split(s, "\n")
+    for row in rows { if row.starts_with("== ") && row.ends_with(" ==") { name = text(row, 3, row.len() - 3) } }
+    demand(!name.is_empty())
+    name
+}
+
+fn keypad(s: str) -> str {
+    let fields = split(s, "typing ")
+    if fields.len() < 2 { return "" }
+    let tail = fields[fields.len() - 1].clone(); let end: u64 = 0
+    while end < tail.len() && byte(tail, end) >= 48 && byte(tail, end) <= 57 { end = end + 1 }
+    if end > 0 && text(tail, end, tail.len()).starts_with(" on the keypad") { text(tail, 0, end) } else { "" }
+}
+
+fn safe_item(snapshot: Vec<i64>, item: str) -> bool {
+    let v = snapshot.clone(); let _taken = exchange(mut v, "take $item", true)
+    if v[3] != 1 { return false }
+    let inventory = exchange(mut v, "inv", true); let held = section(inventory, "Items in your inventory:")
+    if v[3] != 1 || !held.contains(item) { return false }
+    let _dropped = exchange(mut v, "drop $item", true)
+    if v[3] != 1 { return false }
+    let final_inventory = exchange(mut v, "inv", true); let remaining = section(final_inventory, "Items in your inventory:")
+    v[3] == 1 && !remaining.contains(item)
+}
+
+fn opposite(s: str) -> str {
+    if s == "north" { "south" } else if s == "south" { "north" } else if s == "east" { "west" } else { demand(s == "west"); "east" }
+}
+
+fn travel(mut v: Vec<i64>, from: Vec<str>, to: Vec<str>) {
+    let shared: u64 = 0
+    while shared < from.len() && shared < to.len() && from[shared] == to[shared] { shared = shared + 1 }
+    let i = from.len()
+    while i > shared { i = i - 1; let _reply = exchange(mut v, opposite(from[i]), true); demand(v[3] == 1) }
+    for j in shared..to.len() { let _reply = exchange(mut v, to[j], true); demand(v[3] == 1) }
+}
+
+fn day25(s: str) -> str {
+    let initial = machine(program(s)); let first = exchange(mut initial, "", false)
+    let code = keypad(first); if !code.is_empty() { return code }
+    demand(initial[3] == 1)
+    let names = Map.new<str, i64>(); names.insert(room(first), 0)
+    let snapshots = Vec.new<Vec<i64>>(); snapshots.push(initial.clone())
+    let descriptions = Vec.new<str>(); descriptions.push(first.clone())
+    let paths = Vec.new<Vec<str>>(); paths.push(Vec.new<str>())
+    let item_names = Vec.new<str>(); let item_rooms = Vec.new<i64>()
+    let checkpoint: i64 = -1; let floor = ""; let head: u64 = 0
+    while head < snapshots.len() {
+        let contents = section(descriptions[head], "Items here:")
+        for item in contents { if safe_item(snapshots[head], item) { item_names.push(item.clone()); item_rooms.push(head.to_i64()) } }
+        let doors = section(descriptions[head], "Doors here lead:")
+        for door in doors {
+            demand(door == "north" || door == "south" || door == "east" || door == "west")
+            let trial = snapshots[head].clone(); let reply = exchange(mut trial, door, true)
+            let answer = keypad(reply); if !answer.is_empty() { return answer }
+            demand(trial[3] == 1)
+            if reply.contains("Alert!") { checkpoint = head.to_i64(); floor = door.clone() }
+            else {
+                let destination = room(reply)
+                if mg(names, destination, -1) == -1 {
+                    names.insert(destination, snapshots.len().to_i64()); snapshots.push(trial); descriptions.push(reply)
+                    let path = paths[head].clone(); path.push(door.clone()); paths.push(path)
+                }
+            }
+        }
+        head = head + 1
+    }
+    demand(checkpoint >= 0 && item_names.len() < 63)
+    let v = initial.clone(); let current = Vec.new<str>()
+    for i in 0..item_names.len() {
+        let target = paths[item_rooms[i].to_u64()].clone()
+        travel(mut v, current, target); current = target
+        let _reply = exchange(mut v, "take ${item_names[i]}", true); demand(v[3] == 1)
+    }
+    travel(mut v, current, paths[checkpoint.to_u64()])
+    let inventory = exchange(mut v, "inv", true); let held = section(inventory, "Items in your inventory:")
+    demand(v[3] == 1 && held.len() == item_names.len())
+    for item in item_names { demand(held.contains(item)) }
+    let count = 1u64 << held.len()
+    for mask in 0..count {
+        let trial = v.clone()
+        for i in 0..held.len() { if (mask & (1u64 << i)) == 0 {
+            let _reply = exchange(mut trial, "drop ${held[i]}", true); demand(trial[3] == 1)
+        } }
+        let reply = exchange(mut trial, floor, true); let answer = keypad(reply)
+        if !answer.is_empty() { return answer }
+    }
+    demand(false)
+    ""
+}
+
+test "local answer" {
+    assert answer("1105,1,1095,1101,50000,0,60004,3,60005,101,0,60004,16,1001,60005,0,50000,1001,60004,1,60004,1008,60005,10,60006,1005,60006,31,1105,1,7,1008,50000,105,60006,1005,60006,514,1008,50000,116,60006,1005,60006,168,1008,50000,100,60006,1005,60006,329,1008,50000,110,60006,1005,60006,83,1008,50000,115,60006,1005,60006,100,1008,50000,101,60006,1005,60006,110,1008,50000,119,60006,1005,60006,120,1105,1,151,1008,60000,2,60006,1005,60006,656,1008,60000,0,60006,1005,60006,144,1105,1,151,1008,60000,2,60006,1005,60006,130,1105,1,151,1008,60000,0,60006,1005,60006,137,1105,1,151,1008,60000,1,60006,1005,60006,130,1105,1,151,1101,0,0,60000,1105,1,1095,1101,1,0,60000,1105,1,1252,1101,2,0,60000,1105,1,1499,1008,60000,0,60006,1005,60006,1095,1008,60000,1,60006,1005,60006,1252,1105,1,1499,1008,50005,108,60006,1005,60006,1031,1008,50005,101,60006,1005,60006,1034,1008,50005,99,60006,1005,60006,206,1008,50005,115,60006,1005,60006,247,1008,50005,97,60006,1005,60006,288,1105,1,3,1101,1,0,60001,104,84,104,97,104,107,104,101,104,110,104,46,104,10,104,10,104,67,104,111,104,109,104,109,104,97,104,110,104,100,104,63,104,10,1105,1,3,1101,1,0,60002,104,84,104,97,104,107,104,101,104,110,104,46,104,10,104,10,104,67,104,111,104,109,104,109,104,97,104,110,104,100,104,63,104,10,1105,1,3,1101,1,0,60003,104,84,104,97,104,107,104,101,104,110,104,46,104,10,104,10,104,67,104,111,104,109,104,109,104,97,104,110,104,100,104,63,104,10,1105,1,3,1008,50005,99,60006,1005,60006,424,1008,50005,115,60006,1005,60006,469,104,84,104,104,104,97,104,116,104,32,104,105,104,116,104,101,104,109,104,32,104,99,104,97,104,110,104,110,104,111,104,116,104,32,104,98,104,101,104,32,104,100,104,114,104,111,104,112,104,112,104,101,104,100,104,46,104,10,104,10,104,67,104,111,104,109,104,109,104,97,104,110,104,100,104,63,104,10,1105,1,3,1101,0,0,60001,104,68,104,114,104,111,104,112,104,112,104,101,104,100,104,46,104,10,104,10,104,67,104,111,104,109,104,109,104,97,104,110,104,100,104,63,104,10,1105,1,3,1101,0,0,60002,104,68,104,114,104,111,104,112,104,112,104,101,104,100,104,46,104,10,104,10,104,67,104,111,104,109,104,109,104,97,104,110,104,100,104,63,104,10,1105,1,3,104,73,104,116,104,101,104,109,104,115,104,32,104,105,104,110,104,32,104,121,104,111,104,117,104,114,104,32,104,105,104,110,104,118,104,101,104,110,104,116,104,111,104,114,104,121,104,58,104,10,1008,60001,0,60006,1005,60006,585,104,45,104,32,104,99,104,111,104,105,104,110,104,10,1008,60002,0,60006,1005,60006,608,104,45,104,32,104,115,104,116,104,111,104,110,104,101,104,10,1008,60003,0,60006,1005,60006,633,104,45,104,32,104,97,104,110,104,99,104,104,104,111,104,114,104,10,104,10,104,67,104,111,104,109,104,109,104,97,104,110,104,100,104,63,104,10,1105,1,3,1008,60001,0,60006,1005,60006,876,1008,60002,1,60006,1005,60006,876,1008,60003,1,60006,1005,60006,876,104,65,104,110,104,97,104,108,104,121,104,115,104,105,104,115,104,32,104,99,104,111,104,109,104,112,104,108,104,101,104,116,104,101,104,46,104,32,104,89,104,111,104,117,104,32,104,115,104,104,104,111,104,117,104,108,104,100,104,32,104,98,104,101,104,32,104,97,104,98,104,108,104,101,104,32,104,116,104,111,104,32,104,103,104,101,104,116,104,32,104,105,104,110,104,32,104,98,104,121,104,32,104,116,104,121,104,112,104,105,104,110,104,103,104,32,104,49,104,50,104,51,104,52,104,53,104,32,104,111,104,110,104,32,104,116,104,104,104,101,104,32,104,107,104,101,104,121,104,112,104,97,104,100,104,32,104,97,104,116,104,32,104,116,104,104,104,101,104,32,104,109,104,97,104,105,104,110,104,32,104,97,104,105,104,114,104,108,104,111,104,99,104,107,104,46,104,10,99,104,65,104,108,104,101,104,114,104,116,104,33,104,32,104,68,104,114,104,111,104,105,104,100,104,115,104,32,104,111,104,110,104,32,104,116,104,104,104,105,104,115,104,32,104,115,104,104,104,105,104,112,104,32,104,97,104,114,104,101,104,32,104,104,104,101,104,97,104,118,104,105,104,101,104,114,104,32,104,111,104,114,104,32,104,108,104,105,104,103,104,104,104,116,104,101,104,114,104,32,104,116,104,104,104,97,104,110,104,32,104,116,104,104,104,101,104,32,104,100,104,101,104,116,104,101,104,99,104,116,104,101,104,100,104,32,104,118,104,97,104,108,104,117,104,101,104,33,104,10,104,10,1105,1,1499,1105,1,1031,104,84,104,104,104,101,104,32,104,105,104,116,104,101,104,109,104,32,104,100,104,101,104,115,104,116,104,114,104,111,104,121,104,101,104,100,104,32,104,116,104,104,104,101,104,32,104,100,104,114,104,111,104,105,104,100,104,46,104,10,99,104,61,104,61,104,32,104,68,104,111,104,99,104,107,104,32,104,61,104,61,104,10,104,65,104,32,104,115,104,121,104,110,104,116,104,104,104,101,104,116,104,105,104,99,104,32,104,116,104,101,104,115,104,116,104,32,104,114,104,111,104,111,104,109,104,46,104,10,104,10,104,68,104,111,104,111,104,114,104,115,104,32,104,104,104,101,104,114,104,101,104,32,104,108,104,101,104,97,104,100,104,58,104,10,104,45,104,32,104,101,104,97,104,115,104,116,104,10,104,45,104,32,104,110,104,111,104,114,104,116,104,104,104,10,104,10,104,67,104,111,104,109,104,109,104,97,104,110,104,100,104,63,104,10,1105,1,3,104,61,104,61,104,32,104,83,104,116,104,111,104,114,104,101,104,32,104,61,104,61,104,10,104,65,104,32,104,115,104,121,104,110,104,116,104,104,104,101,104,116,104,105,104,99,104,32,104,116,104,101,104,115,104,116,104,32,104,114,104,111,104,111,104,109,104,46,104,10,104,10,104,68,104,111,104,111,104,114,104,115,104,32,104,104,104,101,104,114,104,101,104,32,104,108,104,101,104,97,104,100,104,58,104,10,104,45,104,32,104,119,104,101,104,115,104,116,104,10,104,10,104,73,104,116,104,101,104,109,104,115,104,32,104,104,104,101,104,114,104,101,104,58,104,10,104,45,104,32,104,99,104,111,104,105,104,110,104,10,104,45,104,32,104,115,104,116,104,111,104,110,104,101,104,10,104,45,104,32,104,108,104,111,104,111,104,112,104,10,104,45,104,32,104,97,104,110,104,99,104,104,104,111,104,114,104,10,104,45,104,32,104,101,104,109,104,98,104,101,104,114,104,10,104,10,104,67,104,111,104,109,104,109,104,97,104,110,104,100,104,63,104,10,1105,1,3,104,61,104,61,104,32,104,67,104,104,104,101,104,99,104,107,104,112,104,111,104,105,104,110,104,116,104,32,104,61,104,61,104,10,104,65,104,32,104,115,104,121,104,110,104,116,104,104,104,101,104,116,104,105,104,99,104,32,104,116,104,101,104,115,104,116,104,32,104,114,104,111,104,111,104,109,104,46,104,10,104,10,104,68,104,111,104,111,104,114,104,115,104,32,104,104,104,101,104,114,104,101,104,32,104,108,104,101,104,97,104,100,104,58,104,10,104,45,104,32,104,115,104,111,104,117,104,116,104,104,104,10,104,45,104,32,104,110,104,111,104,114,104,116,104,104,104,10,104,10,104,67,104,111,104,109,104,109,104,97,104,110,104,100,104,63,104,10,1105,1,3\n") == "12345"
 }

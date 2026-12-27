@@ -2,6 +2,76 @@ namespace aoc2019.day22.part02
 
 pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2019.runPart(22, 2)?
+        let source = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(source)
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+pub fn answer(source: str) -> str { "${day22(source, 2)}" }
+
+fn demand(ok: bool) { assert ok }
+
+fn number(s: str) -> i64 {
+    try { std.num.parse_i64(s.trim())? } catch {
+        std.Malformed { .. } => { demand(false); 0 },
+        std.Overflow { .. } => { demand(false); 0 },
+    }
+}
+
+fn abs(a: i64) -> i64 { if a < 0 { -a } else { a } }
+
+fn gcd(a: i64, b: i64) -> i64 {
+    let x = abs(a)
+    let y = abs(b)
+    while y != 0 { let t = x % y; x = y; y = t }
+    x
+}
+
+fn lines(s: str) -> Vec<str> {
+    let out = Vec.new<str>()
+    let rows = s.lines()
+    for row in rows { if !row.trim().is_empty() { out.push(row.trim()) } }
+    out
+}
+
+fn text(s: str, a: u64, b: u64) -> str { s[a..b].clone() }
+
+fn modulo(a: i64, m: i64) -> i64 { let r = a % m; if r < 0 { r + m } else { r } }
+
+fn mulmod(a: i64, b: i64, m: i64) -> i64 {
+    let x = modulo(a, m); let y = modulo(b, m); let out: i64 = 0
+    while y > 0 { if y % 2 == 1 { out = (out + x) % m }; x = (x + x) % m; y = y / 2 }
+    out
+}
+
+fn powmod(a: i64, n: i64, m: i64) -> i64 {
+    let x = a; let e = n; let result: i64 = 1
+    while e > 0 { if e % 2 == 1 { result = mulmod(result, x, m) }; x = mulmod(x, x, m); e = e / 2 }
+    result
+}
+
+fn day22(s: str, part: u64) -> i64 {
+    let m = if part == 1 { 10007i64 } else { 119315717514047i64 }
+    let a: i64 = 1; let b: i64 = 0; let rows = lines(s); demand(rows.len() > 0)
+    for row in rows {
+        if row == "deal into new stack" { a = modulo(-a, m); b = modulo(-b - 1, m) }
+        else if row.starts_with("cut ") { b = modulo(b - modulo(number(text(row, 4, row.len())), m), m) }
+        else {
+            demand(row.starts_with("deal with increment "))
+            let n = modulo(number(text(row, 20, row.len())), m); demand(gcd(n, m) == 1)
+            a = mulmod(a, n, m); b = mulmod(b, n, m)
+        }
+    }
+    if part == 1 { return (mulmod(a, 2019, m) + b) % m }
+    let times: i64 = 101741582076661; let ra: i64 = 1; let rb: i64 = 0
+    while times > 0 {
+        if times % 2 == 1 { rb = (mulmod(a, rb, m) + b) % m; ra = mulmod(a, ra, m) }
+        b = (mulmod(a, b, m) + b) % m; a = mulmod(a, a, m); times = times / 2
+    }
+    mulmod(modulo(2020 - rb, m), powmod(ra, m - 2, m), m)
+}
+
+test "local answer" {
+    assert answer("deal into new stack\n") == "119315717512026"
 }

@@ -2,6 +2,79 @@ namespace aoc2019.day16.part02
 
 pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2019.runPart(16, 2)?
+        let source = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(source)
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+pub fn answer(source: str) -> str { day16(source, 2) }
+
+fn demand(ok: bool) { assert ok }
+
+fn number(s: str) -> i64 {
+    try { std.num.parse_i64(s.trim())? } catch {
+        std.Malformed { .. } => { demand(false); 0 },
+        std.Overflow { .. } => { demand(false); 0 },
+    }
+}
+
+fn abs(a: i64) -> i64 { if a < 0 { -a } else { a } }
+
+fn ints(n: u64, v: i64) -> Vec<i64> {
+    let out = Vec.new<i64>()
+    for i in 0..n { out.push(v) }
+    out
+}
+
+fn text(s: str, a: u64, b: u64) -> str { s[a..b].clone() }
+
+fn byte(s: str, at: u64) -> i64 { s.byte(at).to_i64() }
+
+fn fft(mut digits: Vec<i64>, phases: u64) {
+    for phase in 0..phases {
+        let prefix = ints(digits.len() + 1, 0)
+        for i in 0..digits.len() { prefix[i + 1] = prefix[i] + digits[i] }
+        for i in 0..digits.len() {
+            let width = i + 1; let at = i; let total: i64 = 0
+            while at < digits.len() {
+                let end = if at + width < digits.len() { at + width } else { digits.len() }
+                total = total + prefix[end] - prefix[at]
+                at = at + 2 * width
+                if at < digits.len() {
+                    let stop = if at + width < digits.len() { at + width } else { digits.len() }
+                    total = total - prefix[stop] + prefix[at]
+                }
+                at = at + 2 * width
+            }
+            digits[i] = abs(total) % 10
+        }
+    }
+}
+
+fn day16(source: str, part: u64) -> str {
+    let s = source.trim(); demand(s.len() >= 8)
+    let original = Vec.new<i64>()
+    for i in 0..s.len() { let n = byte(s, i) - 48; demand(n >= 0 && n <= 9); original.push(n) }
+    let length = original.len() * if part == 1 { 1u64 } else { 10000u64 }
+    let offset = if part == 1 { 0u64 } else { number(text(s, 0, 7)).to_u64() }
+    demand(offset + 8 <= length)
+    let digits = Vec.new<i64>()
+    if part == 2 && offset >= length / 2 {
+        for i in offset..length { digits.push(original[i % original.len()]) }
+        for phase in 0..100u64 {
+            let i = digits.len(); let total: i64 = 0
+            while i > 0 { i = i - 1; total = (total + digits[i]) % 10; digits[i] = total }
+        }
+    } else {
+        for i in 0..length { digits.push(original[i % original.len()]) }
+        fft(mut digits, 100)
+    }
+    let start = if digits.len() == length { offset } else { 0u64 }; let out = ""
+    for i in start..start + 8 { out.push("${digits[i]}") }
+    out
+}
+
+test "local answer" {
+    assert answer("03036732577212944063491565474664") == "84462026"
 }

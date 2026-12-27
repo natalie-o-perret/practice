@@ -2,6 +2,114 @@ namespace aoc2019.day18.part01
 
 pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2019.runPart(18, 1)?
+        let source = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(source)
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+pub fn answer(source: str) -> str { "${day18(source, 1)}" }
+
+fn demand(ok: bool) { assert ok }
+
+fn low(a: i64, b: i64) -> i64 { if a < b { a } else { b } }
+
+fn bit(n: i64) -> i64 { 1i64 << n }
+
+fn ints(n: u64, v: i64) -> Vec<i64> {
+    let out = Vec.new<i64>()
+    for i in 0..n { out.push(v) }
+    out
+}
+
+fn lines(s: str) -> Vec<str> {
+    let out = Vec.new<str>()
+    let rows = s.lines()
+    for row in rows { if !row.trim().is_empty() { out.push(row.trim()) } }
+    out
+}
+
+fn byte(s: str, at: u64) -> i64 { s.byte(at).to_i64() }
+
+fn mg(m: Map<str, i64>, k: str, fallback: i64) -> i64 { m.lookup(k) ?? fallback }
+
+@derive(Copy, Eq, Hash)
+struct P { x: i64, y: i64 }
+
+fn point(x: i64, y: i64) -> P { P { x, y } }
+
+fn key(p: P) -> str { "${p.x},${p.y}" }
+
+fn step(p: P, d: i64) -> P {
+    if d == 0 { point(p.x, p.y - 1) }
+    else if d == 1 { point(p.x + 1, p.y) }
+    else if d == 2 { point(p.x, p.y + 1) }
+    else { point(p.x - 1, p.y) }
+}
+
+fn gridcell(grid: Vec<i64>, width: i64, p: P) -> i64 {
+    if p.x < 0 || p.y < 0 || p.x >= width || p.y >= grid.len().to_i64() / width { 35 }
+    else { grid[(p.y * width + p.x).to_u64()] }
+}
+
+fn keysearch(grid: Vec<i64>, width: i64, positions: Vec<P>, held: i64, goal: i64, mut cache: Map<str, i64>) -> i64 {
+    if held == goal { return 0 }
+    let state = "$held"; for p in positions { state.push("|${key(p)}") }
+    let saved = mg(cache, state, -1); if saved >= 0 { return saved }
+    let best: i64 = 1000000000
+    for robot in 0..positions.len() {
+        let queue = Vec.new<P>(); queue.push(positions[robot]); let distances = ints(1, 0)
+        let seen = Map.new<str, i64>(); seen.insert(key(positions[robot]), 1); let head: u64 = 0
+        while head < queue.len() {
+            let p = queue[head]
+            for d in 0..4u64 {
+                let q = step(p, d.to_i64()); let c = gridcell(grid, width, q)
+                let door = c >= 65 && c <= 90
+                if c != 35 && mg(seen, key(q), 0) == 0 && (!door || (held & bit(c - 65)) != 0) {
+                    seen.insert(key(q), 1)
+                    let bit = if c >= 97 && c <= 122 { bit(c - 97) } else { 0i64 }
+                    if bit != 0 && (held & bit) == 0 {
+                        let next = positions.clone(); next[robot] = q
+                        best = low(best, distances[head] + 1 + keysearch(grid, width, next, held | bit, goal, mut cache))
+                    } else { queue.push(q); distances.push(distances[head] + 1) }
+                }
+            }
+            head = head + 1
+        }
+    }
+    cache.insert(state, best)
+    best
+}
+
+fn day18(s: str, part: u64) -> i64 {
+    let rows = lines(s); demand(rows.len() > 0 && rows[0].len() > 0)
+    let grid = Vec.new<i64>(); let positions = Vec.new<P>(); let goal: i64 = 0; let width = rows[0].len().to_i64()
+    for y in 0..rows.len() {
+        demand(rows[y].len().to_i64() == width)
+        for x in 0..rows[y].len() {
+            let c = byte(rows[y], x)
+            demand(c == 35 || c == 46 || c == 64 || (c >= 65 && c <= 90) || (c >= 97 && c <= 122))
+            grid.push(c)
+            if c == 64 { positions.push(point(x.to_i64(), y.to_i64())) }
+            if c >= 97 && c <= 122 { let bit = bit(c - 97); demand((goal & bit) == 0); goal = goal | bit }
+        }
+    }
+    if part == 2 && positions.len() == 1 {
+        let p = positions[0]; demand(p.x > 0 && p.y > 0 && p.x + 1 < width && p.y + 1 < rows.len().to_i64())
+        for dy in 0..3u64 { for dx in 0..3u64 {
+            let q = point(p.x + dx.to_i64() - 1, p.y + dy.to_i64() - 1)
+            let c = gridcell(grid, width, q); demand(c == 46 || c == 64)
+            grid[(q.y * width + q.x).to_u64()] = if dx == 1 || dy == 1 { 35 } else { 64 }
+        } }
+        positions.clear()
+        for dy in 0..2u64 { for dx in 0..2u64 { positions.push(point(p.x + 2 * dx.to_i64() - 1, p.y + 2 * dy.to_i64() - 1)) } }
+    }
+    demand(positions.len() == if part == 1 { 1u64 } else { 4u64 })
+    let cache = Map.new<str, i64>(); let answer = keysearch(grid, width, positions, 0, goal, mut cache)
+    demand(answer < 1000000000)
+    answer
+}
+
+test "local answer" {
+    assert answer("#######\n#a.#Cd#\n##...##\n##.@.##\n##...##\n#cB#Ab#\n#######\n") == "26"
 }

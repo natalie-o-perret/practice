@@ -2,6 +2,46 @@ namespace aoc2019.day08.part01
 
 pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2019.runPart(8, 1)?
+        let source = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(source)
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+pub fn answer(source: str) -> str { day08(source, 1) }
+
+fn demand(ok: bool) { assert ok }
+
+fn ints(n: u64, v: i64) -> Vec<i64> {
+    let out = Vec.new<i64>()
+    for i in 0..n { out.push(v) }
+    out
+}
+
+fn byte(s: str, at: u64) -> i64 { s.byte(at).to_i64() }
+
+fn day08(source: str, part: u64) -> str {
+    let s = source.trim()
+    demand(s.len() > 0 && s.len() % 150 == 0)
+    let pixels = ints(150, 2)
+    let best: i64 = 151
+    let answer: i64 = 0
+    for layer in 0..s.len() / 150 {
+        let counts = ints(3, 0)
+        for i in 0..150u64 {
+            let n = byte(s, layer * 150 + i) - 48
+            demand(n >= 0 && n <= 2)
+            counts[n.to_u64()] = counts[n.to_u64()] + 1
+            if pixels[i] == 2 { pixels[i] = n }
+        }
+        if counts[0] < best { best = counts[0]; answer = counts[1] * counts[2] }
+    }
+    if part == 1 { return "$answer" }
+    let out = ""
+    for i in 0..150u64 { if i > 0 && i % 25 == 0 { out.push("\n") }; out.push(if pixels[i] == 1 { "#" } else { " " }) }
+    out
+}
+
+test "local answer" {
+    assert answer("012012012012012012012012012012012012012012012012012012012012012012012012012012012012012012012012012012012012012012012012012012012012012012012012012012000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000\n") == "2500"
 }
