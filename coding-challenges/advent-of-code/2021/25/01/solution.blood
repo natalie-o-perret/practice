@@ -2,6 +2,65 @@ namespace aoc2021.day25.part01
 
 pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2021.runPart(25, 1)?
+        let source = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(source)
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+pub fn answer(source: str) -> str {
+    demand(!source.trim().is_empty())
+    "${day25(source)}"
+}
+
+fn demand(ok: bool) { assert ok }
+
+fn lines(s: str) -> Vec<str> { s.lines().map { row => row.trim() }.filter { row => !row.is_empty() } }
+
+fn state_key(a: Vec<i64>) -> str {
+    let result = ""
+    for n in a { result.push("$n,") }
+    result
+}
+
+fn day25(s: str) -> i64 {
+    let rows = lines(s)
+    demand(rows.len() > 0)
+    let w = rows[0].len()
+    let h = rows.len()
+    let a: Vec<i64> = []
+    for row in rows {
+        demand(row.len() == w)
+        for i in 0..w {
+            let c = row.byte(i)
+            demand(c == 46 || c == 62 || c == 118)
+            a.push(if c == 46 { 0 } else { if c == 62 { 1 } else { 2 } })
+        }
+    }
+    let seen = Set.new<str>()
+    let step: i64 = 0
+    while true {
+        demand(seen.insert(state_key(a)))
+        step = step + 1
+        let moved = false
+        let east = a.clone()
+        for y in 0..h { for x in 0..w {
+            let i = y * w + x
+            let j = y * w + (x + 1) % w
+            if a[i] == 1 && a[j] == 0 { east[i] = 0; east[j] = 1; moved = true }
+        } }
+        let south = east.clone()
+        for y in 0..h { for x in 0..w {
+            let i = y * w + x
+            let j = (y + 1) % h * w + x
+            if east[i] == 2 && east[j] == 0 { south[i] = 0; south[j] = 2; moved = true }
+        } }
+        if !moved { return step }
+        a = move south
+    }
+    0
+}
+
+test "day 25 example 30" {
+    assert answer("v...>>.vv>\n.vv>>.vv..\n>>.>v>...v\n>>v>>.>.v.\nv>v.vv.v..\n>.>>..v...\n.vv..>.>v.\nv.v..>>v.v\n....v..v.>\n") == "58"
 }

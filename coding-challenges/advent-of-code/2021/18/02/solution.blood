@@ -2,6 +2,121 @@ namespace aoc2021.day18.part02
 
 pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2021.runPart(18, 2)?
+        let source = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(source)
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+pub fn answer(source: str) -> str {
+    demand(!source.trim().is_empty())
+    "${day18(source, 2)}"
+}
+
+fn demand(ok: bool) { assert ok }
+
+fn high(a: i64, b: i64) -> i64 { if a > b { a } else { b } }
+
+fn number(s: str) -> i64 {
+    try { std.num.parse_i64(s)? } catch {
+        std.Malformed { .. } | std.Overflow { .. } => { demand(false); 0 },
+    }
+}
+
+fn lines(s: str) -> Vec<str> { s.lines().map { row => row.trim() }.filter { row => !row.is_empty() } }
+
+@derive(Copy)
+struct Leaf { value: i64, depth: u64 }
+
+fn snail_parse(s: str, start: u64, depth: u64, mut leaves: Vec<Leaf>) -> u64 {
+    demand(start < s.len())
+    if s.byte(start) == 91 {
+        let at = snail_parse(s, start + 1, depth + 1, mut leaves)
+        demand(at < s.len() && s.byte(at) == 44)
+        at = snail_parse(s, at + 1, depth + 1, mut leaves)
+        demand(at < s.len() && s.byte(at) == 93)
+        return at + 1
+    }
+    let at = start
+    while at < s.len() && s.byte(at) >= 48 && s.byte(at) <= 57 { at = at + 1 }
+    demand(at > start && depth > 0)
+    leaves.push(Leaf { value: number(s[start..at]), depth })
+    at
+}
+
+fn snail(s: str) -> Vec<Leaf> {
+    let leaves: Vec<Leaf> = []
+    demand(s.len() > 0 && s.byte(0) == 91)
+    let at = snail_parse(s, 0, 0, mut leaves)
+    demand(at == s.len())
+    leaves
+}
+
+fn snail_add(a: Vec<Leaf>, b: Vec<Leaf>) -> Vec<Leaf> {
+    let out: Vec<Leaf> = []
+    for n in a { out.push(Leaf { value: n.value, depth: n.depth + 1 }) }
+    for n in b { out.push(Leaf { value: n.value, depth: n.depth + 1 }) }
+    while true {
+        let changed = false
+        for i in 0..out.len() - 1 {
+            if !changed && out[i].depth > 4 && out[i].depth == out[i + 1].depth {
+                if i > 0 { out[i - 1] = Leaf { value: out[i - 1].value + out[i].value, depth: out[i - 1].depth } }
+                if i + 2 < out.len() { out[i + 2] = Leaf { value: out[i + 2].value + out[i + 1].value, depth: out[i + 2].depth } }
+                out[i] = Leaf { value: 0, depth: out[i].depth - 1 }
+                for j in i + 1..out.len() - 1 { out[j] = out[j + 1] }
+                out.truncate(out.len() - 1)
+                changed = true
+            }
+        }
+        if !changed {
+            for i in 0..out.len() {
+                if !changed && out[i].value >= 10 {
+                    let n = out[i]
+                    out.push(n)
+                    let j = out.len() - 1
+                    while j > i + 1 { out[j] = out[j - 1]; j = j - 1 }
+                    out[i] = Leaf { value: n.value / 2, depth: n.depth + 1 }
+                    out[i + 1] = Leaf { value: (n.value + 1) / 2, depth: n.depth + 1 }
+                    changed = true
+                }
+            }
+            if !changed { break }
+        }
+    }
+    out
+}
+
+fn magnitude(a: Vec<Leaf>) -> i64 {
+    let stack: Vec<Leaf> = []
+    for n in a {
+        stack.push(n)
+        while stack.len() >= 2 && stack[stack.len() - 1].depth == stack[stack.len() - 2].depth {
+            let r = stack[stack.len() - 1]
+            let l = stack[stack.len() - 2]
+            demand(l.depth > 0)
+            stack.truncate(stack.len() - 2)
+            stack.push(Leaf { value: 3 * l.value + 2 * r.value, depth: l.depth - 1 })
+        }
+    }
+    demand(stack.len() == 1 && stack[0].depth == 0)
+    stack[0].value
+}
+
+fn day18(s: str, part: u64) -> i64 {
+    let numbers: Vec<Vec<Leaf>> = []
+    for row in lines(s) { numbers.push(snail(row)) }
+    demand(numbers.len() > 0)
+    if part == 1 {
+        let total = numbers[0].clone()
+        for i in 1..numbers.len() { total = snail_add(total, numbers[i]) }
+        return magnitude(total)
+    }
+    demand(numbers.len() >= 2)
+    let best: i64 = 0
+    for i in 0..numbers.len() { for j in 0..numbers.len() { if i != j { best = high(best, magnitude(snail_add(numbers[i], numbers[j]))) } } }
+    best
+}
+
+test "day 18 example 21" {
+    assert answer("[[[0,[5,8]],[[1,7],[9,6]]],[[4,[1,2]],[[1,4],2]]]\n[[[5,[2,8]],4],[5,[[9,9],0]]]\n[6,[[[6,2],[5,6]],[[7,6],[4,7]]]]\n[[[6,[0,7]],[0,9]],[4,[9,[9,0]]]]\n[[[7,[6,4]],[3,[1,3]]],[[[5,5],1],9]]\n[[6,[[7,3],[3,2]]],[[[3,8],[5,7]],4]]\n[[[[5,4],[7,7]],8],[[8,3],8]]\n[[9,3],[[9,9],[6,[4,9]]]]\n[[2,[[7,7],7]],[[5,8],[[9,3],[0,2]]]]\n[[[[5,2],5],[8,[3,7]]],[[5,[7,5]],[4,4]]]\n") == "3993"
 }

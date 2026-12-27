@@ -2,6 +2,91 @@ namespace aoc2021.day13.part02
 
 pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2021.runPart(13, 2)?
+        let source = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(source)
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+pub fn answer(source: str) -> str {
+    demand(!source.trim().is_empty())
+    day13(source, 2)
+}
+
+fn demand(ok: bool) { assert ok }
+
+fn low(a: i64, b: i64) -> i64 { if a < b { a } else { b } }
+
+fn high(a: i64, b: i64) -> i64 { if a > b { a } else { b } }
+
+fn number(s: str) -> i64 {
+    try { std.num.parse_i64(s)? } catch {
+        std.Malformed { .. } | std.Overflow { .. } => { demand(false); 0 },
+    }
+}
+
+fn lines(s: str) -> Vec<str> { s.lines().map { row => row.trim() }.filter { row => !row.is_empty() } }
+
+fn nums(s: str, sep: str) -> Vec<i64> {
+    let result: Vec<i64> = []
+    for f in s.trim().split(sep) { result.push(number(f.trim())) }
+    result
+}
+
+@derive(Copy, Eq, Hash)
+struct Point { x: i64, y: i64, z: i64 }
+
+fn point(x: i64, y: i64) -> Point { Point { x, y, z: 0 } }
+
+@derive(Copy)
+struct Item { cost: i64, key: u64 }
+
+fn day13(s: str, part: u64) -> str {
+    let dots = Set.new<Point>()
+    let folds: Vec<Item> = []
+    for row in lines(s) {
+        if row.starts_with("fold along ") {
+            let tail = row[11..row.len()].clone()
+            let f = tail.split("=")
+            demand(f.len() == 2 && (f[0] == "x" || f[0] == "y"))
+            folds.push(Item { cost: number(f[1]), key: if f[0] == "x" { 0 } else { 1 } })
+        } else {
+            let f = nums(row, ",")
+            demand(f.len() == 2)
+            dots.insert(point(f[0], f[1]))
+        }
+    }
+    demand(dots.len() > 0 && folds.len() > 0)
+    for fold in folds {
+        let next = Set.new<Point>()
+        for p in dots.items_view() {
+            let x = if fold.key == 0 && p.x > fold.cost { 2 * fold.cost - p.x } else { p.x }
+            let y = if fold.key == 1 && p.y > fold.cost { 2 * fold.cost - p.y } else { p.y }
+            next.insert(point(x, y))
+        }
+        dots = move next
+        if part == 1 { return "${dots.len()}" }
+    }
+    let minx: i64 = 0
+    let miny: i64 = 0
+    let maxx: i64 = -9223372036854775807
+    let maxy: i64 = -9223372036854775807
+    for p in dots.items_view() {
+        minx = low(minx, p.x)
+        miny = low(miny, p.y)
+        maxx = high(maxx, p.x)
+        maxy = high(maxy, p.y)
+    }
+    let out = ""
+    for yy in 0..(maxy - miny + 1).to_u64() {
+        if yy > 0 { out.push("\n") }
+        for xx in 0..(maxx - minx + 1).to_u64() {
+            out.push(if dots.contains(point(minx + xx.to_i64(), miny + yy.to_i64())) { "#" } else { "." })
+        }
+    }
+    out
+}
+
+test "day 13 example 12" {
+    assert answer("6,10\n0,14\n9,10\n0,3\n10,4\n4,11\n6,0\n6,12\n4,1\n0,13\n10,12\n3,4\n3,0\n8,4\n1,10\n2,14\n8,10\n9,0\n\nfold along y=7\nfold along x=5\n") == "#####\n#...#\n#...#\n#...#\n#####"
 }

@@ -2,6 +2,200 @@ namespace aoc2021.day23.part01
 
 pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2021.runPart(23, 1)?
+        let source = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(source)
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+pub fn answer(source: str) -> str {
+    demand(!source.trim().is_empty())
+    "${day23(source, 1)}"
+}
+
+fn demand(ok: bool) { assert ok }
+
+fn abs(a: i64) -> i64 { if a < 0 { -a } else { a } }
+
+fn lines(s: str) -> Vec<str> { s.lines().map { row => row.trim() }.filter { row => !row.is_empty() } }
+
+fn ints(n: u64, value: i64) -> Vec<i64> {
+    let result: Vec<i64> = []
+    for i in 0..n { result.push(value) }
+    result
+}
+
+@derive(Copy)
+struct Item { cost: i64, key: u64 }
+
+fn push(mut q: Vec<Item>, cost: i64, key: u64) {
+    q.push(Item { cost, key })
+    let i = q.len() - 1
+    while i > 0 {
+        let p = (i - 1) / 2
+        if q[p].cost <= q[i].cost { break }
+        q.swap(i, p)
+        i = p
+    }
+}
+
+fn pop(mut q: Vec<Item>) -> Item {
+    let result = q[0]
+    q.swap(0, q.len() - 1)
+    q.truncate(q.len() - 1)
+    let i: u64 = 0
+    while 2 * i + 1 < q.len() {
+        let child = 2 * i + 1
+        if child + 1 < q.len() && q[child + 1].cost < q[child].cost { child = child + 1 }
+        if q[i].cost <= q[child].cost { break }
+        q.swap(i, child)
+        i = child
+    }
+    result
+}
+
+fn encode(a: Vec<i64>) -> u64 {
+    let key: u64 = 0
+    let power: u64 = 1
+    for n in a { key = key + n.to_u64() * power; power = power * 5 }
+    key
+}
+
+fn decode(key: u64, n: u64) -> Vec<i64> {
+    let rest = key
+    let a: Vec<i64> = []
+    for i in 0..n { a.push((rest % 5).to_i64()); rest = rest / 5 }
+    a
+}
+
+fn clear(a: Vec<i64>, from: u64, to: u64) -> bool {
+    let position = from
+    while position != to {
+        if position < to { position = position + 1 } else { position = position - 1 }
+        if a[position] != 0 { return false }
+    }
+    true
+}
+
+fn destination(a: Vec<i64>, room: u64, depth: u64, kind: i64) -> i64 {
+    let target: i64 = -1
+    for d in 0..depth {
+        let cell = a[11 + room * depth + d]
+        if cell != 0 && cell != kind { return -1 }
+        if cell == 0 { target = d.to_i64() }
+    }
+    target
+}
+
+fn amph_move(a: Vec<i64>, from: u64, to: u64, distance: i64, spent: i64, mut costs: Map<u64, i64>, mut queue: Vec<Item>) {
+    let next = a.clone()
+    let energies: Vec<i64> = [0, 1, 10, 100, 1000]
+    let cost = spent + distance * energies[a[from].to_u64()]
+    next[to] = next[from]
+    next[from] = 0
+    let key = encode(next)
+    if cost < (costs.lookup(key) ?? 9223372036854775807) {
+        costs.insert(key, cost)
+        push(mut queue, cost, key)
+    }
+}
+
+fn amph_cell(c: u8) -> i64 {
+    demand(c == 46 || (c >= 65 && c <= 68))
+    if c == 46 { 0 } else { (c - 64).to_i64() }
+}
+
+fn day23(s: str, part: u64) -> i64 {
+    let rows = lines(s)
+    demand((rows.len() == 5 || rows.len() == 7) && rows[0] == "#############" && rows[rows.len() - 1] == "#########")
+    demand(rows[1].len() == 13 && rows[1].byte(0) == 35 && rows[1].byte(12) == 35)
+    let a: Vec<i64> = []
+    for i in 1..12 { a.push(amph_cell(rows[1].byte(i))) }
+    let room_rows: Vec<Vec<i64>> = []
+    for i in 2..rows.len() - 1 {
+        let row: Vec<i64> = []
+        let start: u64 = if i == 2 { 3 } else { 1 }
+        demand(rows[i].len() == if i == 2 { 13 } else { 9 })
+        for c in 0..rows[i].len() {
+            if c >= start && c <= start + 6 && (c - start) % 2 == 0 { row.push(amph_cell(rows[i].byte(c))) }
+            else { demand(rows[i].byte(c) == 35) }
+        }
+        if i == 3 && rows.len() == 5 && part == 2 {
+            let first: Vec<i64> = [4, 3, 2, 1]
+            let second: Vec<i64> = [4, 2, 1, 3]
+            room_rows.push(move first)
+            room_rows.push(move second)
+        }
+        room_rows.push(move row)
+    }
+    let depth = room_rows.len()
+    let counts = ints(5, 0)
+    for n in a { counts[n.to_u64()] = counts[n.to_u64()] + 1 }
+    for r in 0..4 {
+        demand(a[2 + 2 * r] == 0)
+        let occupied = false
+        for d in 0..depth {
+            let n = room_rows[d][r]
+            if n > 0 { occupied = true } else { demand(!occupied) }
+            a.push(n)
+            counts[n.to_u64()] = counts[n.to_u64()] + 1
+        }
+    }
+    for k in 1..5 { demand(counts[k] == depth.to_i64()) }
+    let goal = ints(11, 0)
+    for r in 0..4 { for d in 0..depth { goal.push(r.to_i64() + 1) } }
+    let target = encode(goal)
+    let start = encode(a)
+    let costs = Map.new<u64, i64>()
+    costs.insert(start, 0)
+    let queue: Vec<Item> = []
+    push(mut queue, 0, start)
+    let stops: Vec<u64> = [0, 1, 3, 5, 7, 9, 10]
+    while queue.len() > 0 {
+        let item = pop(mut queue)
+        if item.cost == (costs.lookup(item.key) ?? -1) {
+            if item.key == target { return item.cost }
+            let state = decode(item.key, 11 + 4 * depth)
+            for p in 0..11 {
+                if state[p] > 0 {
+                    let home = state[p].to_u64() - 1
+                    let door = 2 + 2 * home
+                    let dest = destination(state, home, depth, state[p])
+                    if dest >= 0 && clear(state, p, door) {
+                        amph_move(state, p, 11 + home * depth + dest.to_u64(), abs(p.to_i64() - door.to_i64()) + dest + 1, item.cost, mut costs, mut queue)
+                    }
+                }
+            }
+            for r in 0..4 {
+                let top: u64 = 0
+                while top < depth && state[11 + r * depth + top] == 0 { top = top + 1 }
+                if top < depth {
+                    let origin = 11 + r * depth + top
+                    let kind = state[origin]
+                    let home = kind.to_u64() - 1
+                    let settled = r == home
+                    for d in top..depth { if state[11 + r * depth + d] != kind { settled = false } }
+                    if !settled {
+                        let door = 2 + 2 * r
+                        if r != home {
+                            let dest = destination(state, home, depth, kind)
+                            let other = 2 + 2 * home
+                            if dest >= 0 && clear(state, door, other) {
+                                amph_move(state, origin, 11 + home * depth + dest.to_u64(), top.to_i64() + dest + 2 + abs(door.to_i64() - other.to_i64()), item.cost, mut costs, mut queue)
+                            }
+                        }
+                        for p in stops {
+                            if clear(state, door, p) { amph_move(state, origin, p, top.to_i64() + 1 + abs(door.to_i64() - p.to_i64()), item.cost, mut costs, mut queue) }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    demand(false)
+    0
+}
+
+test "day 23 example 27" {
+    assert answer("#############\n#...........#\n###B#C#B#D###\n  #A#D#C#A#\n  #########\n") == "12521"
 }

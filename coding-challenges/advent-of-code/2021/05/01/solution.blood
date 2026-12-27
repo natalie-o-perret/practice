@@ -2,6 +2,68 @@ namespace aoc2021.day05.part01
 
 pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2021.runPart(5, 1)?
+        let source = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(source)
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+pub fn answer(source: str) -> str {
+    demand(!source.trim().is_empty())
+    "${day05(source, 1)}"
+}
+
+fn demand(ok: bool) { assert ok }
+
+fn high(a: i64, b: i64) -> i64 { if a > b { a } else { b } }
+
+fn abs(a: i64) -> i64 { if a < 0 { -a } else { a } }
+
+fn sign(a: i64) -> i64 { if a < 0 { -1 } else { if a > 0 { 1 } else { 0 } } }
+
+fn number(s: str) -> i64 {
+    try { std.num.parse_i64(s)? } catch {
+        std.Malformed { .. } | std.Overflow { .. } => { demand(false); 0 },
+    }
+}
+
+fn lines(s: str) -> Vec<str> { s.lines().map { row => row.trim() }.filter { row => !row.is_empty() } }
+
+fn nums(s: str, sep: str) -> Vec<i64> {
+    let result: Vec<i64> = []
+    for f in s.trim().split(sep) { result.push(number(f.trim())) }
+    result
+}
+
+@derive(Copy, Eq, Hash)
+struct Point { x: i64, y: i64, z: i64 }
+
+fn point(x: i64, y: i64) -> Point { Point { x, y, z: 0 } }
+
+fn day05(s: str, part: u64) -> i64 {
+    let counts = Map.new<Point, i64>()
+    for row in lines(s) {
+        let halves = row.split(" -> ")
+        demand(halves.len() == 2)
+        let a = nums(halves[0], ",")
+        let b = nums(halves[1], ",")
+        demand(a.len() == 2 && b.len() == 2)
+        let dx = b[0] - a[0]
+        let dy = b[1] - a[1]
+        if part == 2 || dx == 0 || dy == 0 {
+            demand(dx == 0 || dy == 0 || abs(dx) == abs(dy))
+            for i in 0..(high(abs(dx), abs(dy)) + 1).to_u64() {
+                let p = point(a[0] + sign(dx) * i.to_i64(), a[1] + sign(dy) * i.to_i64())
+                let count = counts.lookup(p) ?? 0
+                counts.insert(p, count + 1)
+            }
+        }
+    }
+    let total: i64 = 0
+    for p in counts.keys_view() { if (counts.lookup(p) ?? 0) > 1 { total = total + 1 } }
+    total
+}
+
+test "day 5 example 4" {
+    assert answer("0,9 -> 5,9\n8,0 -> 0,8\n9,4 -> 3,4\n2,2 -> 2,1\n7,0 -> 7,4\n6,4 -> 2,0\n0,9 -> 2,9\n3,4 -> 1,4\n0,0 -> 8,8\n5,5 -> 8,2\n") == "5"
 }

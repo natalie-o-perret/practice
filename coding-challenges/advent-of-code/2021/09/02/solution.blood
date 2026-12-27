@@ -2,6 +2,87 @@ namespace aoc2021.day09.part02
 
 pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2021.runPart(9, 2)?
+        let source = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(source)
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+pub fn answer(source: str) -> str {
+    demand(!source.trim().is_empty())
+    "${day09(source, 2)}"
+}
+
+fn demand(ok: bool) { assert ok }
+
+fn lines(s: str) -> Vec<str> { s.lines().map { row => row.trim() }.filter { row => !row.is_empty() } }
+
+fn ints(n: u64, value: i64) -> Vec<i64> {
+    let result: Vec<i64> = []
+    for i in 0..n { result.push(value) }
+    result
+}
+
+fn grid(s: str) -> Vec<Vec<i64>> {
+    let out: Vec<Vec<i64>> = []
+    let width: u64 = 0
+    for row in lines(s) {
+        if width == 0 { width = row.len() }
+        demand(row.len() == width)
+        let cells: Vec<i64> = []
+        for i in 0..width { let c = row.byte(i); demand(c >= 48 && c <= 57); cells.push((c - 48).to_i64()) }
+        out.push(move cells)
+    }
+    demand(out.len() > 0)
+    out
+}
+
+fn neighbours(i: u64, width: u64, height: u64) -> Vec<u64> {
+    let out: Vec<u64> = []
+    if i % width > 0 { out.push(i - 1) }; if i % width + 1 < width { out.push(i + 1) }
+    if i >= width { out.push(i - width) }; if i / width + 1 < height { out.push(i + width) }
+    out
+}
+
+fn day09(s: str, part: u64) -> i64 {
+    let rows = grid(s)
+    let w = rows[0].len()
+    let h = rows.len()
+    let a: Vec<i64> = []
+    for row in rows { for n in row { a.push(n) } }
+    let risk: i64 = 0
+    for i in 0..a.len() { let lowest = true; for j in neighbours(i, w, h) { if a[j] <= a[i] { lowest = false } }; if lowest { risk = risk + a[i] + 1 } }
+    if part == 1 { return risk }
+    let owners = ints(a.len(), -1)
+    let basins: Vec<i64> = []
+    for level in 0..9 {
+        for i in 0..a.len() {
+            if a[i] == level.to_i64() {
+                let owner: i64 = -1
+                let lowest = true
+                for j in neighbours(i, w, h) {
+                    if a[j] <= a[i] { lowest = false }
+                    if a[j] < a[i] {
+                        demand(owners[j] >= 0 && (owner == -1 || owner == owners[j]))
+                        owner = owners[j]
+                    }
+                }
+                if lowest {
+                    owner = basins.len().to_i64()
+                    basins.push(0)
+                }
+                demand(owner >= 0)
+                owners[i] = owner
+                basins[owner.to_u64()] = basins[owner.to_u64()] + 1
+            }
+        }
+    }
+    basins.sort()
+    demand(basins.len() >= 3)
+    let n = basins.len()
+    basins[n - 1] * basins[n - 2] * basins[n - 3]
+}
+
+test "day 9 example 8" {
+    assert answer("2199943210\n3987894921\n9856789892\n8767896789\n9899965678\n") == "1134"
 }

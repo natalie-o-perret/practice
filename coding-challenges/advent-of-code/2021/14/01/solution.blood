@@ -2,6 +2,78 @@ namespace aoc2021.day14.part01
 
 pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2021.runPart(14, 1)?
+        let source = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(source)
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+pub fn answer(source: str) -> str {
+    demand(!source.trim().is_empty())
+    "${day14(source, 1)}"
+}
+
+fn demand(ok: bool) { assert ok }
+
+fn low(a: i64, b: i64) -> i64 { if a < b { a } else { b } }
+
+fn high(a: i64, b: i64) -> i64 { if a > b { a } else { b } }
+
+fn lines(s: str) -> Vec<str> { s.lines().map { row => row.trim() }.filter { row => !row.is_empty() } }
+
+fn ints(n: u64, value: i64) -> Vec<i64> {
+    let result: Vec<i64> = []
+    for i in 0..n { result.push(value) }
+    result
+}
+
+fn letter(c: u8) -> u64 {
+    demand(c >= 65 && c <= 90)
+    (c - 65).to_u64()
+}
+
+fn day14(s: str, part: u64) -> i64 {
+    let rows = lines(s)
+    demand(rows.len() > 0)
+    let template = rows[0].clone()
+    let rules = ints(676, -1)
+    for i in 1..rows.len() {
+        let f = rows[i].split(" -> ")
+        demand(f.len() == 2 && f[0].len() == 2 && f[1].len() == 1)
+        let k = letter(f[0].byte(0)) * 26 + letter(f[0].byte(1))
+        demand(rules[k] == -1)
+        rules[k] = letter(f[1].byte(0)).to_i64()
+    }
+    let pairs = ints(676, 0)
+    for i in 0..template.len() {
+        let a = letter(template.byte(i))
+        if i + 1 < template.len() {
+            let k = a * 26 + letter(template.byte(i + 1))
+            pairs[k] = pairs[k] + 1
+        }
+    }
+    for step in 0..(if part == 1 { 10u64 } else { 40u64 }) {
+        let next = ints(676, 0)
+        for k in 0..676 {
+            if rules[k] < 0 { next[k] = next[k] + pairs[k] }
+            else {
+                let a = k / 26 * 26 + rules[k].to_u64()
+                let b = rules[k].to_u64() * 26 + k % 26
+                next[a] = next[a] + pairs[k]
+                next[b] = next[b] + pairs[k]
+            }
+        }
+        pairs = move next
+    }
+    let counts = ints(26, 0)
+    counts[letter(template.byte(template.len() - 1))] = 1
+    for k in 0..676 { counts[k / 26] = counts[k / 26] + pairs[k] }
+    let smallest: i64 = 9223372036854775807
+    let largest: i64 = 0
+    for n in counts { if n > 0 { smallest = low(smallest, n); largest = high(largest, n) } }
+    largest - smallest
+}
+
+test "day 14 example 13" {
+    assert answer("NNCB\n\nCH -> B\nHH -> N\nCB -> H\nNH -> C\nHB -> C\nHC -> B\nHN -> C\nNN -> C\nBH -> H\nNC -> B\nNB -> B\nBN -> B\nBB -> N\nBC -> B\nCC -> N\nCN -> C\n") == "1588"
 }

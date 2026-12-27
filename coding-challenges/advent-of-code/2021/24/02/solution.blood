@@ -2,6 +2,183 @@ namespace aoc2021.day24.part02
 
 pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2021.runPart(24, 2)?
+        let source = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(source)
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+pub fn answer(source: str) -> str {
+    demand(!source.trim().is_empty())
+    day24(source, 2)
+}
+
+fn demand(ok: bool) { assert ok }
+
+fn low(a: i64, b: i64) -> i64 { if a < b { a } else { b } }
+
+fn high(a: i64, b: i64) -> i64 { if a > b { a } else { b } }
+
+fn number(s: str) -> i64 {
+    try { std.num.parse_i64(s)? } catch {
+        std.Malformed { .. } | std.Overflow { .. } => { demand(false); 0 },
+    }
+}
+
+fn lines(s: str) -> Vec<str> { s.lines().map { row => row.trim() }.filter { row => !row.is_empty() } }
+
+fn words(s: str) -> Vec<str> { s.replace("\t", " ").split(" ").filter { x => !x.is_empty() } }
+
+fn ints(n: u64, value: i64) -> Vec<i64> {
+    let result: Vec<i64> = []
+    for i in 0..n { result.push(value) }
+    result
+}
+
+@derive(Copy)
+struct Item { cost: i64, key: u64 }
+
+@derive(Copy)
+struct Instruction { op: u64, target: u64, reg: i64, value: i64 }
+
+@derive(Copy, Eq, Hash)
+struct Registers { w: i64, x: i64, y: i64, z: i64 }
+
+fn register(s: str) -> i64 {
+    if s == "w" { 0 } else { if s == "x" { 1 } else { if s == "y" { 2 } else { if s == "z" { 3 } else { -1 } } } }
+}
+
+fn canonical_row(s: str) -> str {
+    let result = ""
+    let first = true
+    for word in words(s) {
+        if !first { result.push(" ") }
+        result.push(word)
+        first = false
+    }
+    result
+}
+
+fn execute(program: Vec<Instruction>, initial: Registers, digit: i64) -> Option<Registers> {
+    let values: Vec<i64> = [initial.w, initial.x, initial.y, initial.z]
+    for ins in program {
+        let a = values[ins.target]
+        let b = if ins.reg >= 0 { values[ins.reg.to_u64()] } else { ins.value }
+        if ins.op == 0 { values[ins.target] = digit }
+        if ins.op == 1 { values[ins.target] = a + b }
+        if ins.op == 2 { values[ins.target] = a * b }
+        if ins.op == 3 {
+            if b == 0 { return .None }
+            values[ins.target] = a / b
+        }
+        if ins.op == 4 {
+            if a < 0 || b <= 0 { return .None }
+            values[ins.target] = a % b
+        }
+        if ins.op == 5 { values[ins.target] = if a == b { 1 } else { 0 } }
+    }
+    .Some(Registers { w: values[0], x: values[1], y: values[2], z: values[3] })
+}
+
+fn monad(rows: Vec<str>, blocks: Vec<Vec<Instruction>>, part: u64) -> str {
+    if rows.len() % 18 != 0 || blocks.len() * 18 != rows.len() { return "" }
+    let pattern: Vec<str> = ["inp w", "mul x 0", "add x z", "mod x 26", "", "", "eql x w", "eql x 0", "mul y 0", "add y 25", "mul y x", "add y 1", "mul z y", "mul y 0", "add y w", "", "mul y x", "add z y"]
+    let stack: Vec<Item> = []
+    let digits = ints(blocks.len(), 0)
+    for i in 0..blocks.len() {
+        if blocks[i].len() != 18 { return "" }
+        for j in 0..18 { if pattern[j] != "" && canonical_row(rows[i * 18 + j]) != pattern[j] { return "" } }
+        let a = blocks[i][4]
+        let b = blocks[i][5]
+        let c = blocks[i][15]
+        if a.op != 3 || a.target != 3 || b.op != 1 || b.target != 1 || c.op != 1 || c.target != 2 || a.reg >= 0 || b.reg >= 0 || c.reg >= 0 { return "" }
+        if (a.value != 1 && a.value != 26) || c.value < 0 || c.value > 16 || (a.value == 1 && b.value <= 9 && b.value > -25) { return "" }
+        if a.value == 1 { stack.push(Item { cost: c.value, key: i }) }
+        else {
+            if stack.len() == 0 { return "" }
+            let previous = stack[stack.len() - 1]
+            stack.truncate(stack.len() - 1)
+            let delta = previous.cost + b.value
+            let lo = high(1, 1 - delta)
+            let hi = low(9, 9 - delta)
+            demand(lo <= hi)
+            digits[previous.key] = if part == 1 { hi } else { lo }
+            digits[i] = digits[previous.key] + delta
+        }
+    }
+    if stack.len() > 0 { return "" }
+    let result = ""
+    for n in digits { result.push("$n") }
+    result
+}
+
+fn day24(s: str, part: u64) -> str {
+    let rows = lines(s)
+    let blocks: Vec<Vec<Instruction>> = []
+    let preamble: Vec<Instruction> = []
+    let operations: Vec<str> = ["inp", "add", "mul", "div", "mod", "eql"]
+    for row in rows {
+        let f = words(row)
+        demand(f.len() >= 2)
+        let op: u64 = 6
+        for i in 0..6 { if f[0] == operations[i] { op = i } }
+        let target = register(f[1])
+        demand(op < 6 && target >= 0 && f.len() == if op == 0 { 2 } else { 3 })
+        let reg: i64 = -1
+        let value: i64 = 0
+        if op != 0 { reg = register(f[2]); if reg < 0 { value = number(f[2]) } }
+        let ins = Instruction { op, target: target.to_u64(), reg, value }
+        if op == 0 { let empty: Vec<Instruction> = []; blocks.push(move empty) }
+        if blocks.len() == 0 { preamble.push(ins) } else { blocks[blocks.len() - 1].push(ins) }
+    }
+    demand(blocks.len() > 0)
+    let zero = Registers { w: 0, x: 0, y: 0, z: 0 }
+    let model = monad(rows, blocks, part)
+    if model.len() == 0 {
+        // shortcut: exact non-MONAD state search can be exponential, add pruning for larger custom ALUs.
+        let states = Map.new<Registers, str>()
+        let initial = execute(preamble, zero, 0)
+        demand(initial.is_some())
+        if initial is .Some(v) { states.insert(v, "") }
+        for block in blocks {
+            let following = Map.new<Registers, str>()
+            for state in states.keys_view() {
+                let prefix = states.lookup(state) ?? ""
+                for digit in 1..10 {
+                    if execute(block, state, digit.to_i64()) is .Some(result) {
+                        let candidate = "$prefix$digit"
+                        let previous = following.lookup(result) ?? ""
+                        if previous == "" || (part == 1 && candidate > previous) || (part == 2 && candidate < previous) { following.insert(result, candidate.clone()) }
+                    }
+                }
+            }
+            states = move following
+        }
+        for state in states.keys_view() {
+            if state.z == 0 {
+                let candidate = states.lookup(state) ?? ""
+                if model == "" || (part == 1 && candidate > model) || (part == 2 && candidate < model) { model = candidate.clone() }
+            }
+        }
+    }
+    demand(model.len() == blocks.len())
+    let verified = execute(preamble, zero, 0)
+    demand(verified.is_some())
+    let state = zero
+    if verified is .Some(v) { state = v }
+    for i in 0..blocks.len() {
+        let result = execute(blocks[i], state, (model.byte(i) - 48).to_i64())
+        demand(result.is_some())
+        if result is .Some(v) { state = v }
+    }
+    demand(state.z == 0)
+    model
+}
+
+test "day 24 example 28" {
+    assert answer("inp w\nmul x 0\nadd x z\nmod x 26\ndiv z 1\nadd x 11\neql x w\neql x 0\nmul y 0\nadd y 25\nmul y x\nadd y 1\nmul z y\nmul y 0\nadd y w\nadd y 5\nmul y x\nadd z y\ninp w\nmul x 0\nadd x z\nmod x 26\ndiv z 26\nadd x -3\neql x w\neql x 0\nmul y 0\nadd y 25\nmul y x\nadd y 1\nmul z y\nmul y 0\nadd y w\nadd y 7\nmul y x\nadd z y\n") == "13"
+}
+
+test "day 24 example 29" {
+    assert answer("inp z\ninp x\nmul z 3\neql z x\n") == "11"
 }

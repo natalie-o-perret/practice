@@ -2,6 +2,44 @@ namespace aoc2021.day02.part01
 
 pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2021.runPart(2, 1)?
+        let source = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(source)
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+pub fn answer(source: str) -> str {
+    demand(!source.trim().is_empty())
+    "${day02(source, 1)}"
+}
+
+fn demand(ok: bool) { assert ok }
+
+fn number(s: str) -> i64 {
+    try { std.num.parse_i64(s)? } catch {
+        std.Malformed { .. } | std.Overflow { .. } => { demand(false); 0 },
+    }
+}
+
+fn lines(s: str) -> Vec<str> { s.lines().map { row => row.trim() }.filter { row => !row.is_empty() } }
+
+fn words(s: str) -> Vec<str> { s.replace("\t", " ").split(" ").filter { x => !x.is_empty() } }
+
+fn day02(s: str, part: u64) -> i64 {
+    let x: i64 = 0
+    let y: i64 = 0
+    let aim: i64 = 0
+    for row in lines(s) {
+        let f = words(row)
+        demand(f.len() == 2)
+        let n = number(f[1])
+        demand(n >= 0)
+        if f[0] == "forward" { x = x + n; y = y + aim * n }
+        else { demand(f[0] == "down" || f[0] == "up"); aim = aim + if f[0] == "down" { n } else { -n } }
+    }
+    x * if part == 1 { aim } else { y }
+}
+
+test "day 2 example 1" {
+    assert answer("forward 5\ndown 5\nforward 8\nup 3\ndown 8\nforward 2\n") == "150"
 }

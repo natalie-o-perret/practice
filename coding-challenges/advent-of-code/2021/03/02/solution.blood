@@ -2,6 +2,57 @@ namespace aoc2021.day03.part02
 
 pub fn main() fails { std.Malformed, std.sys.IoError } {
     provide { std.sys.SystemFs, std.sys.SystemStdio } {
-        aoc2021.runPart(3, 2)?
+        let source = std.sys.Fs.read_text("../input.txt")?
+        let result = answer(source)
+        std.sys.Stdio.write_out(std.bytes.of_str("Blood: $result\n"))?
     }
+}
+
+pub fn answer(source: str) -> str {
+    demand(!source.trim().is_empty())
+    "${day03(source, 2)}"
+}
+
+fn demand(ok: bool) { assert ok }
+
+fn lines(s: str) -> Vec<str> { s.lines().map { row => row.trim() }.filter { row => !row.is_empty() } }
+
+fn rating(rows: Vec<str>, oxygen: bool) -> i64 {
+    let a = rows.clone()
+    let width = a[0].len()
+    for i in 0..width {
+        if a.len() > 1 {
+            let ones: u64 = 0
+            for row in a { if row.byte(i) == 49 { ones = ones + 1 } }
+            let zeros = a.len() - ones
+            let keep: u8 = if zeros == 0 { 49 } else { if ones == 0 { 48 } else { if (ones >= zeros) == oxygen { 49 } else { 48 } } }
+            let next: Vec<str> = []
+            for row in a { if row.byte(i) == keep { next.push(row.clone()) } }
+            a = move next
+        }
+    }
+    let n: i64 = 0
+    for i in 0..width { n = n * 2 + (a[0].byte(i) - 48).to_i64() }
+    n
+}
+
+fn day03(s: str, part: u64) -> i64 {
+    let rows = lines(s)
+    demand(rows.len() > 0 && rows[0].len() > 0 && rows[0].len() < 63)
+    let width = rows[0].len()
+    for row in rows { demand(row.len() == width); for i in 0..width { demand(row.byte(i) == 48 || row.byte(i) == 49) } }
+    if part == 2 { return rating(rows, true) * rating(rows, false) }
+    let gamma: i64 = 0
+    let mask: i64 = 0
+    for i in 0..width {
+        let ones: u64 = 0
+        for row in rows { if row.byte(i) == 49 { ones = ones + 1 } }
+        gamma = gamma * 2 + if ones * 2 >= rows.len() { 1 } else { 0 }
+        mask = mask * 2 + 1
+    }
+    gamma * (mask - gamma)
+}
+
+test "day 3 example 2" {
+    assert answer("00100\n11110\n10110\n10111\n10101\n01111\n00111\n11100\n10000\n11001\n00010\n01010\n") == "230"
 }
